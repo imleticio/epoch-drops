@@ -27,6 +27,12 @@ describe("resolvePublicEnv", () => {
     ).toEqual({ DEMETER_API_KEY: "root-key", CARDANO_NETWORK: "preprod" });
   });
 
+  it("passes the public PLATFORM_ADDRESS through", () => {
+    expect(
+      resolvePublicEnv([{}, { PLATFORM_ADDRESS: "addr_test1qplatform" }]),
+    ).toEqual({ PLATFORM_ADDRESS: "addr_test1qplatform" });
+  });
+
   it("omits keys that are blank everywhere", () => {
     expect(resolvePublicEnv([{ DEMETER_API_KEY: "" }, {}])).toEqual({});
   });

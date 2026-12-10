@@ -6,6 +6,7 @@ export interface PublicEnv {
   CARDANO_NETWORK?: string;
   DEMETER_API_KEY?: string;
   BLOCKFROST_API_KEY?: string;
+  PLATFORM_ADDRESS?: string;
 }
 
 export type ProviderConfig =

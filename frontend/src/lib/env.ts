@@ -6,6 +6,8 @@ export const PUBLIC_KEYS = [
   "CARDANO_NETWORK",
   "DEMETER_API_KEY",
   "BLOCKFROST_API_KEY",
+  // Not a secret: the address that receives the 2% campaign fee.
+  "PLATFORM_ADDRESS",
 ] as const;
 
 export type PublicKey = (typeof PUBLIC_KEYS)[number];
