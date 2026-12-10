@@ -21,5 +21,9 @@ against: if the code and the spec disagree, one of them is wrong.
 
 ## Documents
 
+- [`epoch-drop.md`](epoch-drop.md): the Epoch Drops protocol, reward campaigns
+  whose claims are locked in contracts-library linear vesting.
 - [`giftcard.md`](giftcard.md): the gift-card example protocol shipped with the
-  generated project. Replace it with your own protocol's spec.
+  generated project. It describes the template example still implemented in
+  the code, and is replaced by `epoch-drop.md` once the `campaign` validator
+  is implemented.
