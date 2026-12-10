@@ -81,13 +81,29 @@ describe("parseCsv", () => {
   });
 
   it("rejects a duplicate payment key hash and reports both lines", () => {
-    // Same payment key, different stake part: one beneficiary listed twice.
+    // Same payment key, different stake part and amount: one beneficiary listed twice.
     const issues = issuesOf(
       `${keyAddr(A)},1\n${keyAddr(B)},2\n${keyAddr(A, STAKE)},3\n`,
     );
     expect(issues).toEqual([
-      { line: 3, message: expect.stringMatching(/duplicate.*line 1/) },
+      {
+        line: 3,
+        message: "duplicate beneficiary: same wallet (payment key) as line 1",
+      },
     ]);
+  });
+
+  it("names the duplicate in user terms, not by raw key hash", () => {
+    const issues = issuesOf(
+      `address,amount\n${keyAddr(A)},1\n${keyAddr(A)},1\n`,
+    );
+    expect(issues).toEqual([
+      {
+        line: 3,
+        message: "duplicate beneficiary: same wallet (payment key) as line 2",
+      },
+    ]);
+    expect(issues[0].message).not.toContain(A);
   });
 
   it("t06 rejects a zero amount", () => {

@@ -1,6 +1,7 @@
 // Preview of a valid campaign: summary, rows and the proofs-file download.
 import type { CsvRow, MerkleCampaign } from "epoch-drops-off-chain";
 
+import { downloadJson } from "../lib/files.js";
 import { campaignDownload } from "../lib/review.js";
 
 interface Props {
@@ -10,14 +11,7 @@ interface Props {
 
 function download(campaign: MerkleCampaign) {
   const { fileName, json } = campaignDownload(campaign);
-  const url = URL.createObjectURL(
-    new Blob([json], { type: "application/json" }),
-  );
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  link.click();
-  URL.revokeObjectURL(url);
+  downloadJson(fileName, json);
 }
 
 export function CampaignPreview({ rows, campaign }: Props) {

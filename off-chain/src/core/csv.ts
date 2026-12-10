@@ -136,7 +136,7 @@ export function parseCsv(text: string): CsvRow[] {
     if (first !== undefined) {
       issues.push({
         line,
-        message: `duplicate beneficiary ${pkh} (first listed on line ${first})`,
+        message: `duplicate beneficiary: same wallet (payment key) as line ${first}`,
       });
       continue;
     }
