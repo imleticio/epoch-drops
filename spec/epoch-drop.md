@@ -408,12 +408,16 @@ directly; Aiken tests embed the same values as constants.
      the root is the leaf hash itself;
    - `total_leaves = 5` (odd N): exercises the duplication of the last node at
      each odd level (5 → 3 → 2 → 1), with proofs of `ceil(log2(5)) = 3`
-     siblings.
+     siblings;
+   - a leaf with the 16-byte maximum amount `2^128 - 1`, and the T5 alias
+     leaf: index 5 with `total_leaves = 5`, the alias of leaf 4, whose hash
+     differs because the leaf commits to its index.
 2. **Bitmap:** setting and testing indices `i = 0, 7, 8, 4095` in a 512-byte
    bitmap (masks `0x80` and `0x01` of byte 0, `0x80` of byte 1, `0x01` of
-   byte 511).
+   byte 511), plus the stdlib `test_bit(#"8b765f", i)` example.
 3. **NFT name:** the asset name derived from a sample seed
-   (`transaction_id`, `output_index`).
+   (`transaction_id`, `output_index`), including the 2-byte maximum
+   `output_index = 65535`.
 4. **`VestingDatum`:** a sample datum serialised in Aiken and in MeshJS,
    compared as CBOR.
 5. **Campaign datum and redeemers** (`campaign`): CBOR of a sample

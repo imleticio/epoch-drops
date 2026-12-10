@@ -17,6 +17,11 @@
         "tx_id": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
         "output_index": 258,
         "name": "f8f6b4898566ccbffd6fc0cf2d714cc411d3bd64ca4ca6d775e9269028e6fab0"
+      },
+      {
+        "tx_id": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "output_index": 65535,
+        "name": "ecd2c79574b15a5941563ab642e85ffe1c7fd1ef8ac89ef0e5ea6ad14c50222a"
       }
     ]
   },
@@ -49,6 +54,11 @@
       "0": "81",
       "1": "80",
       "511": "01"
+    },
+    "test_bit_example": {
+      "description": "Aiken stdlib bytearray.test_bit documented example on #\"8b765f\" (1000 1011 0111 0110 0101 1111): the indices in 0..23 whose bit is set.",
+      "bytes": "8b765f",
+      "set_indices": [0, 4, 6, 7, 9, 10, 11, 13, 14, 17, 19, 20, 21, 22, 23]
     }
   },
   "merkle": {
@@ -177,6 +187,24 @@
           }
         ]
       }
+    },
+    "leaf_cases": [
+      {
+        "description": "16-byte maximum amount 2^128 - 1 (amount as a decimal string: it does not fit a JSON number).",
+        "index": 3,
+        "beneficiary": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+        "amount": "340282366920938463463374607431768211455",
+        "leaf": "4c222d89dd0445f1286a378afaadbee2aba3aa5c668e934fb50c3d01bf29e750"
+      }
+    ],
+    "alias_leaf": {
+      "description": "T5: with N = 5 the last leaf is duplicated, so index 5 is the alias of leaf 4 and leaf 4's hash reaches the root from index 5 with leaf 4's proof. The leaf hash commits to its index, so the leaf for index 5 with leaf 4's beneficiary and amount differs and does not reach the root.",
+      "tree": "n5",
+      "index": 5,
+      "alias_of": 4,
+      "beneficiary": "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
+      "amount": 5000,
+      "leaf": "2bfaf5719bc419cb91dcf4fc9684e6425f5b5ad8f2146a5a0e02aff275a7f5a3"
     }
   },
   "vesting_datum": {

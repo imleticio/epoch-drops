@@ -42,6 +42,15 @@ test nft_name_output_index_258() {
   ) == #"f8f6b4898566ccbffd6fc0cf2d714cc411d3bd64ca4ca6d775e9269028e6fab0"
 }
 
+test nft_name_output_index_65535() {
+  nft_name(
+    OutputReference {
+      transaction_id: #"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      output_index: 65535,
+    },
+  ) == #"ecd2c79574b15a5941563ab642e85ffe1c7fd1ef8ac89ef0e5ea6ad14c50222a"
+}
+
 // --- Bitmap (MSB first) -------------------------------------------------
 
 fn golden_bitmap() -> ByteArray {
@@ -75,6 +84,12 @@ test bitmap_reads_only_set_indices() {
     !is_claimed(bm, 9),
     !is_claimed(bm, 4094),
   }
+}
+
+// `bitmap.test_bit_example`: the indices in 0..23 set in #"8b765f".
+test bitmap_matches_stdlib_test_bit_example() {
+  let set_indices = [0, 4, 6, 7, 9, 10, 11, 13, 14, 17, 19, 20, 21, 22, 23]
+  claimed_indices(#"8b765f", 0, 24) == set_indices
 }
 
 test t05_setting_a_claimed_index_again_fails() fail {
@@ -255,6 +270,15 @@ test merkle_n5_leaf_4() {
   }
 }
 
+// `merkle.leaf_cases`: the 16-byte maximum amount 2^128 - 1.
+test merkle_leaf_max_amount() {
+  leaf_hash(
+    3,
+    #"a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+    340282366920938463463374607431768211455,
+  ) == #"4c222d89dd0445f1286a378afaadbee2aba3aa5c668e934fb50c3d01bf29e750"
+}
+
 test tree_depth_matches_spec() {
   and {
     tree_depth(1) == 0,
@@ -315,12 +339,16 @@ test t05_alias_index_needs_the_index_in_the_leaf() {
     #"a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
     5000,
   )
+  // `merkle.alias_leaf.leaf`
+  let alias_leaf = #"2bfaf5719bc419cb91dcf4fc9684e6425f5b5ad8f2146a5a0e02aff275a7f5a3"
   let proof = [
     #"551e2726ee7e4ffebbf1dc200f9460ad427bd99443b8e3e90935528cb22c9394",
     #"3444c27d22b97421de06cc88cf8d8fbfec01a6f9666a4d585dfebe4a76495cff",
     #"8f30f1e4582a98d115207c9d3b8311416b88a721f94dca7ac7144d6e59043045",
   ]
   and {
+    leaf_5 == alias_leaf,
+    leaf_5 != leaf_4,
     root_from_proof(5, leaf_4, proof) == #"be2955d6fe1edf75d519a46360138f4936f06f652efbfac170654c25a91c36e8",
     root_from_proof(5, leaf_5, proof) != #"be2955d6fe1edf75d519a46360138f4936f06f652efbfac170654c25a91c36e8",
   }
@@ -406,6 +434,16 @@ test spend_claim_empty_proof_cbor_matches_golden_vector() {
 test spend_close_cbor_matches_golden_vector() {
   let redeemer: SpendAction = Close
   cbor.serialise(redeemer) == #"d87a80"
+}
+
+fn claimed_indices(bitmap: ByteArray, from: Int, to: Int) -> List<Int> {
+  if from >= to {
+    []
+  } else if is_claimed(bitmap, from) {
+    [from, ..claimed_indices(bitmap, from + 1, to)]
+  } else {
+    claimed_indices(bitmap, from + 1, to)
+  }
 }
 
 fn list_length(xs: List<a>) -> Int {

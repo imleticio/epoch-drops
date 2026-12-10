@@ -48,6 +48,7 @@ const bitmap: {
   length: number;
   set: BitStep[];
   nonzero_bytes: Record<string, string>;
+  test_bit_example: { bytes: string; set_indices: number[] };
 } = vectors.bitmap;
 const trees = Object.entries(
   vectors.merkle.trees as Record<string, TreeVector>,
@@ -56,6 +57,17 @@ const trees = Object.entries(
   ...t,
 }));
 const treeNamed = (name: string) => trees.find((t) => t.name === name)!;
+// Amounts are decimal strings here: 2^128 - 1 does not fit a JSON number.
+const leafCases: (Omit<LeafVector, "amount" | "proof"> & { amount: string })[] =
+  vectors.merkle.leaf_cases;
+const aliasLeaf: {
+  tree: string;
+  index: number;
+  alias_of: number;
+  beneficiary: string;
+  amount: number;
+  leaf: string;
+} = vectors.merkle.alias_leaf;
 const leafOf = (l: LeafVector) =>
   leafHash(l.index, hexToBytes(l.beneficiary), BigInt(l.amount));
 const hexList = (xs: Uint8Array[]) => xs.map(bytesToHex);
@@ -67,14 +79,6 @@ describe("golden vector: NFT name", () => {
       expect(bytesToHex(nftName(tx_id, output_index))).toBe(name);
     },
   );
-
-  // Not in spec/test-vectors.json yet: the largest 2-byte output index.
-  // Recomputed independently with @noble/hashes over tx_id ++ 0xffff.
-  it("derives the asset name of seed #65535 (2-byte maximum)", () => {
-    expect(bytesToHex(nftName(nftCases[0].tx_id, 65535))).toBe(
-      "ecd2c79574b15a5941563ab642e85ffe1c7fd1ef8ac89ef0e5ea6ad14c50222a",
-    );
-  });
 
   it.each([-1, 65536, 1.5])("rejects output index %s", (oi) => {
     expect(() => nftName(nftCases[0].tx_id, oi)).toThrow(/output index/);
@@ -128,20 +132,11 @@ describe("golden vector: bitmap", () => {
     expect(bm.every((b) => b === 0)).toBe(true);
   });
 
-  // Not in spec/test-vectors.json: Aiken stdlib v4.0.0 bytearray.test_bit
-  // documented example, test_bit(#"8b765f", 0) == True (0x8b = 1000 1011).
   it("matches the Aiken stdlib test_bit documented example", () => {
-    const bm = hexToBytes("8b765f");
-    expect([0, 1, 2, 3, 4, 5, 6, 7].map((i) => testBit(bm, i))).toEqual([
-      true,
-      false,
-      false,
-      false,
-      true,
-      false,
-      true,
-      true,
-    ]);
+    const { bytes, set_indices } = bitmap.test_bit_example;
+    const bm = hexToBytes(bytes);
+    const indices = Array.from({ length: bm.length * 8 }, (_, i) => i);
+    expect(indices.filter((i) => testBit(bm, i))).toEqual(set_indices);
   });
 
   it.each([-1, 4096])("t05 rejects index %s outside a 512-byte bitmap", (i) => {
@@ -225,23 +220,31 @@ describe("golden vector: Merkle tree", () => {
   });
 
   it("t05 alias: index 5 with N = 5 does not verify against the root", () => {
-    const tree = treeNamed("n5");
-    const l4 = tree.leaves[4];
-    const proof = l4.proof.map(hexToBytes);
+    const tree = treeNamed(aliasLeaf.tree);
+    const original = tree.leaves[aliasLeaf.alias_of];
+    const proof = original.proof.map(hexToBytes);
     const root = hexToBytes(tree.root);
-    const alias = leafHash(5, hexToBytes(l4.beneficiary), BigInt(l4.amount));
-    expect(verifyProof(alias, 5, proof, root)).toBe(false);
+    const alias = leafHash(
+      aliasLeaf.index,
+      hexToBytes(aliasLeaf.beneficiary),
+      BigInt(aliasLeaf.amount),
+    );
+    expect(bytesToHex(alias)).toBe(aliasLeaf.leaf);
+    expect(aliasLeaf.leaf).not.toBe(original.leaf);
+    expect(verifyProof(alias, aliasLeaf.index, proof, root)).toBe(false);
     // Why the leaf must commit to its index: leaf 4's own hash does reach the
     // root at position 5 through the duplicated sibling.
-    expect(verifyProof(hexToBytes(l4.leaf), 5, proof, root)).toBe(true);
+    expect(
+      verifyProof(hexToBytes(original.leaf), aliasLeaf.index, proof, root),
+    ).toBe(true);
   });
 
-  // Not in spec/test-vectors.json yet: the 16-byte maximum amount 2^128 - 1.
-  // Recomputed independently with @noble/hashes over the hand-built preimage.
-  it("hashes a leaf with the 16-byte maximum amount 2^128 - 1", () => {
+  it.each(leafCases)("hashes the leaf case: $description", (l) => {
     expect(
-      bytesToHex(leafHash(3, hexToBytes("a3".repeat(28)), (1n << 128n) - 1n)),
-    ).toBe("4c222d89dd0445f1286a378afaadbee2aba3aa5c668e934fb50c3d01bf29e750");
+      bytesToHex(
+        leafHash(l.index, hexToBytes(l.beneficiary), BigInt(l.amount)),
+      ),
+    ).toBe(l.leaf);
   });
 
   it("rejects malformed leaf inputs and an empty tree", () => {
