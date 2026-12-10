@@ -377,8 +377,13 @@ Also required:
 Shared between Aiken and TypeScript and compared byte for byte; they are the
 contact point between on-chain and off-chain code besides the blueprint.
 
-1. **Merkle tree:** leaf hashes, node hashes, root and proofs for a sample
-   list, including an odd level (duplication) and `total_leaves = 1`.
+1. **Merkle tree:** leaf hashes, node hashes, root and proofs for:
+   - a sample list;
+   - `total_leaves = 1`: depth `ceil(log2(1)) = 0`, so the proof is empty and
+     the root is the leaf hash itself;
+   - `total_leaves = 5` (odd N): exercises the duplication of the last node at
+     each odd level (5 → 3 → 2 → 1), with proofs of `ceil(log2(5)) = 3`
+     siblings.
 2. **Bitmap:** setting and testing indices `i = 0, 7, 8, 4095` in a 512-byte
    bitmap (masks `0x80` and `0x01` of byte 0, `0x80` of byte 1, `0x01` of
    byte 511).
