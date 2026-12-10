@@ -22,13 +22,16 @@ import { hasCampaignValidator } from "../blueprint.js";
 import {
   type CampaignDatum,
   campaignDatumCbor,
+  campaignDatumFromCbor,
   campaignDatumToData,
   claimedDatum,
   initialCampaignDatum,
   spendActionToData,
 } from "../core/datums.js";
 import {
+  blake2b256,
   bytesToHex,
+  hexToBytes,
   nftName,
   RECOVERY_DELAY_MS,
   vestingDatumCbor,
@@ -40,6 +43,7 @@ import {
   type CampaignParams,
   campaignScript,
   VESTING_SCRIPT_HASH,
+  withInlineDatumOnly,
 } from "./campaign.js";
 import {
   buildClaimTx,
@@ -862,5 +866,127 @@ describe.runIf(bundled)("buildCloseTx input checks", () => {
     await expect(
       buildCloseTx(closeInput({ campaignUtxos: [fake()] })),
     ).rejects.toThrow("No UTxO holds the campaign NFT");
+  });
+});
+
+// A Blockfrost-compatible indexer (Yaci Store) can serve an inline datum whose
+// `inline_datum` bytes are a re-encoding of the bytes its `data_hash` hashes.
+// The builders must still spend it, and must not let that encoding leak into
+// the datum they write.
+
+/** Re-encode CBOR with definite-length arrays and maps (Data subset). */
+function definiteCbor(hex: string): string {
+  const b = hexToBytes(hex);
+  let i = 0;
+  const out: number[] = [];
+  const head = (major: number, n: bigint) => {
+    const m = major << 5;
+    if (n < 24n) out.push(m | Number(n));
+    else {
+      const size = n < 0x100n ? 1 : n < 0x10000n ? 2 : n < 0x100000000n ? 4 : 8;
+      out.push(m | { 1: 24, 2: 25, 4: 26, 8: 27 }[size]);
+      for (let k = size - 1; k >= 0; k--)
+        out.push(Number((n >> BigInt(8 * k)) & 0xffn));
+    }
+  };
+  const readArg = (info: number): bigint => {
+    if (info < 24) return BigInt(info);
+    const size = { 24: 1, 25: 2, 26: 4, 27: 8 }[info];
+    if (size === undefined) throw new Error(`unsupported CBOR info ${info}`);
+    let n = 0n;
+    for (let k = 0; k < size; k++) n = (n << 8n) | BigInt(b[i++]);
+    return n;
+  };
+  const item = (): void => {
+    const first = b[i++];
+    const major = first >> 5;
+    const info = first & 0x1f;
+    if (major === 4 || major === 5) {
+      const per = major === 4 ? 1 : 2;
+      const sub: number[] = [];
+      const saved = out.splice(0);
+      let count = 0n;
+      if (info === 31) {
+        while (b[i] !== 0xff) {
+          for (let k = 0; k < per; k++) item();
+          count++;
+        }
+        i++;
+      } else {
+        const n = readArg(info);
+        for (; count < n; count++) for (let k = 0; k < per; k++) item();
+      }
+      sub.push(...out.splice(0));
+      out.push(...saved);
+      head(major, count);
+      out.push(...sub);
+      return;
+    }
+    if (info === 31) throw new Error("unsupported indefinite CBOR item");
+    const n = readArg(info);
+    head(major, n);
+    if (major === 2 || major === 3) {
+      out.push(...b.slice(i, i + Number(n)));
+      i += Number(n);
+    } else if (major === 6) item();
+  };
+  item();
+  return bytesToHex(Uint8Array.from(out));
+}
+
+describe.runIf(bundled)("indexer re-encoded inline datum", () => {
+  const original = campaignDatumCbor(DATUM);
+  const reencoded = definiteCbor(original);
+
+  /** The campaign UTxO as such an indexer serves it. */
+  const served = (): UTxO => {
+    const u = campaignUtxo();
+    return {
+      input: u.input,
+      output: {
+        ...u.output,
+        plutusData: reencoded,
+        dataHash: bytesToHex(blake2b256(hexToBytes(original))),
+      },
+    };
+  };
+
+  it("the fixture is a different encoding of the same datum", () => {
+    expect(reencoded).not.toBe(original);
+    expect(campaignDatumFromCbor(reencoded)).toEqual(DATUM);
+  });
+
+  it("Claim spends it and writes the continuation datum in the builder's own encoding", async () => {
+    const result = await buildClaimTx(
+      claimInput({ campaignUtxos: [fake(), served()] }),
+    );
+    const tx = decode(result.built.tx);
+    expect(tx.inputs).toContain(ref(campaignUtxo()));
+    const next = claimedDatum(DATUM, LEAF.index);
+    const outs = tx.outputs.filter(
+      (o) => o.address === (SCRIPT as NonNullable<typeof SCRIPT>).address,
+    );
+    expect(outs).toHaveLength(1);
+    expect(outs[0].datum?.asInlineData()?.toCbor()).toBe(
+      campaignDatumCbor(next),
+    );
+  });
+
+  it("Close spends it", async () => {
+    const result = await buildCloseTx(
+      closeInput({ campaignUtxos: [fake(), served()] }),
+    );
+    expect(decode(result.built.tx).inputs).toContain(ref(campaignUtxo()));
+  });
+
+  it("withInlineDatumOnly drops the dataHash of an inline datum only", () => {
+    const normal = withInlineDatumOnly(served());
+    expect(normal.output.dataHash).toBeUndefined();
+    expect(normal.output.plutusData).toBe(reencoded);
+    const hashOnly: UTxO = {
+      input: CAMPAIGN_REF,
+      output: { address: OWNER_WALLET, amount: [], dataHash: "ab".repeat(32) },
+    };
+    expect(withInlineDatumOnly(hashOnly)).toBe(hashOnly);
   });
 });

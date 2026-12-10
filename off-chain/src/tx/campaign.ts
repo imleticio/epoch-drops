@@ -135,6 +135,23 @@ export function quantityOf(utxos: readonly UTxO[], unit: string): bigint {
 }
 
 /**
+ * The UTxO with an inline datum described by its `plutusData` alone. A
+ * Blockfrost-compatible indexer serves an inline datum as both `inline_datum`
+ * and `data_hash`, and some (Yaci Store) serve bytes that are a re-encoding of
+ * the ones `data_hash` hashes, so Mesh refuses the UTxO ("its dataHash ... is
+ * not the hash of its plutusData"). For an inline datum the hash is redundant:
+ * the ledger hands the script the decoded datum, which any encoding of the
+ * same Data gives, and the transaction never carries the datum bytes. UTxOs
+ * without `plutusData` are returned unchanged.
+ */
+export function withInlineDatumOnly(utxo: UTxO): UTxO {
+  const { plutusData, dataHash, ...rest } = utxo.output;
+  if (plutusData === undefined || plutusData === "" || dataHash === undefined)
+    return utxo;
+  return { input: utxo.input, output: { ...rest, plutusData } };
+}
+
+/**
  * The live campaign UTxO: the one at a `Script(policyId)` address that holds
  * the campaign NFT `policyId ++ nftName`. Anyone can send UTxOs (even with a
  * copy of the datum) to the campaign address, so every UTxO without the NFT
@@ -160,7 +177,7 @@ export function findCampaignUtxo(
       `Several UTxOs claim to hold the campaign NFT ${unit}: ${[...refs].join(", ")}`,
     );
   }
-  return holders[0];
+  return withInlineDatumOnly(holders[0]);
 }
 
 /** The inline `CampaignDatum` of a campaign UTxO. */
