@@ -44,6 +44,14 @@ lint-off-chain:
     @echo '{{BOLD + CYAN}}▶ off-chain · linting · Biome{{NORMAL}}'
     @just -f off-chain/Justfile lint
 
+# --- Frontend (Vite + React + MeshJS) ---
+# Needs DEMETER_API_KEY (or BLOCKFROST_API_KEY) in .env, see
+# frontend/.env.example. Long-running, so not part of build/test.
+
+# Start the web app against preprod (http://localhost:5173)
+frontend:
+    @just -f frontend/Justfile dev
+
 # --- Devnet (Yaci DevKit) ---
 test-integration:
     @echo '{{BOLD + CYAN}}▶ devnet · integration test · Yaci DevKit{{NORMAL}}'
