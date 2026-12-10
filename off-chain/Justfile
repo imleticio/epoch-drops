@@ -23,8 +23,21 @@ _install:
 build: _install
     @npm run --silent build
 
+# Type-check the sources, then run the unit tests (the devnet integration test
+# skips itself when no devnet is running).
 test: _install
+    @npm run --silent typecheck
     @npm run --silent test
+
+# Format the sources and apply Biome's safe fixes (see biome.json).
+fmt: _install
+    @npm run --silent format
+
+# Check formatting and lint without writing. biome.json turns off
+# style/noNonNullAssertion: the existing `!` sites follow explicit guards, and
+# removing them would change code, not just its style.
+lint: _install
+    @npm run --silent lint
 
 # Status: the loaded blueprint, env readiness and the current Settings value.
 dev: _install
