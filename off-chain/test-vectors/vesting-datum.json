@@ -1,0 +1,23 @@
+{
+  "description": "contracts-library v0.2.0 VestingDatum = Constr 0 [beneficiary: Credential, locker: Credential, vesting: List<VestedAsset>, start_time, end_time, recovery_time]; Credential VerificationKey(pkh) = Constr 0 [pkh]; VestedAsset = Constr 0 [policy_id, asset_name, total]. Claim builds locker = beneficiary = VerificationKey(pkh) and recovery_time = end_time + 30 days (30 * 86_400_000 ms).",
+  "inputs": {
+    "beneficiary_pkh": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+    "reward_policy_id": "d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0",
+    "reward_asset_name": "45504f4348",
+    "amount": "1000",
+    "start_time": 1767225600000,
+    "end_time": 1798761600000,
+    "recovery_delay_ms": 2592000000
+  },
+  "expected": {
+    "beneficiary": {
+      "VerificationKey": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0"
+    },
+    "locker": {
+      "VerificationKey": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0"
+    },
+    "recovery_time": 1801353600000,
+    "cbor": "d8799fd8799f581ca0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0ffd8799f581ca0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0ff9fd8799f581cd0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d04545504f43481903e8ffff1b0000019b76daa8001b000001a2ce8bd4001b000001a3690a9c00ff"
+  },
+  "notes": "start_time = 2026-01-01T00:00:00Z, end_time = 2027-01-01T00:00:00Z (POSIX ms). Asset name is \"EPOCH\" in hex. CBOR uses indefinite-length arrays (0x9f ... 0xff) for constructor fields and lists, as Plutus serialiseData does."
+}
