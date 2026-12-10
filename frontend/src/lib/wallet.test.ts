@@ -45,13 +45,68 @@ describe("connectWallet", () => {
     });
   });
 
-  it("reports an enable / API failure as a connect error", async () => {
-    const result = await connectWallet("nami", async () => {
-      throw new Error("user declined");
+  describe("CIP-30 enable errors", () => {
+    let warn: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+      warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     });
-    expect(result).toEqual({
-      ok: false,
-      error: "Could not connect nami: user declined",
+    afterEach(() => {
+      warn.mockRestore();
+    });
+
+    const failWith = (name: string, err: unknown) =>
+      connectWallet(name, async () => {
+        throw err;
+      });
+
+    it("maps the real Lace refusal (-3, wrapped by Mesh) to an authorize hint", async () => {
+      const raw =
+        '[BrowserWallet] An error occurred during enable: {"code":-3,"info":"Access to wallet API denied","name":"APIError"}';
+      const result = await failWith("lace", new Error(raw));
+      expect(result).toEqual({
+        ok: false,
+        error:
+          "Lace did not authorize this page. Open Lace, unlock it and approve the connection.",
+      });
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]?.join(" "))).toContain(raw);
+    });
+
+    it("maps a plain CIP-30 error object with code -3", async () => {
+      const result = await failWith("eternl", { code: -3, info: "denied" });
+      expect(result).toEqual({
+        ok: false,
+        error:
+          "Eternl did not authorize this page. Open Eternl, unlock it and approve the connection.",
+      });
+    });
+
+    it("maps -1, -2 and -4 to short specific messages", async () => {
+      expect(await failWith("lace", { code: -1 })).toEqual({
+        ok: false,
+        error:
+          "Lace rejected the connection request. Reload the page and try again.",
+      });
+      expect(await failWith("lace", { code: -2 })).toEqual({
+        ok: false,
+        error: "Lace hit an internal error. Unlock it and try again.",
+      });
+      expect(
+        await failWith("lace", new Error('enable: {"code":-4,"info":"x"}')),
+      ).toEqual({
+        ok: false,
+        error: "Lace account changed — reconnect.",
+      });
+    });
+
+    it("falls back to a generic hint for an unparseable error", async () => {
+      const result = await failWith("nami", new Error("user declined"));
+      expect(result).toEqual({
+        ok: false,
+        error:
+          "Could not connect Nami. Check that it is unlocked and set to Preprod.",
+      });
+      expect(String(warn.mock.calls[0]?.join(" "))).toContain("user declined");
     });
   });
 });

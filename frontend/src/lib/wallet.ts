@@ -22,6 +22,50 @@ export type ConnectResult<W> =
 const messageOf = (err: unknown) =>
   err instanceof Error ? err.message : String(err);
 
+/** Display form of a wallet id: "lace" -> "Lace". */
+const displayName = (name: string) =>
+  name ? name.charAt(0).toUpperCase() + name.slice(1) : "Wallet";
+
+/**
+ * The CIP-30 APIError code in `err`: either an object with a numeric `code`,
+ * or JSON (`{"code":-3,...}`) embedded in an Error message, as MeshJS wraps
+ * it ("[BrowserWallet] An error occurred during enable: {...}").
+ */
+export function cip30ErrorCode(err: unknown): number | undefined {
+  if (err && typeof err === "object" && "code" in err) {
+    const code = Number((err as { code: unknown }).code);
+    if (Number.isInteger(code)) return code;
+  }
+  const match = /"code"\s*:\s*(-?\d+)/.exec(messageOf(err));
+  return match ? Number(match[1]) : undefined;
+}
+
+/** A user-facing message for a failed CIP-30 enable of wallet `name`. */
+export function connectErrorMessage(name: string, err: unknown): string {
+  const w = displayName(name);
+  switch (cip30ErrorCode(err)) {
+    case -1:
+      return `${w} rejected the connection request. Reload the page and try again.`;
+    case -2:
+      return `${w} hit an internal error. Unlock it and try again.`;
+    case -3:
+      return `${w} did not authorize this page. Open ${w}, unlock it and approve the connection.`;
+    case -4:
+      return `${w} account changed — reconnect.`;
+    default:
+      return `Could not connect ${w}. Check that it is unlocked and set to Preprod.`;
+  }
+}
+
+const rawDetail = (err: unknown) => {
+  if (err instanceof Error) return err.message;
+  try {
+    return JSON.stringify(err);
+  } catch {
+    return String(err);
+  }
+};
+
 /** Enables wallet `name` and accepts it only when it is on a testnet. */
 export async function connectWallet<W extends NetworkAware>(
   name: string,
@@ -37,7 +81,8 @@ export async function connectWallet<W extends NetworkAware>(
       ? { ok: false, error: problem }
       : { ok: true, wallet: { name, address, api } };
   } catch (err) {
-    return { ok: false, error: `Could not connect ${name}: ${messageOf(err)}` };
+    console.warn(`Could not connect ${name}:`, rawDetail(err));
+    return { ok: false, error: connectErrorMessage(name, err) };
   }
 }
 
