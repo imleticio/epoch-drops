@@ -224,6 +224,9 @@ describe("golden vector: Merkle tree", () => {
     const original = tree.leaves[aliasLeaf.alias_of];
     const proof = original.proof.map(hexToBytes);
     const root = hexToBytes(tree.root);
+    expect(tree.total_leaves).toBe(aliasLeaf.index);
+    expect(aliasLeaf.beneficiary).toBe(original.beneficiary);
+    expect(aliasLeaf.amount).toBe(original.amount);
     const alias = leafHash(
       aliasLeaf.index,
       hexToBytes(aliasLeaf.beneficiary),
