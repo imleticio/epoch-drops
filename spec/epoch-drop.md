@@ -76,8 +76,9 @@ Parameters:
 - `fee_bps: Int`: the fee in basis points; `200` (2%).
 - `vesting_hash: ScriptHash`: the script hash of the contracts-library linear
   vesting validator that claims are sent to. With the pinned
-  contracts-library v0.2.0 it starts with `22de5b9b…` (unchanged from
-  v0.1.0).
+  contracts-library v0.2.0 it is
+  `22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1` (from the
+  library's `plutus.json`; identical in v0.1.0).
 
 The campaign validator does **not** read a Settings UTxO; pausing a campaign is
 on the roadmap, not in the MVP.
@@ -168,7 +169,15 @@ SpendAction = Claim { index: Int, beneficiary: VerificationKeyHash, amount: Int,
 
 - **Exactly one input** of the transaction comes from the `campaign` address.
   This prevents double satisfaction between claims.
-- `index < total_leaves`, and bit `index` of `claimed` is `0`.
+- `0 ≤ index < total_leaves`, and bit `index` of `claimed` is `0`.
+  - `index ≥ 0`: a negative index has no bitmap position and no fixed-width
+    encoding in the leaf.
+  - `index < total_leaves`: the last-node duplication rule creates alias
+    positions `≥ N` that reach the same root through the duplicated sibling
+    (with N = 5, position 5 has leaf 4 as its sibling). Each alias has its own
+    bitmap bit. The leaf hash already commits to `index`, so an alias would
+    need a different leaf hash; the bound closes the alias at the rule level
+    too (defence in depth).
 - `amount > 0`. A zero amount would only create a vesting UTxO holding a
   zero-value `VestedAsset`, which is garbage.
 - The proof has exactly `ceil(log2(total_leaves))` siblings, the depth of the
@@ -176,8 +185,10 @@ SpendAction = Claim { index: Int, beneficiary: VerificationKeyHash, amount: Int,
 - The Merkle proof of `leaf(index, beneficiary, amount)` reaches
   `merkle_root`.
 - The validity range's upper bound is **`Finite`** and `≤ claim_deadline`.
-- There is exactly **one continuation output** at the same address, and that
-  output:
+- There is exactly **one continuation output** at the exact same **full**
+  address as the spent campaign input (payment **and** stake credential,
+  `output.address == own input address`), so the submitter cannot move the
+  campaign to an address with their own stake key. That output:
   - holds **exactly** the input's native tokens minus `amount` of
     `reward_token`: the same NFT, and no token added or removed other than
     that subtraction;
@@ -316,7 +327,7 @@ contracts-library v0.2.0):
 |---|---|
 | Inputs  | The campaign UTxO (the only campaign input), redeemer `Claim`; submitter's UTxOs for fees and min ADA. |
 | Mint    | None. |
-| Outputs | Continuation: same value minus `amount` reward token (ADA may grow), updated inline datum, no reference script. Vesting UTxO at `Script(vesting_hash)` without stake credential: only ADA and `amount` (`> 0`) reward token, no reference script, inline `VestingDatum` with `start_time < end_time < recovery_time` and `locker = VerificationKey(beneficiary)`. Change. |
+| Outputs | Continuation at the same full address (payment and stake credential): same value minus `amount` reward token (ADA may grow), updated inline datum, no reference script. Vesting UTxO at `Script(vesting_hash)` without stake credential: only ADA and `amount` (`> 0`) reward token, no reference script, inline `VestingDatum` with `start_time < end_time < recovery_time` and `locker = VerificationKey(beneficiary)`. Change. |
 | Validity | Upper bound finite and `≤ claim_deadline`. |
 
 ### Vesting claim
@@ -342,6 +353,10 @@ The full tree and every proof are published as a JSON file alongside the
 campaign. For the demo, the frontend serves it and each user looks up their
 proof by address.
 
+Anyone can send UTxOs without the NFT to the campaign address. They steal
+nothing, but off-chain code and the frontend must only consider the UTxO that
+holds the campaign NFT.
+
 ## Threats and tests
 
 Each row is at least one Aiken test that **must fail**.
@@ -352,7 +367,7 @@ Each row is at least one Aiken test that **must fail**.
 | T2  | Create two campaigns paying a single fee (double satisfaction) | Exactly 1 token minted under the policy per transaction |
 | T3  | Invalid initial datum (dirty bitmap, reversed dates, past deadline, ADA as reward token) | Datum validation in `Create` |
 | T4  | Forged Merkle proof, or a proof of the wrong length | Proof has exactly `ceil(log2(total_leaves))` siblings and is checked against `merkle_root` |
-| T5  | Claiming the same index twice | Bit of `claimed` already `1` |
+| T5  | Claiming the same leaf twice: the same index again, an alias index created by last-node duplication (index 5 with N = 5, alias of leaf 4), or a negative index | Bit of `claimed` already `1`; `0 ≤ index < total_leaves`; leaf hash commits to `index` |
 | T6  | Claiming more than allocated, or a zero amount | `amount` is part of the leaf, `amount > 0`, and the campaign decreases by exactly `amount` |
 | T7  | Tokens not sent to vesting, or vesting in someone else's name | Output to `vesting_hash` with an exact `VestingDatum` |
 | T8  | Two claims sharing one vesting output (double satisfaction) | Exactly one campaign input per transaction |
@@ -362,7 +377,7 @@ Each row is at least one Aiken test that **must fail**.
 | T12 | Campaign stuck because the datum grows without bound | Fixed-size bitmap and `total_leaves ≤ 4096` |
 | T13 | Inflating outputs with foreign tokens or a reference script: on the campaign continuation of a Claim, on the vesting output of a Claim, or on the campaign output of a Create | Continuation value must equal input value minus `amount` of `reward_token` (ADA may grow); vesting output holds only ADA and exactly `amount` of `reward_token`; `Create` output holds only the NFT and `reward_token` besides ADA; none of them may carry a reference script |
 | T14 | Create, Claim or Close with an open (infinite) validity bound | `Create` and `Claim` require a `Finite` upper bound; `Close` requires a `Finite` lower bound |
-| T15 | Claim that sends the vesting output to an address with the submitter's stake credential, to collect staking rewards on the locked ADA | Vesting output address must have no stake credential (consistent with the vesting validator, which keeps its continuations at the same full address) |
+| T15 | Claim that sends the vesting output, or the campaign continuation, to an address with the submitter's stake credential, to collect staking rewards on the locked ADA | Vesting output address must have no stake credential; campaign continuation must have the exact same full address as the input (payment and stake credential). The vesting validator does the same full-address comparison (`output.address == address`) for its own continuations |
 | T16 | Claim that creates a vesting UTxO with a malformed schedule or wrong locker (`recovery_time ≤ end_time`, `start_time ≥ end_time`, a locker other than the beneficiary), locking the funds forever or handing them to someone else | Exact `VestingDatum` check: `start_time = vesting_start`, `end_time = vesting_end`, `recovery_time = vesting_end + 30 days`, `locker = VerificationKey(beneficiary)` |
 
 Also required:
@@ -406,8 +421,8 @@ contact point between on-chain and off-chain code besides the blueprint.
    to `1`; bits never return to `0`; a set bit blocks the index forever.
 5. **Immutable terms.** `owner`, `reward_token`, `merkle_root`,
    `total_leaves`, `vesting_start`, `vesting_end` and `claim_deadline` never
-   change after `Create`. The NFT stays at the campaign address until `Close`
-   burns it.
+   change after `Create`. The NFT stays at the same full campaign address
+   (payment and stake credential) until `Close` burns it.
 6. **Bounded state.** The campaign UTxO's datum and value never grow: the
    bitmap has a fixed size, and no foreign token or reference script can be
    added. Only its ADA may increase.
@@ -448,12 +463,17 @@ contact point between on-chain and off-chain code besides the blueprint.
 
 | Item | Status |
 |---|---|
-| **Vesting script hash:** only its prefix `22de5b9b…` is recorded here; the full hash for v0.2.0 must be taken from the library when the `vesting_hash` parameter is applied. | Open |
 | **Budget test:** `Claim` at N = 4096 (12 siblings, write at index 4095) must fit the execution budget; it confirms the `total_leaves ≤ 4096` cap. | Open |
 | **`cancelParts` bug:** reported to accept `validFrom == recoveryTime`, while the chain requires it to be strictly greater. | Reported in the draft; not yet verified |
 | **Library status:** the contracts-library is v0.x and not audited; versions must stay pinned and the README must say so. | Known |
 
 Resolved:
+
+- **Vesting script hash:**
+  `22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1`, from the
+  library's `plutus.json`, identical in v0.1.0 and v0.2.0. It will be
+  cross-checked against the script shipped in the npm package when the
+  golden vectors are built.
 
 - **11a, versions:** `contracts-library-aiken` v0.2.0 and
   `@contracts-library/meshjs` 0.2.0, pinned (commit 271ef39). `just build`
