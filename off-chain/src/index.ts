@@ -7,10 +7,16 @@
 // environment variables, persisting the Settings deployment) live behind the
 // "epoch-drops-off-chain/node" subpath so they never reach a browser
 // bundle.
+export * from "./blueprint.js";
 export * from "./contract.js";
-export * from "./settings.js";
 // Pure core (no network, wallet or I/O): protocol encodings, CSV parsing and
 // the campaign Merkle tree / proofs file.
-export * from "./core/encoding.js";
 export * from "./core/csv.js";
+export * from "./core/datums.js";
+export * from "./core/encoding.js";
 export * from "./core/merkle.js";
+export * from "./settings.js";
+// Transaction builders (use cases): data in, unsigned transaction out, no
+// provider calls.
+export * from "./tx/campaign.js";
+export * from "./tx/create.js";

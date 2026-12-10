@@ -55,7 +55,9 @@ export function paymentKeyHash(address: string): string {
     throw new Error(`not a payment address: ${JSON.stringify(address)}`);
   }
   if (parts.scriptHash) {
-    throw new Error(`script address not allowed, the beneficiary must be a key: ${address}`);
+    throw new Error(
+      `script address not allowed, the beneficiary must be a key: ${address}`,
+    );
   }
   if (!/^[0-9a-f]{56}$/.test(parts.pubKeyHash)) {
     throw new Error(`not a payment address: ${JSON.stringify(address)}`);
@@ -65,7 +67,8 @@ export function paymentKeyHash(address: string): string {
 
 /** Parses a decimal amount; returns an error message when it is not a valid leaf amount. */
 function parseAmount(text: string): bigint | string {
-  if (!/^[+-]?\d+$/.test(text)) return `amount ${JSON.stringify(text)} is not an integer`;
+  if (!/^[+-]?\d+$/.test(text))
+    return `amount ${JSON.stringify(text)} is not an integer`;
   const amount = BigInt(text);
   if (amount <= 0n) return `amount ${text} must be > 0`;
   if (amount > MAX_AMOUNT) return `amount ${text} does not fit in 16 bytes`;
@@ -73,7 +76,9 @@ function parseAmount(text: string): bigint | string {
 }
 
 const isHeader = (cells: string[]) =>
-  cells.length === 2 && cells[0].toLowerCase() === "address" && cells[1].toLowerCase() === "amount";
+  cells.length === 2 &&
+  cells[0].toLowerCase() === "address" &&
+  cells[1].toLowerCase() === "amount";
 
 /**
  * Parses the creator's `address,amount` CSV. Rejects script addresses,
@@ -107,7 +112,10 @@ export function parseCsv(text: string): CsvRow[] {
       continue;
     }
     if (cells.length !== 2) {
-      issues.push({ line, message: `expected 2 columns "address,amount", got ${cells.length}` });
+      issues.push({
+        line,
+        message: `expected 2 columns "address,amount", got ${cells.length}`,
+      });
       continue;
     }
 
@@ -126,7 +134,10 @@ export function parseCsv(text: string): CsvRow[] {
     }
     const first = firstLineOf.get(pkh);
     if (first !== undefined) {
-      issues.push({ line, message: `duplicate beneficiary ${pkh} (first listed on line ${first})` });
+      issues.push({
+        line,
+        message: `duplicate beneficiary ${pkh} (first listed on line ${first})`,
+      });
       continue;
     }
     firstLineOf.set(pkh, line);

@@ -1,0 +1,105 @@
+// The parameterised `campaign` validator (spec/epoch-drop.md "Validators"):
+// one script with a `mint` and a `spend` handler, so the NFT policy id is the
+// script hash, which is also the payment credential of the campaign address.
+// Pure: no provider, wallet or I/O.
+import {
+  applyParamsToScript,
+  type Data,
+  deserializeAddress,
+  mPubKeyAddress,
+  mScriptAddress,
+  type NetworkInput,
+  networkConfig,
+  type PlutusScript,
+  resolveScriptHash,
+  serializePlutusScript,
+} from "@meshsdk/core";
+
+import { requireCampaignCompiledCode } from "../blueprint.js";
+import { LANGUAGE_VERSION } from "../contract.js";
+
+/** The platform fee in basis points: 2% (spec "Parameters"). */
+export const CAMPAIGN_FEE_BPS = 200;
+
+/**
+ * Script hash of the contracts-library v0.2.0 linear vesting validator
+ * (spec "Parameters"; identical in v0.1.0).
+ */
+export const VESTING_SCRIPT_HASH =
+  "22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1";
+
+/** The `campaign` validator parameters, in blueprint order. */
+export interface CampaignParams {
+  /** Bech32 address that receives the creation fee (`platform`). */
+  platform: string;
+  /** Fee in basis points (`fee_bps`); `CAMPAIGN_FEE_BPS` in production. */
+  feeBps: number;
+  /** Linear vesting script hash (`vesting_hash`); `VESTING_SCRIPT_HASH`. */
+  vestingHash: string;
+}
+
+/** The applied script and what derives from it on one network. */
+export interface CampaignScript {
+  script: PlutusScript;
+  /** Policy id of the campaign NFTs = the script hash. */
+  policyId: string;
+  /** Campaign address: payment credential `Script(policyId)`, no stake part. */
+  address: string;
+}
+
+/** `ceil(total * fee_bps / 10000)`, as the validator computes it (T1). */
+export function campaignFee(total: bigint, feeBps: number): bigint {
+  if (!Number.isSafeInteger(feeBps) || feeBps < 0) {
+    throw new Error(`fee_bps must be a non-negative integer, got ${feeBps}`);
+  }
+  if (total < 0n) throw new Error(`total must not be negative, got ${total}`);
+  return (total * BigInt(feeBps) + 9999n) / 10000n;
+}
+
+/**
+ * The Plutus Data of a bech32 address, as an Aiken `Address`:
+ * `Constr 0 [payment credential, Option<staking credential>]`. Only key or
+ * script payment credentials with an optional inline stake credential; pointer
+ * addresses are rejected.
+ */
+export function addressToData(address: string): Data {
+  const a = deserializeAddress(address);
+  const stake = a.stakeCredentialHash || a.stakeScriptCredentialHash;
+  const stakeIsScript = !a.stakeCredentialHash && !!a.stakeScriptCredentialHash;
+  const stakeArg = stake === "" ? undefined : stake;
+  if (a.pubKeyHash)
+    return mPubKeyAddress(a.pubKeyHash, stakeArg, stakeIsScript);
+  if (a.scriptHash)
+    return mScriptAddress(a.scriptHash, stakeArg, stakeIsScript);
+  throw new Error(`Address ${address} has no payment credential`);
+}
+
+function assertHash(hex: string, what: string): void {
+  if (!/^[0-9a-f]{56}$/.test(hex)) {
+    throw new Error(`${what} must be a 28-byte hex hash, got "${hex}"`);
+  }
+}
+
+/**
+ * Apply `(platform, fee_bps, vesting_hash)` to the bundled `campaign`
+ * validator. Throws if the blueprint lacks it (build the on-chain component).
+ */
+export function campaignScript(
+  params: CampaignParams,
+  network: NetworkInput,
+): CampaignScript {
+  campaignFee(0n, params.feeBps);
+  assertHash(params.vestingHash, "vesting_hash");
+  const code = applyParamsToScript(requireCampaignCompiledCode(), [
+    addressToData(params.platform),
+    params.feeBps,
+    params.vestingHash,
+  ]);
+  const script: PlutusScript = { code, version: LANGUAGE_VERSION };
+  const { networkId } = networkConfig(network);
+  return {
+    script,
+    policyId: resolveScriptHash(code, LANGUAGE_VERSION),
+    address: serializePlutusScript(script, undefined, networkId).address,
+  };
+}

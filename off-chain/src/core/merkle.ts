@@ -3,7 +3,13 @@
 // encodings of encoding.ts (pinned by the golden vectors), and serialises it
 // to / from the JSON the frontend serves. No file or network access.
 import { MAX_AMOUNT, MAX_ROWS, paymentKeyHash } from "./csv.js";
-import { buildMerkleTree, bytesToHex, hexToBytes, leafHash, merkleProof } from "./encoding.js";
+import {
+  buildMerkleTree,
+  bytesToHex,
+  hexToBytes,
+  leafHash,
+  merkleProof,
+} from "./encoding.js";
 
 /** One beneficiary: what `buildCampaign` needs from a parsed CSV row. */
 export interface CampaignEntry {
@@ -63,30 +69,52 @@ export interface CampaignJson {
  * key addresses, unique payment key hashes), so a tree is never built from
  * rows the CSV parser would reject.
  */
-export function buildCampaign(entries: readonly CampaignEntry[]): MerkleCampaign {
-  if (entries.length === 0) throw new Error("A campaign needs at least one beneficiary");
+export function buildCampaign(
+  entries: readonly CampaignEntry[],
+): MerkleCampaign {
+  if (entries.length === 0)
+    throw new Error("A campaign needs at least one beneficiary");
   if (entries.length > MAX_ROWS) {
-    throw new Error(`A campaign has at most ${MAX_ROWS} beneficiaries, got ${entries.length}`);
+    throw new Error(
+      `A campaign has at most ${MAX_ROWS} beneficiaries, got ${entries.length}`,
+    );
   }
 
   const seen = new Map<string, number>();
-  const leaves: CampaignLeaf[] = entries.map(({ address, pkh, amount }, index) => {
-    if (amount <= 0n || amount > MAX_AMOUNT) {
-      throw new Error(`Leaf ${index}: amount ${amount} must be > 0 and fit in 16 bytes`);
-    }
-    if (paymentKeyHash(address) !== pkh) {
-      throw new Error(`Leaf ${index}: ${address} does not carry payment key hash ${pkh}`);
-    }
-    const first = seen.get(pkh);
-    if (first !== undefined) {
-      throw new Error(`Leaf ${index}: duplicate beneficiary ${pkh} (also leaf ${first})`);
-    }
-    seen.set(pkh, index);
-    return { index, address, pkh, amount, leafHash: bytesToHex(leafHash(index, pkh, amount)) };
-  });
+  const leaves: CampaignLeaf[] = entries.map(
+    ({ address, pkh, amount }, index) => {
+      if (amount <= 0n || amount > MAX_AMOUNT) {
+        throw new Error(
+          `Leaf ${index}: amount ${amount} must be > 0 and fit in 16 bytes`,
+        );
+      }
+      if (paymentKeyHash(address) !== pkh) {
+        throw new Error(
+          `Leaf ${index}: ${address} does not carry payment key hash ${pkh}`,
+        );
+      }
+      const first = seen.get(pkh);
+      if (first !== undefined) {
+        throw new Error(
+          `Leaf ${index}: duplicate beneficiary ${pkh} (also leaf ${first})`,
+        );
+      }
+      seen.set(pkh, index);
+      return {
+        index,
+        address,
+        pkh,
+        amount,
+        leafHash: bytesToHex(leafHash(index, pkh, amount)),
+      };
+    },
+  );
 
-  const { levels, root } = buildMerkleTree(leaves.map((l) => hexToBytes(l.leafHash)));
-  const proofFor = (index: number) => merkleProof(levels, index).map(bytesToHex);
+  const { levels, root } = buildMerkleTree(
+    leaves.map((l) => hexToBytes(l.leafHash)),
+  );
+  const proofFor = (index: number) =>
+    merkleProof(levels, index).map(bytesToHex);
 
   return {
     root: bytesToHex(root),
@@ -97,7 +125,9 @@ export function buildCampaign(entries: readonly CampaignEntry[]): MerkleCampaign
     proofFor,
     proofForAddress(address: string) {
       const index = seen.get(paymentKeyHash(address));
-      return index === undefined ? undefined : { ...leaves[index], proof: proofFor(index) };
+      return index === undefined
+        ? undefined
+        : { ...leaves[index], proof: proofFor(index) };
     },
   };
 }
@@ -133,13 +163,22 @@ export function parseCampaignJson(text: string): MerkleCampaign {
   }
   const leaves = [...file.leaves].sort((a, b) => a.index - b.index);
   leaves.forEach((l, i) => {
-    if (l.index !== i) throw new Error(`Campaign file: leaf indices are not 0..${leaves.length - 1}`);
-    if (!/^\d+$/.test(l.amount)) throw new Error(`Campaign file: leaf ${i} amount is not an integer`);
+    if (l.index !== i)
+      throw new Error(
+        `Campaign file: leaf indices are not 0..${leaves.length - 1}`,
+      );
+    if (!/^\d+$/.test(l.amount))
+      throw new Error(`Campaign file: leaf ${i} amount is not an integer`);
   });
   const campaign = buildCampaign(
-    leaves.map((l) => ({ address: l.address, pkh: l.pkh, amount: BigInt(l.amount) })),
+    leaves.map((l) => ({
+      address: l.address,
+      pkh: l.pkh,
+      amount: BigInt(l.amount),
+    })),
   );
-  if (campaign.root !== file.root) throw new Error("Campaign file: root does not match its leaves");
+  if (campaign.root !== file.root)
+    throw new Error("Campaign file: root does not match its leaves");
   if (campaign.total_leaves !== file.total_leaves) {
     throw new Error("Campaign file: total_leaves does not match its leaves");
   }
