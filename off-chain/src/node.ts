@@ -1,6 +1,4 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-
-import { config as loadDotenv } from "dotenv";
 import {
   BlockfrostProvider,
   customNetwork,
@@ -8,9 +6,14 @@ import {
   type NetworkInput,
   YaciProvider,
 } from "@meshsdk/core";
+import { config as loadDotenv } from "dotenv";
 
 import { GiftCardContract } from "./contract.js";
-import { chainTime, ProtocolSettings, type SettingsDeployment } from "./settings.js";
+import {
+  chainTime,
+  ProtocolSettings,
+  type SettingsDeployment,
+} from "./settings.js";
 
 // Node-only helpers: reading configuration from the environment, persisting the
 // Settings deployment, and wiring up a provider + wallet. Importing this in a
@@ -81,10 +84,15 @@ export function loadEnv(
   let provider: ProviderConfig;
   if (indexerUrl) {
     const adminUrl = (process.env.YACI_ADMIN_URL ?? "").trim();
-    provider = { kind: "yaci", url: indexerUrl, adminUrl: adminUrl || undefined };
+    provider = {
+      kind: "yaci",
+      url: indexerUrl,
+      adminUrl: adminUrl || undefined,
+    };
   } else {
     const apiKey = (process.env.DEMETER_API_KEY ?? "").trim();
-    if (!apiKey) missing.push("DEMETER_API_KEY (or start a local devnet: INDEXER_URL)");
+    if (!apiKey)
+      missing.push("DEMETER_API_KEY (or start a local devnet: INDEXER_URL)");
     provider = {
       kind: "blockfrost",
       url: demeterUrl(network in NETWORK_IDS ? network : "preview", apiKey),
@@ -136,9 +144,12 @@ export async function resolveNetwork(
   let magic: number | undefined;
   try {
     const genesis = await provider.get("genesis");
-    if (Number(genesis?.slot_length) > 0) slotLengthMs = Number(genesis.slot_length) * 1000;
-    if (Number(genesis?.epoch_length) > 0) epochLength = Number(genesis.epoch_length);
-    if (Number.isSafeInteger(genesis?.network_magic)) magic = genesis.network_magic;
+    if (Number(genesis?.slot_length) > 0)
+      slotLengthMs = Number(genesis.slot_length) * 1000;
+    if (Number(genesis?.epoch_length) > 0)
+      epochLength = Number(genesis.epoch_length);
+    if (Number.isSafeInteger(genesis?.network_magic))
+      magic = genesis.network_magic;
   } catch {
     // No genesis endpoint (Yaci Store): keep the devnet default of 1 s slots.
   }
@@ -146,7 +157,9 @@ export async function resolveNetwork(
   const slot = Number(block?.slot);
   const time = Number(block?.time);
   if (!Number.isFinite(slot) || !Number.isFinite(time)) {
-    throw new Error("The devnet returned no latest block to derive its slot timing");
+    throw new Error(
+      "The devnet returned no latest block to derive its slot timing",
+    );
   }
   return customNetwork({
     name: "devnet",
@@ -164,7 +177,9 @@ export async function resolveNetwork(
  */
 export const DEPLOYMENT_FILE = "settings.json";
 
-export function loadDeployment(path = DEPLOYMENT_FILE): SettingsDeployment | null {
+export function loadDeployment(
+  path = DEPLOYMENT_FILE,
+): SettingsDeployment | null {
   if (!existsSync(path)) return null;
   return JSON.parse(readFileSync(path, "utf-8")) as SettingsDeployment;
 }
@@ -217,7 +232,12 @@ export async function createGiftCardContractFromEnv(options: {
   const { wallet, provider } = await createWalletFromEnv(env);
   const network = await resolveNetwork(env, provider);
 
-  const settings = new ProtocolSettings({ provider, wallet, network, deployment });
+  const settings = new ProtocolSettings({
+    provider,
+    wallet,
+    network,
+    deployment,
+  });
   const contract = new GiftCardContract({
     provider,
     network,
@@ -249,7 +269,9 @@ export async function waitForTx(
       if (
         (await provider.fetchUTxOs(txHash)).length > 0 &&
         (address === undefined ||
-          (await provider.fetchAddressUTxOs(address)).some((u) => u.input.txHash === txHash))
+          (await provider.fetchAddressUTxOs(address)).some(
+            (u) => u.input.txHash === txHash,
+          ))
       )
         return;
     } catch {
@@ -273,7 +295,8 @@ export async function waitUntil(
   if (ms > 0) await wait(ms);
   const deadline = Date.now() + timeoutMs;
   while ((await chainTime(provider)) < time) {
-    if (Date.now() > deadline) throw new Error("the chain did not advance in time");
+    if (Date.now() > deadline)
+      throw new Error("the chain did not advance in time");
     await wait(2000);
   }
 }

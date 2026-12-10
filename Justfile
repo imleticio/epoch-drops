@@ -19,6 +19,14 @@ test-on-chain:
     @echo '{{BOLD + CYAN}}▶ on-chain · testing · Aiken{{NORMAL}}'
     @just -f on-chain/Justfile test
 
+fmt-on-chain:
+    @echo '{{BOLD + CYAN}}▶ on-chain · formatting · Aiken{{NORMAL}}'
+    @cd on-chain && aiken fmt
+
+lint-on-chain:
+    @echo '{{BOLD + CYAN}}▶ on-chain · checking format · Aiken{{NORMAL}}'
+    @cd on-chain && aiken fmt --check
+
 # --- Off-chain (MeshJS) ---
 build-off-chain:
     @echo '{{BOLD + CYAN}}▶ off-chain · building · MeshJS{{NORMAL}}'
@@ -27,6 +35,14 @@ build-off-chain:
 test-off-chain:
     @echo '{{BOLD + CYAN}}▶ off-chain · testing · MeshJS{{NORMAL}}'
     @just -f off-chain/Justfile test
+
+fmt-off-chain:
+    @echo '{{BOLD + CYAN}}▶ off-chain · formatting · Biome{{NORMAL}}'
+    @just -f off-chain/Justfile fmt
+
+lint-off-chain:
+    @echo '{{BOLD + CYAN}}▶ off-chain · linting · Biome{{NORMAL}}'
+    @just -f off-chain/Justfile lint
 
 # --- Devnet (Yaci DevKit) ---
 test-integration:
@@ -42,6 +58,15 @@ build: build-on-chain build-off-chain
 # blueprint producer, so it builds and tests first.
 test: build-on-chain test-on-chain test-off-chain test-integration
     @echo '{{BOLD + BLACK + BG_GREEN}}  ✓  All tests passed  {{NORMAL}}'
+
+# Format every component in place: Aiken sources with `aiken fmt`, off-chain
+# TypeScript/JSON with Biome.
+fmt: fmt-on-chain fmt-off-chain
+    @echo '{{BOLD + GREEN}}✓ Format complete{{NORMAL}}'
+
+# Check formatting and lint without writing (what CI runs).
+lint: lint-on-chain lint-off-chain
+    @echo '{{BOLD + GREEN}}✓ Lint clean{{NORMAL}}'
 
 clean:
     just -f on-chain/Justfile clean

@@ -1,12 +1,10 @@
 import { existsSync } from "node:fs";
-
-import { config as loadDotenv } from "dotenv";
+import type { BuiltTx } from "@meshsdk/core";
 import { MeshWallet, YaciProvider } from "@meshsdk/core";
+import { config as loadDotenv } from "dotenv";
 import { describe, expect, it } from "vitest";
-
 import { GiftCardContract, hasBundledBlueprint } from "./contract.js";
 import { resolveNetwork, waitForTx, waitUntil } from "./node.js";
-import type { BuiltTx } from "@meshsdk/core";
 
 import { launchSettings, ProtocolSettings } from "./settings.js";
 
@@ -28,13 +26,16 @@ for (const path of ["../.env", ".env.local", ".env"]) {
 }
 
 const indexerUrl = (process.env.INDEXER_URL ?? "").trim();
-const adminUrl = (process.env.YACI_ADMIN_URL ?? "http://localhost:10000").trim();
+const adminUrl = (
+  process.env.YACI_ADMIN_URL ?? "http://localhost:10000"
+).trim();
 const canRun = indexerUrl !== "" && hasBundledBlueprint();
 
 // When set (by the end-to-end CI smoke test), a skip is a failure — but only
 // once a devnet is actually live (INDEXER_URL set). See the plain MeshJS
 // template's integration test for the reasoning.
-const requireDevnet = (process.env.CARDANO_INIT_REQUIRE_DEVNET ?? "").trim() !== "";
+const requireDevnet =
+  (process.env.CARDANO_INIT_REQUIRE_DEVNET ?? "").trim() !== "";
 
 if (requireDevnet && indexerUrl !== "" && !hasBundledBlueprint()) {
   describe("GiftCard + Settings on a Yaci devnet", () => {
@@ -68,88 +69,99 @@ async function poll<T>(
     if (ok(last)) return last;
     await wait(ms);
   }
-  throw new Error("timed out waiting for the devnet to reach the expected state");
+  throw new Error(
+    "timed out waiting for the devnet to reach the expected state",
+  );
 }
 
-(canRun ? describe : describe.skip)("GiftCard + Settings on a Yaci devnet", () => {
-  it("redeems only while the protocol is not paused", async () => {
-    const provider = new YaciProvider(indexerUrl, adminUrl);
+(canRun ? describe : describe.skip)(
+  "GiftCard + Settings on a Yaci devnet",
+  () => {
+    it("redeems only while the protocol is not paused", async () => {
+      const provider = new YaciProvider(indexerUrl, adminUrl);
 
-    // A fresh throwaway wallet — no seed phrase needed, the devnet faucet funds
-    // it. (brew() returns the mnemonic words; tolerate string or string[].)
-    const brewed = MeshWallet.brew();
-    const words = Array.isArray(brewed) ? brewed : String(brewed).split(" ");
-    const wallet = new MeshWallet({
-      networkId: 0,
-      fetcher: provider,
-      submitter: provider,
-      key: { type: "mnemonic", words },
-    });
-    await wallet.init();
-    const address = await wallet.getChangeAddress();
-
-    // Fund from the faucet: a small UTxO usable as collateral + large ones to
-    // spend. NOTE: Yaci's topup amount is in ADA, not lovelace.
-    await provider.addressTopup(address, "10"); // collateral
-    await provider.addressTopup(address, "10000");
-    await provider.addressTopup(address, "10000");
-    await poll(
-      () => provider.fetchAddressUTxOs(address),
-      (utxos) => utxos.length >= 3,
-    );
-
-    const network = await resolveNetwork(
-      {
-        network: "preview",
+      // A fresh throwaway wallet — no seed phrase needed, the devnet faucet funds
+      // it. (brew() returns the mnemonic words; tolerate string or string[].)
+      const brewed = MeshWallet.brew();
+      const words = Array.isArray(brewed) ? brewed : String(brewed).split(" ");
+      const wallet = new MeshWallet({
         networkId: 0,
-        provider: { kind: "yaci", url: indexerUrl, adminUrl },
-        mnemonic: words,
-      },
-      provider,
-    );
-    const settingsInput = { provider, wallet, network };
+        fetcher: provider,
+        submitter: provider,
+        key: { type: "mnemonic", words },
+      });
+      await wallet.init();
+      const address = await wallet.getChangeAddress();
 
-    // Launch the Settings instance, unpaused.
-    const launch = await launchSettings({ ...settingsInput, applyDelay: 0 });
-    await waitForTx(provider, await signAndSubmit(launch.built));
-    const settings = new ProtocolSettings({ ...settingsInput, deployment: launch.deployment });
-    expect(await settings.read()).toEqual({ paused: false, pending: null });
+      // Fund from the faucet: a small UTxO usable as collateral + large ones to
+      // spend. NOTE: Yaci's topup amount is in ADA, not lovelace.
+      await provider.addressTopup(address, "10"); // collateral
+      await provider.addressTopup(address, "10000");
+      await provider.addressTopup(address, "10000");
+      await poll(
+        () => provider.fetchAddressUTxOs(address),
+        (utxos) => utxos.length >= 3,
+      );
 
-    const contract = new GiftCardContract({
-      provider,
-      network,
-      wallet,
-      settings: settings.ref,
-    });
+      const network = await resolveNetwork(
+        {
+          network: "preview",
+          networkId: 0,
+          provider: { kind: "yaci", url: indexerUrl, adminUrl },
+          mnemonic: words,
+        },
+        provider,
+      );
+      const settingsInput = { provider, wallet, network };
 
-    const setPaused = async (paused: boolean) => {
-      const proposal = await settings.proposePaused(paused);
-      await waitForTx(provider, await signAndSubmit(proposal.built));
-      await waitUntil(provider, proposal.applyAfter);
-      await waitForTx(provider, await signAndSubmit(await settings.apply()));
-      expect(await settings.read()).toEqual({ paused, pending: null });
-    };
+      // Launch the Settings instance, unpaused.
+      const launch = await launchSettings({ ...settingsInput, applyDelay: 0 });
+      await waitForTx(provider, await signAndSubmit(launch.built));
+      const settings = new ProtocolSettings({
+        ...settingsInput,
+        deployment: launch.deployment,
+      });
+      expect(await settings.read()).toEqual({ paused: false, pending: null });
 
-    // Create: mint a unique token and lock 5 ADA at the redeem script address.
-    const create = await contract.createGiftCard("IntegrationGift", {
-      lovelace: 5_000_000n,
-    });
-    await create.sign();
-    await create.submit();
-    await waitForTx(provider, create.txHash);
-    const giftUtxo = await contract.getGiftCardUtxo(create.txHash);
-    expect(giftUtxo, "the create tx should produce a gift-card UTxO").toBeDefined();
+      const contract = new GiftCardContract({
+        provider,
+        network,
+        wallet,
+        settings: settings.ref,
+      });
 
-    // Paused: the redeem validator rejects the spend (script evaluation fails).
-    await setPaused(true);
-    await expect(contract.redeemGiftCard(giftUtxo!)).rejects.toThrow();
+      const setPaused = async (paused: boolean) => {
+        const proposal = await settings.proposePaused(paused);
+        await waitForTx(provider, await signAndSubmit(proposal.built));
+        await waitUntil(provider, proposal.applyAfter);
+        await waitForTx(provider, await signAndSubmit(await settings.apply()));
+        expect(await settings.read()).toEqual({ paused, pending: null });
+      };
 
-    // Unpaused: redeeming works again.
-    await setPaused(false);
-    const redeem = await contract.redeemGiftCard(giftUtxo!);
-    await redeem.sign();
-    await redeem.submit();
-    await waitForTx(provider, redeem.txHash);
-    expect(redeem.txHash).toMatch(/^[0-9a-f]{64}$/);
-  }, 600_000);
-});
+      // Create: mint a unique token and lock 5 ADA at the redeem script address.
+      const create = await contract.createGiftCard("IntegrationGift", {
+        lovelace: 5_000_000n,
+      });
+      await create.sign();
+      await create.submit();
+      await waitForTx(provider, create.txHash);
+      const giftUtxo = await contract.getGiftCardUtxo(create.txHash);
+      expect(
+        giftUtxo,
+        "the create tx should produce a gift-card UTxO",
+      ).toBeDefined();
+
+      // Paused: the redeem validator rejects the spend (script evaluation fails).
+      await setPaused(true);
+      await expect(contract.redeemGiftCard(giftUtxo!)).rejects.toThrow();
+
+      // Unpaused: redeeming works again.
+      await setPaused(false);
+      const redeem = await contract.redeemGiftCard(giftUtxo!);
+      await redeem.sign();
+      await redeem.submit();
+      await waitForTx(provider, redeem.txHash);
+      expect(redeem.txHash).toMatch(/^[0-9a-f]{64}$/);
+    }, 600_000);
+  },
+);

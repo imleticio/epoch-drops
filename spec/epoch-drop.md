@@ -264,6 +264,11 @@ key hash. In the library's `VestingDatum`, `beneficiary` and `locker` are of
 type `Credential` (a key or a script); `Claim` builds
 `VerificationKey(beneficiary)` from the leaf's key hash for both fields.
 
+- A CSV may not contain two addresses with the same payment key hash (for
+  example the same key with different stake parts): the leaf and the vesting
+  beneficiary depend only on the key hash. Proofs are looked up by the
+  payment key hash of the user's address.
+
 ### Vesting (contracts-library)
 
 The linear vesting validator comes from the contracts-library; it is not part
@@ -508,7 +513,9 @@ Resolved:
 
 - Validator: `on-chain/` (Aiken), `campaign` with `mint` and `spend`
   handlers.
-- Merkle tree, proofs and transaction builders: `off-chain/` (MeshJS),
-  including `off-chain/src/merkle.ts`.
+- Merkle tree, proofs and transaction builders: `off-chain/` (MeshJS). The
+  pure core lives in `off-chain/src/core/`: `encoding.ts` (byte encodings),
+  `csv.ts` (CSV parsing and validation) and `merkle.ts` (tree, proofs and
+  campaign JSON). The public API is re-exported from `off-chain/src/index.ts`.
 - Compiled validator: `blueprint/plutus.json` (CIP-57 blueprint).
 - Vesting validator and builders: contracts-library (not in the blueprint).

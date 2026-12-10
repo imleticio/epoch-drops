@@ -9,3 +9,8 @@
 // bundle.
 export * from "./contract.js";
 export * from "./settings.js";
+// Pure core (no network, wallet or I/O): protocol encodings, CSV parsing and
+// the campaign Merkle tree / proofs file.
+export * from "./core/encoding.js";
+export * from "./core/csv.js";
+export * from "./core/merkle.js";

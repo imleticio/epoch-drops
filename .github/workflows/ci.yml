@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Format, lint, typecheck, unit tests, build
+    runs-on: ubuntu-latest
+    # No devnet end-to-end here: the Yaci integration test skips itself when no
+    # devnet is running.
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: off-chain/package-lock.json
+
+      - uses: extractions/setup-just@v2
+        with:
+          just-version: 1.59.0
+
+      # Keep in sync with `compiler` in on-chain/aiken.toml.
+      - uses: aiken-lang/setup-aiken@v1
+        with:
+          version: v1.1.24
+
+      - name: Install off-chain dependencies
+        working-directory: off-chain
+        run: npm ci --no-fund --no-audit
+
+      - name: aiken fmt --check
+        working-directory: on-chain
+        run: aiken fmt --check
+
+      - name: aiken check
+        working-directory: on-chain
+        run: aiken check
+
+      - name: Biome check
+        working-directory: off-chain
+        run: npm run lint
+
+      - name: Typecheck
+        working-directory: off-chain
+        run: npm run typecheck
+
+      - name: Off-chain unit tests
+        working-directory: off-chain
+        run: npm test
+
+      - name: just build
+        run: just build

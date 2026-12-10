@@ -5,7 +5,7 @@
 // Runs automatically before build/test/start (npm "pre" hooks). Reads
 // ../blueprint/plutus.json if present; otherwise emits a null placeholder so
 // the sources still type-check before the on-chain component has been built.
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -26,7 +26,9 @@ if (existsSync(blueprintPath)) {
     null,
     2,
   )};\n`;
-  console.log(`Bundled ${blueprint.validators?.length ?? 0} validators from blueprint.`);
+  console.log(
+    `Bundled ${blueprint.validators?.length ?? 0} validators from blueprint.`,
+  );
 } else {
   body = "export const bundledBlueprint: Blueprint | null = null;\n";
   console.log("No blueprint found; emitted a null placeholder.");
