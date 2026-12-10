@@ -15,12 +15,12 @@ import {
   verifyProof,
   vestingDatumCbor,
   vestingDatumFor,
-} from "./vectors.js";
+} from "./encoding.js";
 
 // Golden vectors shared with the Aiken side (#3). Every expected value is read
 // from off-chain/test-vectors/*.json and recomputed here.
 const load = (name: string) =>
-  JSON.parse(readFileSync(new URL(`../test-vectors/${name}`, import.meta.url), "utf8"));
+  JSON.parse(readFileSync(new URL(`../../test-vectors/${name}`, import.meta.url), "utf8"));
 
 const nftVectors = load("nft-name.json");
 const bitmapVectors = load("bitmap.json");

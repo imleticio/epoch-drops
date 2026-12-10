@@ -1,5 +1,5 @@
 // Byte-level encodings shared with the on-chain validators (spec/epoch-drop.md
-// "Golden vectors"). Pure helpers: no I/O, no chain access. The golden vectors
+// "Golden vectors"). Part of the pure core: no I/O, no chain access. The golden vectors
 // in off-chain/test-vectors/ pin their exact outputs, and the Aiken side (#3)
 // checks the same values.
 import { blake2b } from "@noble/hashes/blake2b";
