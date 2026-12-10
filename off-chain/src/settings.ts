@@ -1,20 +1,4 @@
 import {
-  type BuiltTx,
-  type Data,
-  deserializeAddress,
-  deserializeDatum,
-  type IFetcher,
-  mConStr0,
-  mConStr1,
-  networkConfig,
-  type NetworkInput,
-  resolveScriptHash,
-  toMeshUtxo,
-  TxBuilder,
-  type TxWallet,
-  type UTxO,
-} from "@meshsdk/core";
-import {
   applyParts,
   launchParts,
   proposalTiming,
@@ -25,8 +9,28 @@ import {
   settingsScriptAddress,
   settingsTypedScript,
 } from "@contracts-library/meshjs";
+import {
+  type BuiltTx,
+  type Data,
+  deserializeAddress,
+  deserializeDatum,
+  type IFetcher,
+  mConStr0,
+  mConStr1,
+  type NetworkInput,
+  networkConfig,
+  resolveScriptHash,
+  TxBuilder,
+  type TxWallet,
+  toMeshUtxo,
+  type UTxO,
+} from "@meshsdk/core";
 
-import { findSettingsUtxo, type GiftCardProvider, type SettingsRef } from "./contract.js";
+import {
+  findSettingsUtxo,
+  type GiftCardProvider,
+  type SettingsRef,
+} from "./contract.js";
 
 // Version note: @contracts-library/meshjs (package.json) ships the Settings
 // validator that the on-chain code reads through contracts-library-aiken
@@ -130,7 +134,9 @@ type PlutusJson = {
  */
 function constrIndex(value: PlutusJson | undefined): number | null {
   const index = value?.constructor;
-  return typeof index === "number" || typeof index === "bigint" ? Number(index) : null;
+  return typeof index === "number" || typeof index === "bigint"
+    ? Number(index)
+    : null;
 }
 
 function decodePaused(value: PlutusJson | undefined): boolean {
@@ -158,7 +164,10 @@ export function decodeSettings(datumCbor: string): {
   const nextApplyValue = decodeOption(nextApply);
   const pending =
     nextValue && nextApplyValue?.int !== undefined
-      ? { paused: decodePaused(nextValue), applyAfter: Number(nextApplyValue.int) }
+      ? {
+          paused: decodePaused(nextValue),
+          applyAfter: Number(nextApplyValue.int),
+        }
       : null;
   return {
     state: { paused, pending },
@@ -173,7 +182,8 @@ export function decodeSettings(datumCbor: string): {
 /** The payment key hash behind a change address. */
 function paymentKeyHash(address: string): string {
   const { pubKeyHash } = deserializeAddress(address);
-  if (!pubKeyHash) throw new Error("The wallet's change address has no payment key");
+  if (!pubKeyHash)
+    throw new Error("The wallet's change address has no payment key");
   return pubKeyHash;
 }
 
@@ -203,7 +213,10 @@ export type SettingsInput = {
 export async function launchSettings(
   input: SettingsInput & { applyDelay?: number; paused?: boolean },
 ): Promise<{ built: BuiltTx; deployment: SettingsDeployment }> {
-  const builder = new TxBuilder({ network: input.network, provider: input.provider });
+  const builder = new TxBuilder({
+    network: input.network,
+    provider: input.provider,
+  });
   const { utxos, changeAddress } = await builder.readPayer(input.wallet);
   const seed = utxos[0];
   if (seed === undefined) throw new Error("No UTxOs found in wallet");
@@ -240,12 +253,22 @@ export class ProtocolSettings {
   constructor(input: SettingsInput & { deployment: SettingsDeployment }) {
     this.input = input;
     this.deployment = input.deployment;
-    this.ref = settingsRefFor(input.deployment, networkConfig(input.network).networkId);
-    this.builder = new TxBuilder({ network: input.network, provider: input.provider });
+    this.ref = settingsRefFor(
+      input.deployment,
+      networkConfig(input.network).networkId,
+    );
+    this.builder = new TxBuilder({
+      network: input.network,
+      provider: input.provider,
+    });
   }
 
   /** The Settings UTxO and its decoded datum. */
-  async fetch(): Promise<{ utxo: UTxO; state: SettingsState; datum: SettingsDatum }> {
+  async fetch(): Promise<{
+    utxo: UTxO;
+    state: SettingsState;
+    datum: SettingsDatum;
+  }> {
     const utxo = await findSettingsUtxo(this.input.provider, this.ref);
     if (utxo === undefined) {
       throw new Error(

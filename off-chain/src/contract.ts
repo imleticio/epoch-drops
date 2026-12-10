@@ -1,17 +1,17 @@
 import {
   applyParamsToScript,
+  type BuiltinByteString,
+  type BuiltTx,
   builtinByteString,
-  BuiltinByteString,
-  BuiltTx,
   deserializeDatum,
-  IFetcher,
-  Integer,
-  ISubmitter,
-  List,
+  type IFetcher,
+  type Integer,
+  type ISubmitter,
+  type List,
   mConStr0,
   mConStr1,
   mint,
-  NetworkInput,
+  type NetworkInput,
   output,
   outputReference,
   referenceInput,
@@ -19,8 +19,8 @@ import {
   spend,
   stringToHex,
   TxBuilder,
-  TxWallet,
-  UTxO,
+  type TxWallet,
+  type UTxO,
 } from "@meshsdk/core";
 
 import { bundledBlueprint } from "./blueprint.generated.js";
@@ -105,7 +105,9 @@ export function findValidator(blueprint: Blueprint, suffix: string): string {
 }
 
 /** Pull the gift_card (mint) and redeem (spend) validators out of a blueprint. */
-export function getGiftCardValidators(blueprint: Blueprint): GiftCardValidators {
+export function getGiftCardValidators(
+  blueprint: Blueprint,
+): GiftCardValidators {
   return {
     giftCard: findValidator(blueprint, "gift_card.mint"),
     redeem: findValidator(blueprint, "redeem.spend"),
@@ -190,7 +192,10 @@ export class GiftCardContract {
     // One builder builds every gift-card transaction. It reads protocol
     // parameters and cost models from the provider, and works out the scripts'
     // execution units with Mesh's local evaluator.
-    this.builder = new TxBuilder({ network: input.network, provider: input.provider });
+    this.builder = new TxBuilder({
+      network: input.network,
+      provider: input.provider,
+    });
     const validators = getBundledValidators();
     this.giftCardCompiledCode = validators.giftCard;
     this.redeemCompiledCode = validators.redeem;
@@ -265,7 +270,10 @@ export class GiftCardContract {
     const seed = utxos[0];
     if (seed === undefined) throw new Error("No UTxOs found in wallet");
     const tokenNameHex = stringToHex(tokenName);
-    const { giftCardScript, redeemAddress, unit } = this.getScripts(tokenName, seed);
+    const { giftCardScript, redeemAddress, unit } = this.getScripts(
+      tokenName,
+      seed,
+    );
 
     return this.builder.build(
       [
@@ -314,7 +322,11 @@ export class GiftCardContract {
     const paramTxId = Number((inlineDatum[1] as Integer).int);
     const tokenNameHex = (inlineDatum[2] as BuiltinByteString).bytes;
 
-    const giftCardScript = this.giftCardCbor(tokenNameHex, paramTxHash, paramTxId);
+    const giftCardScript = this.giftCardCbor(
+      tokenNameHex,
+      paramTxHash,
+      paramTxId,
+    );
     const policyId = resolveScriptHash(giftCardScript, LANGUAGE_VERSION);
     const redeemScript = this.redeemCbor(tokenNameHex, policyId);
 

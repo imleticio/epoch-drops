@@ -43,24 +43,33 @@ async function printStatus(): Promise<void> {
 
   const env = loadEnv();
   if (!env.ok) {
-    console.log("To submit transactions, set the following (see .env.example):");
+    console.log(
+      "To submit transactions, set the following (see .env.example):",
+    );
     for (const key of env.missing) console.log(`  - ${key}`);
     return;
   }
 
   const deployment = loadDeployment();
   if (deployment === null) {
-    console.log("Environment ready. No Settings instance yet; launch one with:");
+    console.log(
+      "Environment ready. No Settings instance yet; launch one with:",
+    );
     console.log("  npx tsx src/cli.ts settings-init");
     return;
   }
-  const { settings } = await createGiftCardContractFromEnv({ env: env.env, deployment });
+  const { settings } = await createGiftCardContractFromEnv({
+    env: env.env,
+    deployment,
+  });
   try {
     const state = await settings.read();
     console.log(`Settings: pause_protocol = ${state.paused}`);
     if (state.pending) {
       const at = new Date(state.pending.applyAfter).toISOString();
-      console.log(`  pending: pause_protocol = ${state.pending.paused} (apply after ${at})`);
+      console.log(
+        `  pending: pause_protocol = ${state.pending.paused} (apply after ${at})`,
+      );
     }
   } catch (err) {
     console.log(err instanceof Error ? err.message : String(err));
@@ -150,7 +159,9 @@ async function setPaused(paused: boolean): Promise<void> {
     applyAfter = proposal.applyAfter;
   }
 
-  console.log(`Waiting until ${new Date(applyAfter).toISOString()} to apply it…`);
+  console.log(
+    `Waiting until ${new Date(applyAfter).toISOString()} to apply it…`,
+  );
   await waitUntil(provider, applyAfter);
 
   const apply = await settings.apply();
@@ -167,9 +178,12 @@ async function create(tokenName: string, lovelace: string): Promise<void> {
 
   const address = await wallet.getChangeAddress();
   const topped = await topupOnDevnet(provider, address, "10000"); // 10,000 ADA
-  if (topped) console.log(`Funded ${address.slice(0, 20)}… from the devnet faucet.`);
+  if (topped)
+    console.log(`Funded ${address.slice(0, 20)}… from the devnet faucet.`);
 
-  const built = await contract.createGiftCard(tokenName, { lovelace: BigInt(lovelace) });
+  const built = await contract.createGiftCard(tokenName, {
+    lovelace: BigInt(lovelace),
+  });
   await built.sign(); // the wallet signs
   await built.submit();
   const { txHash } = built;
