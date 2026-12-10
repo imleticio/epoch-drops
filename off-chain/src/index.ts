@@ -19,4 +19,6 @@ export * from "./settings.js";
 // Transaction builders (use cases): data in, unsigned transaction out, no
 // provider calls.
 export * from "./tx/campaign.js";
+export * from "./tx/claim.js";
+export * from "./tx/close.js";
 export * from "./tx/create.js";
