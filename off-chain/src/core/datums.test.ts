@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { serializeData } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
@@ -19,74 +20,89 @@ import {
   spendActionToData,
 } from "./datums.js";
 
-// Expected CBOR below was produced independently by Aiken v1.1.24 (stdlib
-// v4.0.0, Plutus v3) with `builtin.serialise_data` on the same types as
-// spec/epoch-drop.md: CampaignDatum, MintAction, SpendAction. Sample values
-// reuse spec/test-vectors.json (VestingDatum key/token/times, n5 tree, seed).
-const OWNER = "a0".repeat(28);
-const POLICY = "cc".repeat(28);
-const NAME = "45504f4348";
-const ROOT_N5 =
-  "be2955d6fe1edf75d519a46360138f4936f06f652efbfac170654c25a91c36e8";
-const TX_ID =
-  "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+// Golden vectors shared with the Aiken side: `campaign` in
+// spec/test-vectors.json holds the inputs and the CBOR that Aiken v1.1.24
+// (`cbor.serialise` on epoch_drops/types) produces for them;
+// on-chain/lib/epoch_drops/encoding.test.ak asserts the same constants.
+type ClaimVector = {
+  index: number;
+  beneficiary: string;
+  amount: number;
+  proof: string[];
+  cbor: string;
+};
+type CampaignVectors = {
+  datum: {
+    owner: string;
+    policy: string;
+    name: string;
+    merkle_root: string;
+    total_leaves: number;
+    claimed: string;
+    vesting_start: number;
+    vesting_end: number;
+    claim_deadline: number;
+    cbor: string;
+  };
+  mint_action: {
+    create: { tx_id: string; output_index: number; cbor: string };
+    burn: { cbor: string };
+  };
+  spend_action: {
+    claim: ClaimVector;
+    claim_empty_proof: ClaimVector;
+    close: { cbor: string };
+  };
+};
+const vectors: CampaignVectors = JSON.parse(
+  readFileSync(
+    new URL("../../../spec/test-vectors.json", import.meta.url),
+    "utf8",
+  ),
+).campaign;
+
+const v = vectors.datum;
+const NAME = v.name;
+const TX_ID = vectors.mint_action.create.tx_id;
 
 const terms: CampaignTerms = {
-  owner: OWNER,
-  rewardToken: { policyId: POLICY, assetName: NAME },
-  merkleRoot: ROOT_N5,
-  totalLeaves: 5,
-  vestingStart: 1765400000000,
-  vestingEnd: 1773176000000,
-  claimDeadline: 1767992000000,
+  owner: v.owner,
+  rewardToken: { policyId: v.policy, assetName: v.name },
+  merkleRoot: v.merkle_root,
+  totalLeaves: v.total_leaves,
+  vestingStart: v.vesting_start,
+  vestingEnd: v.vesting_end,
+  claimDeadline: v.claim_deadline,
 };
-
-const DATUM_CBOR =
-  "d8799f581ca0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0" +
-  "9f581ccccccccccccccccccccccccccccccccccccccccccccccccccccccccc4545504f4348ff" +
-  "5820be2955d6fe1edf75d519a46360138f4936f06f652efbfac170654c25a91c36e8" +
-  "054100" +
-  "1b0000019b0a0a3600" +
-  "1b0000019cd9868e00" +
-  "1b0000019ba488fe00ff";
+const DATUM_CBOR = v.cbor;
 
 const create: MintAction = {
   kind: "Create",
-  seed: { txHash: TX_ID, outputIndex: 1 },
+  seed: { txHash: TX_ID, outputIndex: vectors.mint_action.create.output_index },
 };
-const CREATE_CBOR = `d8799fd8799f5820${TX_ID}01ffff`;
+const CREATE_CBOR = vectors.mint_action.create.cbor;
+const BURN_CBOR = vectors.mint_action.burn.cbor;
 
-const claim: SpendAction = {
-  kind: "Claim",
-  index: 1,
-  beneficiary: "a1".repeat(28),
-  amount: 2000n,
-  proof: [
-    "d70eb9a83d9129df810cec529ccfba345e3bfd0d2fa49c57adbe1da4edb1aee3",
-    "37dd51b401d530df83b1f4a28525125ac031b46cf6b1857e4173a328b50b73fb",
-    "2377f907c76acaf8247cad3ce5d46f449fbd61a114b8ea875efc5729de18c75e",
-  ],
-};
-const CLAIM_CBOR =
-  "d8799f01581ca1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1" +
-  "1907d09f" +
-  "5820d70eb9a83d9129df810cec529ccfba345e3bfd0d2fa49c57adbe1da4edb1aee3" +
-  "582037dd51b401d530df83b1f4a28525125ac031b46cf6b1857e4173a328b50b73fb" +
-  "58202377f907c76acaf8247cad3ce5d46f449fbd61a114b8ea875efc5729de18c75e" +
-  "ffff";
-const claimEmptyProof: SpendAction = {
-  kind: "Claim",
-  index: 0,
-  beneficiary: OWNER,
-  amount: 1000n,
-  proof: [],
-};
-const CLAIM_EMPTY_PROOF_CBOR = `d8799f00581c${OWNER}1903e880ff`;
+function claimFrom(c: ClaimVector): SpendAction {
+  return {
+    kind: "Claim",
+    index: c.index,
+    beneficiary: c.beneficiary,
+    amount: BigInt(c.amount),
+    proof: c.proof,
+  };
+}
+const claim = claimFrom(vectors.spend_action.claim);
+const CLAIM_CBOR = vectors.spend_action.claim.cbor;
+const claimEmptyProof = claimFrom(vectors.spend_action.claim_empty_proof);
+const CLAIM_EMPTY_PROOF_CBOR = vectors.spend_action.claim_empty_proof.cbor;
+const CLOSE_CBOR = vectors.spend_action.close.cbor;
 
 describe("CampaignDatum encoding", () => {
   const datum = initialCampaignDatum(terms);
 
   it("matches the Aiken CBOR byte for byte (field order of the spec, tuple as list)", () => {
+    expect(datum.claimed).toBe(v.claimed);
     expect(campaignDatumCbor(datum)).toBe(DATUM_CBOR);
     expect(serializeData(campaignDatumToData(datum))).toBe(DATUM_CBOR);
   });
@@ -118,12 +134,12 @@ describe("MintAction encoding", () => {
   });
 
   it("Burn is Constr 1 []", () => {
-    expect(mintActionCbor({ kind: "Burn" })).toBe("d87a80");
+    expect(mintActionCbor({ kind: "Burn" })).toBe(BURN_CBOR);
   });
 
   it("round-trips Create and Burn", () => {
     expect(mintActionFromCbor(CREATE_CBOR)).toEqual(create);
-    expect(mintActionFromCbor("d87a80")).toEqual({ kind: "Burn" });
+    expect(mintActionFromCbor(BURN_CBOR)).toEqual({ kind: "Burn" });
   });
 
   it("rejects a seed whose output index has no 2-byte NFT name", () => {
@@ -150,7 +166,7 @@ describe("SpendAction encoding", () => {
   });
 
   it("Close is Constr 1 []", () => {
-    expect(spendActionCbor({ kind: "Close" })).toBe("d87a80");
+    expect(spendActionCbor({ kind: "Close" })).toBe(CLOSE_CBOR);
   });
 
   it("round-trips Claim (with and without proof) and Close", () => {
@@ -158,7 +174,7 @@ describe("SpendAction encoding", () => {
     expect(spendActionFromCbor(CLAIM_EMPTY_PROOF_CBOR)).toEqual(
       claimEmptyProof,
     );
-    expect(spendActionFromCbor("d87a80")).toEqual({ kind: "Close" });
+    expect(spendActionFromCbor(CLOSE_CBOR)).toEqual({ kind: "Close" });
   });
 
   it("rejects an unknown constructor", () => {

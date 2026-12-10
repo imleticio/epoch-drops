@@ -9,6 +9,9 @@ use epoch_drops/encoding.{
   claim_vesting_datum, is_claimed, leaf_hash, nft_name, root_from_proof,
   set_claimed, tree_depth,
 }
+use epoch_drops/types.{
+  Burn, CampaignDatum, Claim, Close, Create, MintAction, SpendAction,
+}
 
 // --- NFT name -----------------------------------------------------------
 
@@ -338,6 +341,71 @@ test vesting_datum_cbor_matches_golden_vector() {
     datum.recovery_time == 1775768000000,
     cbor.serialise(datum) == #"d8799fd8799f581ca0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0ffd8799f581ca0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0ff9fd8799f581ccccccccccccccccccccccccccccccccccccccccccccccccccccccccc4545504f43481903e8ffff1b0000019b0a0a36001b0000019cd9868e001b0000019d74055600ff",
   }
+}
+
+// --- Campaign datum and redeemers ---------------------------------------
+// Expected CBOR copied from `campaign` in spec/test-vectors.json; the
+// off-chain encoders (off-chain/src/core/datums.ts) read the same file.
+
+test campaign_datum_cbor_matches_golden_vector() {
+  let datum = CampaignDatum {
+    owner: #"a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+    reward_token: (
+      #"cccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      #"45504f4348",
+    ),
+    merkle_root: #"be2955d6fe1edf75d519a46360138f4936f06f652efbfac170654c25a91c36e8",
+    total_leaves: 5,
+    claimed: #"00",
+    vesting_start: 1765400000000,
+    vesting_end: 1773176000000,
+    claim_deadline: 1767992000000,
+  }
+  cbor.serialise(datum) == #"d8799f581ca0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a09f581ccccccccccccccccccccccccccccccccccccccccccccccccccccccccc4545504f4348ff5820be2955d6fe1edf75d519a46360138f4936f06f652efbfac170654c25a91c36e80541001b0000019b0a0a36001b0000019cd9868e001b0000019ba488fe00ff"
+}
+
+test mint_create_cbor_matches_golden_vector() {
+  let redeemer: MintAction = Create {
+    seed: OutputReference {
+      transaction_id: #"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      output_index: 1,
+    },
+  }
+  cbor.serialise(redeemer) == #"d8799fd8799f5820000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f01ffff"
+}
+
+test mint_burn_cbor_matches_golden_vector() {
+  let redeemer: MintAction = Burn
+  cbor.serialise(redeemer) == #"d87a80"
+}
+
+test spend_claim_cbor_matches_golden_vector() {
+  let redeemer: SpendAction = Claim {
+    index: 1,
+    beneficiary: #"a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+    amount: 2000,
+    proof: [
+      #"d70eb9a83d9129df810cec529ccfba345e3bfd0d2fa49c57adbe1da4edb1aee3",
+      #"37dd51b401d530df83b1f4a28525125ac031b46cf6b1857e4173a328b50b73fb",
+      #"2377f907c76acaf8247cad3ce5d46f449fbd61a114b8ea875efc5729de18c75e",
+    ],
+  }
+  cbor.serialise(redeemer) == #"d8799f01581ca1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a11907d09f5820d70eb9a83d9129df810cec529ccfba345e3bfd0d2fa49c57adbe1da4edb1aee3582037dd51b401d530df83b1f4a28525125ac031b46cf6b1857e4173a328b50b73fb58202377f907c76acaf8247cad3ce5d46f449fbd61a114b8ea875efc5729de18c75effff"
+}
+
+test spend_claim_empty_proof_cbor_matches_golden_vector() {
+  let redeemer: SpendAction = Claim {
+    index: 0,
+    beneficiary: #"a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+    amount: 1000,
+    proof: [],
+  }
+  cbor.serialise(redeemer) == #"d8799f00581ca0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a01903e880ff"
+}
+
+test spend_close_cbor_matches_golden_vector() {
+  let redeemer: SpendAction = Close
+  cbor.serialise(redeemer) == #"d87a80"
 }
 
 fn list_length(xs: List<a>) -> Int {
