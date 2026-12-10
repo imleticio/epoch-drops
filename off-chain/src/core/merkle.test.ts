@@ -6,13 +6,15 @@ import { parseCsv } from "./csv.js";
 import { hexToBytes, leafHash, verifyProof } from "./encoding.js";
 import { buildCampaign, campaignToJson, parseCampaignJson } from "./merkle.js";
 
-// Golden vectors shared with the Aiken side (#3).
-const merkleVectors = JSON.parse(
-  readFileSync(new URL("../../test-vectors/merkle.json", import.meta.url), "utf8"),
+// Golden vectors shared with the Aiken side (#3): spec/test-vectors.json is the single source.
+const vectors = JSON.parse(
+  readFileSync(new URL("../../../spec/test-vectors.json", import.meta.url), "utf8"),
 );
-type LeafVector = { index: number; pkh: string; amount: string; leaf_hash: string; proof: string[] };
+type LeafVector = { index: number; beneficiary: string; amount: number; leaf: string; proof: string[] };
 type TreeVector = { name: string; total_leaves: number; depth: number; leaves: LeafVector[]; root: string };
-const trees: TreeVector[] = merkleVectors.trees;
+const trees: TreeVector[] = Object.entries(
+  vectors.merkle.trees as Record<string, Omit<TreeVector, "name">>,
+).map(([name, t]) => ({ name, ...t }));
 const treeNamed = (name: string) => trees.find((t) => t.name === name)!;
 
 const TESTNET = 0;
@@ -22,7 +24,7 @@ const pkhOfIndex = (i: number) => i.toString(16).padStart(56, "0");
 
 /** The CSV a creator would upload for a golden-vector tree. */
 const csvOf = (tree: TreeVector) =>
-  ["address,amount", ...tree.leaves.map((l) => `${keyAddr(l.pkh)},${l.amount}`)].join("\n");
+  ["address,amount", ...tree.leaves.map((l) => `${keyAddr(l.beneficiary)},${l.amount}`)].join("\n");
 
 const verifies = (c: ReturnType<typeof buildCampaign>, index: number) => {
   const leaf = c.leaves[index];
@@ -47,7 +49,7 @@ describe("buildCampaign from a CSV matches the golden vectors", () => {
 
     it("t04 has the golden leaf hashes and proofs, of ceil(log2(N)) siblings", () => {
       for (const l of tree.leaves) {
-        expect(campaign.leaves[l.index].leafHash).toBe(l.leaf_hash);
+        expect(campaign.leaves[l.index].leafHash).toBe(l.leaf);
         expect(campaign.proofFor(l.index)).toEqual(l.proof);
         expect(campaign.proofFor(l.index)).toHaveLength(tree.depth);
       }
@@ -59,12 +61,12 @@ describe("buildCampaign from a CSV matches the golden vectors", () => {
     expect(campaign.total_leaves).toBe(1);
     expect(campaign.proofFor(0)).toEqual([]);
     expect(campaign.root).toBe(campaign.leaves[0].leafHash);
-    expect(campaign.total).toBe(42n);
+    expect(campaign.total).toBe(1000n);
   });
 
-  it("N = 5: proofs of 3 siblings, total 1500", () => {
+  it("N = 5: proofs of 3 siblings, total 15000", () => {
     const campaign = buildCampaign(parseCsv(csvOf(treeNamed("n5"))));
-    expect(campaign.total).toBe(1500n);
+    expect(campaign.total).toBe(15000n);
     for (let i = 0; i < 5; i++) {
       expect(campaign.proofFor(i)).toHaveLength(3);
       expect(verifies(campaign, i)).toBe(true);
@@ -126,7 +128,7 @@ describe("buildCampaign input checks", () => {
 });
 
 describe("campaign JSON and lookup by address", () => {
-  const tree = treeNamed("sample_n4");
+  const tree = treeNamed("n4");
   const campaign = buildCampaign(parseCsv(csvOf(tree)));
   const json = campaignToJson(campaign);
 
@@ -142,10 +144,10 @@ describe("campaign JSON and lookup by address", () => {
     expect(parsed.leaves).toEqual(
       tree.leaves.map((l) => ({
         index: l.index,
-        address: keyAddr(l.pkh),
-        pkh: l.pkh,
-        amount: l.amount,
-        leaf_hash: l.leaf_hash,
+        address: keyAddr(l.beneficiary),
+        pkh: l.beneficiary,
+        amount: String(l.amount),
+        leaf_hash: l.leaf,
         proof: l.proof,
       })),
     );
@@ -161,19 +163,19 @@ describe("campaign JSON and lookup by address", () => {
   it("finds a proof by the CSV address", () => {
     const back = parseCampaignJson(json);
     const l = tree.leaves[3];
-    expect(back.proofForAddress(keyAddr(l.pkh))).toEqual({
+    expect(back.proofForAddress(keyAddr(l.beneficiary))).toEqual({
       index: 3,
-      address: keyAddr(l.pkh),
-      pkh: l.pkh,
+      address: keyAddr(l.beneficiary),
+      pkh: l.beneficiary,
       amount: BigInt(l.amount),
-      leafHash: l.leaf_hash,
+      leafHash: l.leaf,
       proof: l.proof,
     });
   });
 
   it("finds a proof by a wallet address with the same payment key and another stake key", () => {
     const l = tree.leaves[1];
-    const wallet = keyAddr(l.pkh, "5e".repeat(28));
+    const wallet = keyAddr(l.beneficiary, "5e".repeat(28));
     expect(campaign.proofForAddress(wallet)?.index).toBe(1);
   });
 
@@ -182,7 +184,7 @@ describe("campaign JSON and lookup by address", () => {
   });
 
   it("throws for a script address", () => {
-    const addr = serializeAddressObj(scriptAddress(tree.leaves[0].pkh), TESTNET);
+    const addr = serializeAddressObj(scriptAddress(tree.leaves[0].beneficiary), TESTNET);
     expect(() => campaign.proofForAddress(addr)).toThrow(/script address/);
   });
 
