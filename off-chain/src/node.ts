@@ -4,6 +4,8 @@ import {
   customNetwork,
   MeshWallet,
   type NetworkInput,
+  type Protocol,
+  TxBuilder,
   YaciProvider,
 } from "@meshsdk/core";
 import { config as loadDotenv } from "dotenv";
@@ -246,6 +248,23 @@ export async function createGiftCardContractFromEnv(options: {
   });
 
   return { contract, settings, wallet, provider };
+}
+
+/**
+ * The protocol parameters and cost models the chain builds on now, read
+ * through the provider (and its shared cache) exactly as a provider-backed
+ * TxBuilder reads them. The offline campaign builders in ./tx take them as
+ * data (`protocolParams`, `costModels`).
+ */
+export async function fetchChainParams(
+  provider: ChainProvider,
+  network: NetworkInput,
+): Promise<{ protocolParams: Protocol; costModels: number[][] }> {
+  const { params, costModels } = await new TxBuilder({
+    network,
+    provider,
+  }).chain();
+  return { protocolParams: params, costModels: [...costModels] };
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
