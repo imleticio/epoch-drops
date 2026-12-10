@@ -19,6 +19,9 @@ export * from "./settings.js";
 // Transaction builders (use cases): data in, unsigned transaction out, no
 // provider calls.
 export * from "./tx/campaign.js";
+export * from "./tx/chain.js";
 export * from "./tx/claim.js";
 export * from "./tx/close.js";
 export * from "./tx/create.js";
+// Wallet use case: build, sign with a CIP-30 wallet and submit.
+export * from "./tx/createWithWallet.js";
