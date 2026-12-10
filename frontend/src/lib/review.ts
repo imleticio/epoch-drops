@@ -1,0 +1,56 @@
+// CSV → campaign preview for the "Create campaign" screen. Parsing and the
+// Merkle tree come from the off-chain core; this module only adds the UI's
+// preprod check and merges every issue into one list ordered by line.
+import {
+  buildCampaign,
+  CsvError,
+  type CsvRow,
+  campaignToJson,
+  type MerkleCampaign,
+  parseCsv,
+} from "epoch-drops-off-chain";
+
+import { csvNetworkIssues, type LineIssue } from "./network.js";
+
+export type Review =
+  | { ok: true; rows: CsvRow[]; campaign: MerkleCampaign }
+  | { ok: false; issues: LineIssue[] };
+
+const byLine = (a: LineIssue, b: LineIssue) => (a.line ?? 0) - (b.line ?? 0);
+
+/** Validates the creator's CSV and, when every row is valid, builds the campaign. */
+export function reviewCsv(text: string): Review {
+  const issues = csvNetworkIssues(text);
+  let rows: CsvRow[] = [];
+  try {
+    rows = parseCsv(text);
+  } catch (err) {
+    if (!(err instanceof CsvError)) throw err;
+    issues.push(...err.issues);
+  }
+  if (issues.length > 0) return { ok: false, issues: issues.sort(byLine) };
+
+  try {
+    return { ok: true, rows, campaign: buildCampaign(rows) };
+  } catch (err) {
+    return { ok: false, issues: [{ message: (err as Error).message }] };
+  }
+}
+
+/** One issue as shown to the user: `line N: message`. */
+export function formatIssue(issue: LineIssue): string {
+  return issue.line === undefined
+    ? issue.message
+    : `line ${issue.line}: ${issue.message}`;
+}
+
+/** The proofs file to download, and its name. */
+export function campaignDownload(campaign: MerkleCampaign): {
+  fileName: string;
+  json: string;
+} {
+  return {
+    fileName: `epoch-drops-campaign-${campaign.root.slice(0, 16)}.json`,
+    json: campaignToJson(campaign),
+  };
+}
