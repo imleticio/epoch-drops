@@ -1,0 +1,194 @@
+{
+  "description": "Golden vectors for Epoch Drops (spec/epoch-drop.md, 'Golden vectors'). Shared by the Aiken and TypeScript implementations; both must reproduce every value byte for byte. All byte strings are hex.",
+  "nft_name": {
+    "rule": "blake2b_256(tx_id ++ int_be(output_index, 2))",
+    "cases": [
+      {
+        "tx_id": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "output_index": 0,
+        "name": "5ca91e5dd42543849872dbaa4b0ef4c928c3936e3a1c09a0a03e1bb6bab38976"
+      },
+      {
+        "tx_id": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "output_index": 1,
+        "name": "b6307dd5706a47e6e151fceb0b1e4d82b6d3f0e9717e0a05c5d22bf950279218"
+      },
+      {
+        "tx_id": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "output_index": 258,
+        "name": "f8f6b4898566ccbffd6fc0cf2d714cc411d3bd64ca4ca6d775e9269028e6fab0"
+      }
+    ]
+  },
+  "bitmap": {
+    "rule": "bit i in byte i / 8, mask 0x80 >> (i % 8); indices set in order on a zeroed bitmap",
+    "length": 512,
+    "set": [
+      {
+        "index": 0,
+        "byte": 0,
+        "mask": "80"
+      },
+      {
+        "index": 7,
+        "byte": 0,
+        "mask": "01"
+      },
+      {
+        "index": 8,
+        "byte": 1,
+        "mask": "80"
+      },
+      {
+        "index": 4095,
+        "byte": 511,
+        "mask": "01"
+      }
+    ],
+    "nonzero_bytes": {
+      "0": "81",
+      "1": "80",
+      "511": "01"
+    }
+  },
+  "merkle": {
+    "rule": "leaf = blake2b_256(0x00 ++ int_be(index, 4) ++ beneficiary ++ int_be(amount, 16)); node = blake2b_256(0x01 ++ left ++ right); proof siblings from the leaf level up, left/right from the bits of index; last node duplicated on odd levels. Sample beneficiaries: 28 bytes of (0xa0 + index); amounts: 1000 * (index + 1).",
+    "trees": {
+      "n1": {
+        "total_leaves": 1,
+        "root": "d70eb9a83d9129df810cec529ccfba345e3bfd0d2fa49c57adbe1da4edb1aee3",
+        "depth": 0,
+        "leaves": [
+          {
+            "index": 0,
+            "beneficiary": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+            "amount": 1000,
+            "leaf": "d70eb9a83d9129df810cec529ccfba345e3bfd0d2fa49c57adbe1da4edb1aee3",
+            "proof": []
+          }
+        ]
+      },
+      "n4": {
+        "total_leaves": 4,
+        "root": "8f30f1e4582a98d115207c9d3b8311416b88a721f94dca7ac7144d6e59043045",
+        "depth": 2,
+        "leaves": [
+          {
+            "index": 0,
+            "beneficiary": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+            "amount": 1000,
+            "leaf": "d70eb9a83d9129df810cec529ccfba345e3bfd0d2fa49c57adbe1da4edb1aee3",
+            "proof": [
+              "56266329b22cc0c2b05f03fcb5f23fa61c32c4df75415af22329344b11ddb6ab",
+              "37dd51b401d530df83b1f4a28525125ac031b46cf6b1857e4173a328b50b73fb"
+            ]
+          },
+          {
+            "index": 1,
+            "beneficiary": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+            "amount": 2000,
+            "leaf": "56266329b22cc0c2b05f03fcb5f23fa61c32c4df75415af22329344b11ddb6ab",
+            "proof": [
+              "d70eb9a83d9129df810cec529ccfba345e3bfd0d2fa49c57adbe1da4edb1aee3",
+              "37dd51b401d530df83b1f4a28525125ac031b46cf6b1857e4173a328b50b73fb"
+            ]
+          },
+          {
+            "index": 2,
+            "beneficiary": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+            "amount": 3000,
+            "leaf": "c7a821672215bba06c03b6b6e0854ca28f0f4dd16e05de41ee596ae190d81044",
+            "proof": [
+              "220154278dda602dde2287b225bb57e68ad98dacd76d70dacb466b7abb1a38d9",
+              "3d6c143ed390bb4fa315667f2b4b787409f71dc297a328c2145994ee8876f497"
+            ]
+          },
+          {
+            "index": 3,
+            "beneficiary": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+            "amount": 4000,
+            "leaf": "220154278dda602dde2287b225bb57e68ad98dacd76d70dacb466b7abb1a38d9",
+            "proof": [
+              "c7a821672215bba06c03b6b6e0854ca28f0f4dd16e05de41ee596ae190d81044",
+              "3d6c143ed390bb4fa315667f2b4b787409f71dc297a328c2145994ee8876f497"
+            ]
+          }
+        ]
+      },
+      "n5": {
+        "total_leaves": 5,
+        "root": "be2955d6fe1edf75d519a46360138f4936f06f652efbfac170654c25a91c36e8",
+        "depth": 3,
+        "leaves": [
+          {
+            "index": 0,
+            "beneficiary": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+            "amount": 1000,
+            "leaf": "d70eb9a83d9129df810cec529ccfba345e3bfd0d2fa49c57adbe1da4edb1aee3",
+            "proof": [
+              "56266329b22cc0c2b05f03fcb5f23fa61c32c4df75415af22329344b11ddb6ab",
+              "37dd51b401d530df83b1f4a28525125ac031b46cf6b1857e4173a328b50b73fb",
+              "2377f907c76acaf8247cad3ce5d46f449fbd61a114b8ea875efc5729de18c75e"
+            ]
+          },
+          {
+            "index": 1,
+            "beneficiary": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+            "amount": 2000,
+            "leaf": "56266329b22cc0c2b05f03fcb5f23fa61c32c4df75415af22329344b11ddb6ab",
+            "proof": [
+              "d70eb9a83d9129df810cec529ccfba345e3bfd0d2fa49c57adbe1da4edb1aee3",
+              "37dd51b401d530df83b1f4a28525125ac031b46cf6b1857e4173a328b50b73fb",
+              "2377f907c76acaf8247cad3ce5d46f449fbd61a114b8ea875efc5729de18c75e"
+            ]
+          },
+          {
+            "index": 2,
+            "beneficiary": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+            "amount": 3000,
+            "leaf": "c7a821672215bba06c03b6b6e0854ca28f0f4dd16e05de41ee596ae190d81044",
+            "proof": [
+              "220154278dda602dde2287b225bb57e68ad98dacd76d70dacb466b7abb1a38d9",
+              "3d6c143ed390bb4fa315667f2b4b787409f71dc297a328c2145994ee8876f497",
+              "2377f907c76acaf8247cad3ce5d46f449fbd61a114b8ea875efc5729de18c75e"
+            ]
+          },
+          {
+            "index": 3,
+            "beneficiary": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+            "amount": 4000,
+            "leaf": "220154278dda602dde2287b225bb57e68ad98dacd76d70dacb466b7abb1a38d9",
+            "proof": [
+              "c7a821672215bba06c03b6b6e0854ca28f0f4dd16e05de41ee596ae190d81044",
+              "3d6c143ed390bb4fa315667f2b4b787409f71dc297a328c2145994ee8876f497",
+              "2377f907c76acaf8247cad3ce5d46f449fbd61a114b8ea875efc5729de18c75e"
+            ]
+          },
+          {
+            "index": 4,
+            "beneficiary": "a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
+            "amount": 5000,
+            "leaf": "551e2726ee7e4ffebbf1dc200f9460ad427bd99443b8e3e90935528cb22c9394",
+            "proof": [
+              "551e2726ee7e4ffebbf1dc200f9460ad427bd99443b8e3e90935528cb22c9394",
+              "3444c27d22b97421de06cc88cf8d8fbfec01a6f9666a4d585dfebe4a76495cff",
+              "8f30f1e4582a98d115207c9d3b8311416b88a721f94dca7ac7144d6e59043045"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "vesting_datum": {
+    "rule": "contracts-library v0.2.0 VestingDatum with beneficiary = locker = VerificationKey(beneficiary), one VestedAsset, recovery_time = end_time + 30 days; cbor is Plutus Data (indefinite-length arrays).",
+    "beneficiary": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+    "locker": "a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0",
+    "policy": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "name": "45504f4348",
+    "total": 1000,
+    "start_time": 1765400000000,
+    "end_time": 1773176000000,
+    "recovery_time": 1775768000000,
+    "cbor": "d8799fd8799f581ca0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0ffd8799f581ca0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0ff9fd8799f581ccccccccccccccccccccccccccccccccccccccccccccccccccccccccc4545504f43481903e8ffff1b0000019b0a0a36001b0000019cd9868e001b0000019d74055600ff"
+  }
+}
