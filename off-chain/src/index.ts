@@ -14,3 +14,4 @@ export * from "./settings.js";
 export * from "./core/encoding.js";
 export * from "./core/csv.js";
 export * from "./core/merkle.js";
+export * from "./core/datums.js";
