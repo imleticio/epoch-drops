@@ -31,6 +31,7 @@ import {
   type CampaignParams,
   campaignFee,
   campaignScript,
+  quantityOf,
 } from "./campaign.js";
 
 export interface CreateTxInput {
@@ -94,16 +95,6 @@ function assertCampaign(campaign: MerkleCampaign): void {
     );
   }
   if (campaign.total <= 0n) throw new Error("Campaign total must be > 0");
-}
-
-function quantityOf(utxos: readonly UTxO[], unit: string): bigint {
-  let sum = 0n;
-  for (const u of utxos) {
-    for (const a of u.output.amount) {
-      if (a.unit === unit) sum += BigInt(a.quantity);
-    }
-  }
-  return sum;
 }
 
 /**

@@ -12,11 +12,15 @@ import {
   networkConfig,
   type PlutusScript,
   resolveScriptHash,
+  scriptAddress,
+  serializeAddressObj,
   serializePlutusScript,
+  type UTxO,
 } from "@meshsdk/core";
 
 import { requireCampaignCompiledCode } from "../blueprint.js";
 import { LANGUAGE_VERSION } from "../contract.js";
+import { type CampaignDatum, campaignDatumFromCbor } from "../core/datums.js";
 
 /** The platform fee in basis points: 2% (spec "Parameters"). */
 export const CAMPAIGN_FEE_BPS = 200;
@@ -102,4 +106,68 @@ export function campaignScript(
     policyId: resolveScriptHash(code, LANGUAGE_VERSION),
     address: serializePlutusScript(script, undefined, networkId).address,
   };
+}
+
+/**
+ * The vesting address a Claim pays: payment credential `Script(vestingHash)`
+ * and no stake credential (T15).
+ */
+export function vestingAddress(
+  vestingHash: string,
+  network: NetworkInput,
+): string {
+  assertHash(vestingHash, "vesting_hash");
+  const { networkId } = networkConfig(network);
+  return serializeAddressObj(scriptAddress(vestingHash), networkId);
+}
+
+const utxoRef = (u: UTxO) => `${u.input.txHash}#${u.input.outputIndex}`;
+
+/** Total quantity of `unit` held by `utxos`. */
+export function quantityOf(utxos: readonly UTxO[], unit: string): bigint {
+  let sum = 0n;
+  for (const u of utxos) {
+    for (const a of u.output.amount) {
+      if (a.unit === unit) sum += BigInt(a.quantity);
+    }
+  }
+  return sum;
+}
+
+/**
+ * The live campaign UTxO: the one at a `Script(policyId)` address that holds
+ * the campaign NFT `policyId ++ nftName`. Anyone can send UTxOs (even with a
+ * copy of the datum) to the campaign address, so every UTxO without the NFT
+ * is ignored (spec "Proof distribution").
+ */
+export function findCampaignUtxo(
+  utxos: readonly UTxO[],
+  policyId: string,
+  nftName: string,
+): UTxO {
+  const unit = policyId + nftName;
+  const holders = utxos.filter(
+    (u) =>
+      quantityOf([u], unit) === 1n &&
+      deserializeAddress(u.output.address).scriptHash === policyId,
+  );
+  const refs = new Set(holders.map(utxoRef));
+  if (refs.size === 0) {
+    throw new Error(`No UTxO holds the campaign NFT ${unit}`);
+  }
+  if (refs.size > 1) {
+    throw new Error(
+      `Several UTxOs claim to hold the campaign NFT ${unit}: ${[...refs].join(", ")}`,
+    );
+  }
+  return holders[0];
+}
+
+/** The inline `CampaignDatum` of a campaign UTxO. */
+export function campaignDatumOf(utxo: UTxO): CampaignDatum {
+  const cbor = utxo.output.plutusData;
+  if (cbor === undefined || cbor === "") {
+    throw new Error(`Campaign UTxO ${utxoRef(utxo)} has no inline datum`);
+  }
+  return campaignDatumFromCbor(cbor);
 }
