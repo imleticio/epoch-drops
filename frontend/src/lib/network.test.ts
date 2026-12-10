@@ -3,6 +3,7 @@ import {
   serializeAddressObj,
   serializeRewardAddress,
 } from "@meshsdk/core";
+import { CsvError, parseCsv } from "epoch-drops-off-chain";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -29,6 +30,14 @@ describe("addressNetworkError", () => {
     expect(addressNetworkError(stake)).toMatch(/is a mainnet address/);
   });
 
+  it("rejects an uppercase (bech32 all-caps) mainnet address", () => {
+    const upper = mainnet.toUpperCase();
+    expect(addressNetworkError(upper)).toBe(
+      `${upper} is a mainnet address; this app runs on preprod (addresses start with addr_test1)`,
+    );
+    expect(addressNetworkError(testnet.toUpperCase())).toBeUndefined();
+  });
+
   it("leaves other malformed text to the CSV parser", () => {
     expect(addressNetworkError("not-an-address")).toBeUndefined();
     expect(addressNetworkError("")).toBeUndefined();
@@ -42,6 +51,23 @@ describe("csvNetworkIssues", () => {
       { line: 4, message: expect.stringMatching(/mainnet address/) },
       { line: 5, message: expect.stringMatching(/mainnet address/) },
     ]);
+  });
+
+  it("numbers lines exactly like the core parseCsv (header, blank lines, CRLF)", () => {
+    // An all-caps mainnet address is flagged here and rejected by the core,
+    // so both report the same row: their line numbers must agree.
+    const upper = mainnet.toUpperCase();
+    const text = `\r\naddress,amount\r\n\r\n${testnet},1\n\n  \n${upper},2\r\n`;
+    const ours = csvNetworkIssues(text).map((i) => i.line);
+    let core: number[] = [];
+    try {
+      parseCsv(text);
+    } catch (err) {
+      if (!(err instanceof CsvError)) throw err;
+      core = err.issues.map((i) => i.line);
+    }
+    expect(ours).toEqual([7]);
+    expect(core).toEqual([7]);
   });
 
   it("returns nothing for a preprod-only CSV", () => {

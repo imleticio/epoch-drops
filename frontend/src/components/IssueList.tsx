@@ -1,7 +1,8 @@
 import type { LineIssue } from "../lib/network.js";
-import { formatIssue } from "../lib/review.js";
+import { formatIssue, issueKeys } from "../lib/review.js";
 
 export function IssueList({ issues }: { issues: LineIssue[] }) {
+  const keys = issueKeys(issues);
   return (
     <div className="error">
       <p>
@@ -9,8 +10,8 @@ export function IssueList({ issues }: { issues: LineIssue[] }) {
         before creating the campaign:
       </p>
       <ul>
-        {issues.map((issue) => (
-          <li key={formatIssue(issue)}>{formatIssue(issue)}</li>
+        {issues.map((issue, i) => (
+          <li key={keys[i]}>{formatIssue(issue)}</li>
         ))}
       </ul>
     </div>
