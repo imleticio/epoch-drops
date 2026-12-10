@@ -12,9 +12,13 @@ export interface LineIssue {
   message: string;
 }
 
-/** Why `address` cannot be used on preprod, or undefined when it can. */
+/**
+ * Why `address` cannot be used on preprod, or undefined when it can. Bech32
+ * may be written all-caps, so the prefix check ignores case.
+ */
 export function addressNetworkError(address: string): string | undefined {
-  if (address.startsWith("addr1") || address.startsWith("stake1")) {
+  const lower = address.toLowerCase();
+  if (lower.startsWith("addr1") || lower.startsWith("stake1")) {
     return `${address} is a mainnet address; this app runs on preprod (addresses start with addr_test1)`;
   }
   return undefined;
@@ -22,7 +26,9 @@ export function addressNetworkError(address: string): string | undefined {
 
 /**
  * One issue per CSV line whose address (first cell) is a mainnet address.
- * Other address problems are left to the off-chain CSV parser.
+ * Other address problems are left to the off-chain CSV parser. Lines are
+ * split and numbered exactly like the core `parseCsv` (`\r?\n`, 1-based,
+ * blank lines and the header counted), so both report the same line.
  */
 export function csvNetworkIssues(text: string): LineIssue[] {
   const issues: LineIssue[] = [];

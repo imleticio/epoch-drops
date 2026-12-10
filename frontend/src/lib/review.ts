@@ -37,6 +37,19 @@ export function reviewCsv(text: string): Review {
   }
 }
 
+/**
+ * The review to show for the editor's text: null for empty or whitespace-only
+ * input (the screen shows an empty state, not "the CSV has no rows").
+ */
+export function reviewCsvInput(text: string): Review | null {
+  return text.trim() === "" ? null : reviewCsv(text);
+}
+
+/** Unique React keys for an issue list (identical issues may repeat). */
+export function issueKeys(issues: LineIssue[]): string[] {
+  return issues.map((issue, i) => `${i}:${formatIssue(issue)}`);
+}
+
 /** One issue as shown to the user: `line N: message`. */
 export function formatIssue(issue: LineIssue): string {
   return issue.line === undefined

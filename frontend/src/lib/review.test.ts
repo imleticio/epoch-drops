@@ -2,7 +2,13 @@ import { pubKeyAddress, serializeAddressObj } from "@meshsdk/core";
 import { bytesToHex, leafHash, parseCampaignJson } from "epoch-drops-off-chain";
 import { describe, expect, it } from "vitest";
 
-import { campaignDownload, formatIssue, reviewCsv } from "./review.js";
+import {
+  campaignDownload,
+  formatIssue,
+  issueKeys,
+  reviewCsv,
+  reviewCsvInput,
+} from "./review.js";
 
 const pkhOf = (byte: number) => byte.toString(16).padStart(2, "0").repeat(28);
 const addr = (pkh: string, networkId = 0) =>
@@ -62,6 +68,26 @@ describe("reviewCsv", () => {
       ok: false,
       issues: [{ line: 1, message: "the CSV has no rows" }],
     });
+  });
+});
+
+describe("reviewCsvInput", () => {
+  it("is null (empty state, no errors) for empty or whitespace-only input", () => {
+    expect(reviewCsvInput("")).toBeNull();
+    expect(reviewCsvInput("  \n\t\r\n ")).toBeNull();
+  });
+
+  it("reviews any non-blank input like reviewCsv", () => {
+    const text = `address,amount\n${addr(A)},0\n`;
+    expect(reviewCsvInput(text)).toEqual(reviewCsv(text));
+  });
+});
+
+describe("issueKeys", () => {
+  it("gives identical issues distinct React keys", () => {
+    const issue = { line: 2, message: "same" };
+    const keys = issueKeys([issue, issue, { message: "same" }]);
+    expect(new Set(keys).size).toBe(3);
   });
 });
 

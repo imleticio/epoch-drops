@@ -1,15 +1,32 @@
 // Paste or upload the creator's `address,amount` CSV.
-import type { ChangeEvent } from "react";
+import { type ChangeEvent, useState } from "react";
+
+import { readTextFile } from "../lib/files.js";
 
 interface Props {
   text: string;
+  /** Typing in the editor (the caller may debounce its review). */
   onChange: (text: string) => void;
+  /** A whole file was loaded (reviewed at once). */
+  onLoad: (text: string) => void;
 }
 
-export function CsvInput({ text, onChange }: Props) {
+export function CsvInput({ text, onChange, onLoad }: Props) {
+  const [error, setError] = useState<string | null>(null);
+
   async function onFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (file) onChange(await file.text());
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    // Reset so choosing the same file again fires onChange again.
+    input.value = "";
+    if (!file) return;
+    const result = await readTextFile(file);
+    if (result.ok) {
+      setError(null);
+      onLoad(result.text);
+    } else {
+      setError(result.error);
+    }
   }
 
   return (
@@ -18,6 +35,7 @@ export function CsvInput({ text, onChange }: Props) {
         Upload CSV{" "}
         <input type="file" accept=".csv,text/csv" onChange={onFile} />
       </label>
+      {error && <p className="error">{error}</p>}
       <textarea
         rows={8}
         spellCheck={false}
