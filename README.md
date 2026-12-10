@@ -45,7 +45,7 @@ flowchart LR
   validator["on-chain/<br/>campaign validator (Aiken)"]
   blueprint["blueprint/plutus.json<br/>(CIP-57)"]
   core["off-chain/<br/>core + tx builders (MeshJS)"]
-  frontend["frontend/<br/>Vite + React (in progress)"]
+  frontend["frontend/<br/>Vite + React"]
   vesting["contracts-library<br/>linear vesting validator"]
   providers["Chain provider<br/>Demeter (default) / Blockfrost<br/>Yaci DevKit devnet (local)"]
 
@@ -75,11 +75,12 @@ flowchart LR
 epoch-drops/
 ├── Justfile              # build, test, clean, fmt, lint
 ├── on-chain/             # Aiken: campaign validator (validators/campaign.ak, lib/epoch_drops/)
-├── off-chain/            # MeshJS / TypeScript: pure core in src/core/ (encoding, CSV, Merkle)
+├── off-chain/            # MeshJS / TypeScript: core in src/core/ (encoding, CSV, Merkle),
+│                         #   Create/Claim/Close builders in src/tx/, devnet e2e test
 ├── devnet/               # Yaci DevKit: local throwaway chain for end-to-end tests
 ├── blueprint/            # plutus.json, written by the on-chain build
 ├── spec/                 # Protocol spec and shared golden vectors (test-vectors.json)
-├── frontend/             # Vite + React app (in progress)
+├── frontend/             # Vite + React web app (preprod)
 └── .github/workflows/    # CI: format, lint, typecheck, unit tests, build
 ```
 
@@ -89,34 +90,103 @@ removed (see "Third-party components").
 
 ## Quick start
 
-Prerequisites: [just](https://just.systems), [Aiken](https://aiken-lang.org)
-v1.1.24, Node.js 22 or later.
+Requirements:
+
+- [just](https://just.systems)
+- [Aiken](https://aiken-lang.org) v1.1.24
+- Node.js 22 or later
+- [Yaci DevKit](https://devkit.yaci.xyz), only for the devnet end-to-end
+  test: `npm install -g @bloxbean/yaci-devkit`
+- A CIP-30 browser wallet such as [Lace](https://www.lace.io), set to
+  Cardano Preprod, for the frontend
 
 ```bash
 cp .env.example .env   # set CARDANO_NETWORK=preprod and DEMETER_API_KEY
 just build             # build the blueprint, then the off-chain library
 just test              # Aiken tests, off-chain typecheck and unit tests, devnet integration test
-just lint              # aiken fmt --check and Biome
-just frontend          # start the frontend against preprod (in progress, not available yet)
+just lint              # check formatting and lint: aiken fmt --check and Biome
+just fmt               # format the Aiken and off-chain TypeScript sources in place
+just frontend          # start the web app against preprod at http://localhost:5173
 ```
 
-`just fmt` formats the Aiken and TypeScript sources in place. Each component
-also has its own `Justfile`; list its targets with
+Each component also has its own `Justfile`; list its targets with
 `just -f <dir>/Justfile --list`. `just -f devnet/Justfile dev` starts a
 persistent local devnet that the off-chain code connects to automatically.
 
+## Frontend
+
+`just frontend` builds the off-chain package, installs the frontend
+dependencies and starts the Vite dev server at <http://localhost:5173>. The
+app runs on **preprod only**.
+
+What works today:
+
+- Connecting a CIP-30 wallet. Use Lace (or another CIP-30 wallet) set to
+  Cardano Preprod; a wallet on mainnet is refused with a message asking you
+  to switch.
+- Pasting or uploading a CSV of `address,amount`. Invalid rows are reported
+  per line (bad address, mainnet address, duplicate, invalid amount) before
+  anything is signed.
+- A preview of a valid campaign (number of beneficiaries, total, Merkle root,
+  rows) and a download of the proofs JSON that beneficiaries need to claim.
+
+The **Create campaign** button is still disabled: submitting from the UI is
+pending. Claiming and withdrawing from the UI are not available yet either.
+
+Configuration comes from the root `.env` (a `frontend/.env` overrides it):
+
+- `CARDANO_NETWORK`: must be `preprod`.
+- `DEMETER_API_KEY`: the chain provider, used by default.
+- `BLOCKFROST_API_KEY`: optional, used only when no Demeter key is set.
+
+Only these three variables reach the browser bundle; anything else in `.env`
+(for example a wallet mnemonic) never does. A provider key inside a browser
+app is visible to anyone who opens it, so use a key you are willing to
+expose, with limits set on the provider's side.
+
 ## Testing
 
-- **Threat-named tests.** The spec lists 16 threats (T1–T16). Each one gets
-  at least one Aiken test that must fail, named after it (for example
-  `t01_create_without_fee_output_fails`).
+- **Threat-named tests.** The spec lists 16 threats (T1–T16). Each one has
+  Aiken unit tests named after it (for example
+  `t01_create_without_fee_output_fails`, `t16_wrong_end_time_fails`).
 - **Golden vectors.** [`spec/test-vectors.json`](spec/test-vectors.json) holds
   the byte-level encodings both sides must agree on: Merkle leaves, nodes,
-  roots and proofs; the claim bitmap; the NFT name; and the `VestingDatum`
-  CBOR. The Aiken tests and the TypeScript tests check the same values.
-- **Devnet end-to-end** (in progress). Create, Claim, Vesting claim and Close
-  against a local Yaci DevKit devnet. CI runs everything except the devnet
-  test, which skips itself when no devnet is running.
+  roots and proofs; the claim bitmap; the NFT name; and the CBOR of the
+  `VestingDatum` and the campaign datum and redeemers. The Aiken tests and
+  the TypeScript tests check the same values.
+- **Devnet end-to-end.**
+  [`off-chain/src/campaign.integration.test.ts`](off-chain/src/campaign.integration.test.ts)
+  runs the whole protocol against a local Yaci DevKit devnet, every step a
+  real transaction: Create a campaign from a CSV → Claim for one beneficiary
+  (the vesting UTxO holds the expected datum) → a second Claim of the same
+  index is rejected → after the vesting end, the beneficiary withdraws with
+  contracts-library's `claimParts` → after the claim deadline, the owner
+  Closes the campaign, burning the NFT. It takes about 3 minutes.
+
+The most reliable way to run the end-to-end test is against a persistent
+devnet:
+
+```bash
+# terminal 1: start the devnet (writes its connection details to .env)
+just -f devnet/Justfile dev
+
+# terminal 2: run the test once the devnet is up
+just build
+cd off-chain && CARDANO_INIT_REQUIRE_DEVNET=1 npx vitest run src/campaign.integration.test.ts
+
+# afterwards: stop the devnet and clear its details from .env
+just -f devnet/Justfile clean
+```
+
+`CARDANO_INIT_REQUIRE_DEVNET=1` makes the test fail instead of skipping if
+the blueprint has no campaign validator. `just test-integration` (also part
+of `just test`) starts a throwaway devnet, runs the off-chain suite against
+it and tears it down, but it waits at most 150 seconds for the devnet, which
+a first run may not be enough for. Either way, the devnet node needs port
+3001 to be free.
+
+CI runs format and lint checks, `aiken check`, the off-chain typecheck and
+unit tests, and `just build`. It does not run the devnet end-to-end test.
 
 ## Preprod deployment
 
