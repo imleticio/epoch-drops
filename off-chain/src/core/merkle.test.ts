@@ -7,7 +7,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { parseCsv } from "./csv.js";
-import { hexToBytes, leafHash, verifyProof } from "./encoding.js";
+import { bytesToHex, hexToBytes, leafHash, verifyProof } from "./encoding.js";
 import { buildCampaign, campaignToJson, parseCampaignJson } from "./merkle.js";
 
 // Golden vectors shared with the Aiken side (#3): spec/test-vectors.json is the single source.
@@ -35,6 +35,14 @@ const trees: TreeVector[] = Object.entries(
   vectors.merkle.trees as Record<string, Omit<TreeVector, "name">>,
 ).map(([name, t]) => ({ name, ...t }));
 const treeNamed = (name: string) => trees.find((t) => t.name === name)!;
+const aliasLeaf: {
+  tree: string;
+  index: number;
+  alias_of: number;
+  beneficiary: string;
+  amount: number;
+  leaf: string;
+} = vectors.merkle.alias_leaf;
 
 const TESTNET = 0;
 const keyAddr = (pkh: string, stake?: string) =>
@@ -98,19 +106,20 @@ describe("buildCampaign from a CSV matches the golden vectors", () => {
   });
 
   it("t05 alias index does not verify: proofFor(5) with N = 5 is out of range", () => {
-    const campaign = buildCampaign(parseCsv(csvOf(treeNamed("n5"))));
-    expect(() => campaign.proofFor(5)).toThrow(/out of range/);
+    const campaign = buildCampaign(parseCsv(csvOf(treeNamed(aliasLeaf.tree))));
+    expect(campaign.total_leaves).toBe(aliasLeaf.index);
+    expect(() => campaign.proofFor(aliasLeaf.index)).toThrow(/out of range/);
     expect(() => campaign.proofFor(-1)).toThrow(/out of range/);
-    const alias = leafHash(
-      5,
-      campaign.leaves[4].pkh,
-      campaign.leaves[4].amount,
-    );
+    const original = campaign.leaves[aliasLeaf.alias_of];
+    expect(original.pkh).toBe(aliasLeaf.beneficiary);
+    expect(original.amount).toBe(BigInt(aliasLeaf.amount));
+    const alias = leafHash(aliasLeaf.index, original.pkh, original.amount);
+    expect(bytesToHex(alias)).toBe(aliasLeaf.leaf);
     expect(
       verifyProof(
         alias,
-        5,
-        campaign.proofFor(4).map(hexToBytes),
+        aliasLeaf.index,
+        campaign.proofFor(aliasLeaf.alias_of).map(hexToBytes),
         hexToBytes(campaign.root),
       ),
     ).toBe(false);
