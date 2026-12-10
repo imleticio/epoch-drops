@@ -2,10 +2,14 @@
 // "Golden vectors"). Part of the pure core: no I/O, no chain access. The golden vectors
 // in spec/test-vectors.json pin their exact outputs, and the Aiken side (#3)
 // checks the same values.
+
+import {
+  type VestingDatum,
+  vestingDatumToData,
+} from "@contracts-library/meshjs";
+import { serializeData } from "@meshsdk/core";
 import { blake2b } from "@noble/hashes/blake2b";
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils";
-import { serializeData } from "@meshsdk/core";
-import { type VestingDatum, vestingDatumToData } from "@contracts-library/meshjs";
 
 export { bytesToHex, hexToBytes };
 
@@ -41,7 +45,11 @@ export function intBE(value: bigint | number, size: number): Uint8Array {
   return out;
 }
 
-function bytesOfLength(value: Uint8Array | string, size: number, what: string): Uint8Array {
+function bytesOfLength(
+  value: Uint8Array | string,
+  size: number,
+  what: string,
+): Uint8Array {
   const bytes = typeof value === "string" ? hexToBytes(value) : value;
   if (bytes.length !== size) {
     throw new Error(`${what} must be ${size} bytes, got ${bytes.length}`);
@@ -55,11 +63,25 @@ function bytesOfLength(value: Uint8Array | string, size: number, what: string): 
  * Asset name of the campaign NFT minted from the seed UTxO
  * `(txId, outputIndex)`: `blake2b_256(tx_id ++ output_index as 2 bytes BE)`.
  */
-export function nftName(txId: Uint8Array | string, outputIndex: number): Uint8Array {
-  if (!Number.isInteger(outputIndex) || outputIndex < 0 || outputIndex > 0xffff) {
-    throw new Error(`Seed output index must be in 0..65535, got ${outputIndex}`);
+export function nftName(
+  txId: Uint8Array | string,
+  outputIndex: number,
+): Uint8Array {
+  if (
+    !Number.isInteger(outputIndex) ||
+    outputIndex < 0 ||
+    outputIndex > 0xffff
+  ) {
+    throw new Error(
+      `Seed output index must be in 0..65535, got ${outputIndex}`,
+    );
   }
-  return blake2b256(concat(bytesOfLength(txId, 32, "Seed transaction id"), intBE(outputIndex, 2)));
+  return blake2b256(
+    concat(
+      bytesOfLength(txId, 32, "Seed transaction id"),
+      intBE(outputIndex, 2),
+    ),
+  );
 }
 
 // --- Claimed bitmap, MSB first (spec Datum / Decision 6) --------------------
@@ -87,7 +109,11 @@ export function testBit(bm: Uint8Array, i: number): boolean {
 // --- Merkle tree (spec Merkle tree format) ----------------------------------
 
 /** `blake2b_256(0x00 ++ int_be(index, 4) ++ pkh(28) ++ int_be(amount, 16))`. */
-export function leafHash(index: number, pkh: Uint8Array | string, amount: bigint): Uint8Array {
+export function leafHash(
+  index: number,
+  pkh: Uint8Array | string,
+  amount: bigint,
+): Uint8Array {
   return blake2b256(
     concat(
       Uint8Array.of(0x00),
@@ -111,7 +137,8 @@ export interface MerkleTree {
 
 /** Builds the tree level by level, duplicating the last node of odd levels. */
 export function buildMerkleTree(leaves: Uint8Array[]): MerkleTree {
-  if (leaves.length === 0) throw new Error("A Merkle tree needs at least one leaf");
+  if (leaves.length === 0)
+    throw new Error("A Merkle tree needs at least one leaf");
   const levels = [leaves];
   for (let cur = leaves; cur.length > 1; ) {
     const next: Uint8Array[] = [];
@@ -125,9 +152,14 @@ export function buildMerkleTree(leaves: Uint8Array[]): MerkleTree {
 }
 
 /** Siblings of leaf `index` from the leaf level up: `ceil(log2(N))` hashes. */
-export function merkleProof(levels: Uint8Array[][], index: number): Uint8Array[] {
+export function merkleProof(
+  levels: Uint8Array[][],
+  index: number,
+): Uint8Array[] {
   if (!Number.isInteger(index) || index < 0 || index >= levels[0].length) {
-    throw new Error(`Leaf index ${index} is out of range 0..${levels[0].length - 1}`);
+    throw new Error(
+      `Leaf index ${index} is out of range 0..${levels[0].length - 1}`,
+    );
   }
   const proof: Uint8Array[] = [];
   let pos = index;
@@ -147,7 +179,10 @@ export function verifyProof(
 ): boolean {
   let node = leaf;
   proof.forEach((sibling, k) => {
-    node = ((index >> k) & 1) === 0 ? nodeHash(node, sibling) : nodeHash(sibling, node);
+    node =
+      ((index >> k) & 1) === 0
+        ? nodeHash(node, sibling)
+        : nodeHash(sibling, node);
   });
   return bytesToHex(node) === bytesToHex(root);
 }
@@ -175,7 +210,13 @@ export function vestingDatumFor(input: VestingDatumInput): VestingDatum {
   return {
     beneficiary: key,
     locker: key,
-    vesting: [{ policyId: input.policyId, assetName: input.assetName, total: input.amount }],
+    vesting: [
+      {
+        policyId: input.policyId,
+        assetName: input.assetName,
+        total: input.amount,
+      },
+    ],
     startTime: input.startTime,
     endTime: input.endTime,
     recoveryTime: input.endTime + RECOVERY_DELAY_MS,

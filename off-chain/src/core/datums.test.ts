@@ -26,8 +26,10 @@ import {
 const OWNER = "a0".repeat(28);
 const POLICY = "cc".repeat(28);
 const NAME = "45504f4348";
-const ROOT_N5 = "be2955d6fe1edf75d519a46360138f4936f06f652efbfac170654c25a91c36e8";
-const TX_ID = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+const ROOT_N5 =
+  "be2955d6fe1edf75d519a46360138f4936f06f652efbfac170654c25a91c36e8";
+const TX_ID =
+  "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
 
 const terms: CampaignTerms = {
   owner: OWNER,
@@ -48,7 +50,10 @@ const DATUM_CBOR =
   "1b0000019cd9868e00" +
   "1b0000019ba488fe00ff";
 
-const create: MintAction = { kind: "Create", seed: { txHash: TX_ID, outputIndex: 1 } };
+const create: MintAction = {
+  kind: "Create",
+  seed: { txHash: TX_ID, outputIndex: 1 },
+};
 const CREATE_CBOR = `d8799fd8799f5820${TX_ID}01ffff`;
 
 const claim: SpendAction = {
@@ -94,9 +99,15 @@ describe("CampaignDatum encoding", () => {
 
   it("rejects CBOR that is not a CampaignDatum", () => {
     expect(() => campaignDatumFromCbor(CREATE_CBOR)).toThrow(/CampaignDatum/);
-    expect(() => campaignDatumFromCbor(mintActionCbor({ kind: "Burn" }))).toThrow(/CampaignDatum/);
-    expect(() => campaignDatumFromCbor("4100")).toThrow("Not a CampaignDatum: expected a constructor");
-    expect(() => spendActionFromCbor("05")).toThrow("Not a SpendAction: expected a constructor");
+    expect(() =>
+      campaignDatumFromCbor(mintActionCbor({ kind: "Burn" })),
+    ).toThrow(/CampaignDatum/);
+    expect(() => campaignDatumFromCbor("4100")).toThrow(
+      "Not a CampaignDatum: expected a constructor",
+    );
+    expect(() => spendActionFromCbor("05")).toThrow(
+      "Not a SpendAction: expected a constructor",
+    );
   });
 });
 
@@ -116,12 +127,18 @@ describe("MintAction encoding", () => {
   });
 
   it("rejects a seed whose output index has no 2-byte NFT name", () => {
-    expect(() => mintActionToData({ kind: "Create", seed: { txHash: TX_ID, outputIndex: 65536 } })).toThrow(
-      /output index/,
-    );
-    expect(() => mintActionToData({ kind: "Create", seed: { txHash: "00", outputIndex: 0 } })).toThrow(
-      /32 bytes/,
-    );
+    expect(() =>
+      mintActionToData({
+        kind: "Create",
+        seed: { txHash: TX_ID, outputIndex: 65536 },
+      }),
+    ).toThrow(/output index/);
+    expect(() =>
+      mintActionToData({
+        kind: "Create",
+        seed: { txHash: "00", outputIndex: 0 },
+      }),
+    ).toThrow(/32 bytes/);
   });
 });
 
@@ -138,7 +155,9 @@ describe("SpendAction encoding", () => {
 
   it("round-trips Claim (with and without proof) and Close", () => {
     expect(spendActionFromCbor(CLAIM_CBOR)).toEqual(claim);
-    expect(spendActionFromCbor(CLAIM_EMPTY_PROOF_CBOR)).toEqual(claimEmptyProof);
+    expect(spendActionFromCbor(CLAIM_EMPTY_PROOF_CBOR)).toEqual(
+      claimEmptyProof,
+    );
     expect(spendActionFromCbor("d87a80")).toEqual({ kind: "Close" });
   });
 
@@ -151,10 +170,18 @@ describe("SpendAction encoding", () => {
 describe("initialCampaignDatum", () => {
   it("builds an all-zero bitmap of ceil(total_leaves / 8) bytes", () => {
     expect(initialCampaignDatum(terms).claimed).toBe("00");
-    expect(initialCampaignDatum({ ...terms, totalLeaves: 1 }).claimed).toBe("00");
-    expect(initialCampaignDatum({ ...terms, totalLeaves: 8 }).claimed).toBe("00");
-    expect(initialCampaignDatum({ ...terms, totalLeaves: 9 }).claimed).toBe("0000");
-    expect(initialCampaignDatum({ ...terms, totalLeaves: 4096 }).claimed).toBe("00".repeat(512));
+    expect(initialCampaignDatum({ ...terms, totalLeaves: 1 }).claimed).toBe(
+      "00",
+    );
+    expect(initialCampaignDatum({ ...terms, totalLeaves: 8 }).claimed).toBe(
+      "00",
+    );
+    expect(initialCampaignDatum({ ...terms, totalLeaves: 9 }).claimed).toBe(
+      "0000",
+    );
+    expect(initialCampaignDatum({ ...terms, totalLeaves: 4096 }).claimed).toBe(
+      "00".repeat(512),
+    );
   });
 
   it("keeps every term unchanged", () => {
@@ -171,9 +198,9 @@ describe("initialCampaignDatum", () => {
     });
 
     it("merkle_root not 32 bytes", () => {
-      expect(() => initialCampaignDatum({ ...terms, merkleRoot: "ab".repeat(31) })).toThrow(
-        "merkle_root must be 32 bytes, got 31",
-      );
+      expect(() =>
+        initialCampaignDatum({ ...terms, merkleRoot: "ab".repeat(31) }),
+      ).toThrow("merkle_root must be 32 bytes, got 31");
     });
 
     it("reversed or equal vesting dates", () => {
@@ -186,21 +213,32 @@ describe("initialCampaignDatum", () => {
 
     it("ADA as reward token", () => {
       expect(() =>
-        initialCampaignDatum({ ...terms, rewardToken: { policyId: "", assetName: "" } }),
+        initialCampaignDatum({
+          ...terms,
+          rewardToken: { policyId: "", assetName: "" },
+        }),
       ).toThrow("reward_token must not be ADA");
     });
 
     it("malformed owner or reward policy", () => {
-      expect(() => initialCampaignDatum({ ...terms, owner: "a0" })).toThrow("owner must be 28 bytes, got 1");
+      expect(() => initialCampaignDatum({ ...terms, owner: "a0" })).toThrow(
+        "owner must be 28 bytes, got 1",
+      );
       expect(() =>
-        initialCampaignDatum({ ...terms, rewardToken: { policyId: "cc", assetName: NAME } }),
+        initialCampaignDatum({
+          ...terms,
+          rewardToken: { policyId: "cc", assetName: NAME },
+        }),
       ).toThrow("reward_token policy id must be 28 bytes, got 1");
     });
   });
 });
 
 describe("claimedDatum", () => {
-  const datum: CampaignDatum = initialCampaignDatum({ ...terms, totalLeaves: 12 });
+  const datum: CampaignDatum = initialCampaignDatum({
+    ...terms,
+    totalLeaves: 12,
+  });
 
   it("t11 continuation datum is identical except one bit", () => {
     const next = claimedDatum(datum, 9);
@@ -218,7 +256,9 @@ describe("claimedDatum", () => {
 
   it("t05 out-of-range index: negative, padding bits and alias positions are rejected", () => {
     for (const index of [-1, 12, 15, 16, 1.5]) {
-      expect(() => claimedDatum(datum, index)).toThrow(`index ${index} is out of range 0..11`);
+      expect(() => claimedDatum(datum, index)).toThrow(
+        `index ${index} is out of range 0..11`,
+      );
     }
   });
 

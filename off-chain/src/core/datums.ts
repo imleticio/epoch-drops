@@ -8,9 +8,21 @@
 //   MintAction  = Create { seed } -> Constr 0 [OutputReference] | Burn -> Constr 1 []
 //   SpendAction = Claim { index, beneficiary, amount, proof } -> Constr 0 [int, bytes, int, [bytes]]
 //               | Close -> Constr 1 []
-import { type Data, deserializeDatum, mConStr0, mConStr1, serializeData } from "@meshsdk/core";
+import {
+  type Data,
+  deserializeDatum,
+  mConStr0,
+  mConStr1,
+  serializeData,
+} from "@meshsdk/core";
 
-import { bytesToHex, hexToBytes, nftName, setBit, testBit } from "./encoding.js";
+import {
+  bytesToHex,
+  hexToBytes,
+  nftName,
+  setBit,
+  testBit,
+} from "./encoding.js";
 
 /** Most beneficiaries a campaign may have (spec "MVP limit"). */
 export const MAX_TOTAL_LEAVES = 4096;
@@ -40,7 +52,13 @@ export interface CampaignDatum extends CampaignTerms {
 export type MintAction = { kind: "Create"; seed: OutputRef } | { kind: "Burn" };
 
 export type SpendAction =
-  | { kind: "Claim"; index: number; beneficiary: string; amount: bigint; proof: string[] }
+  | {
+      kind: "Claim";
+      index: number;
+      beneficiary: string;
+      amount: bigint;
+      proof: string[];
+    }
   | { kind: "Close" };
 
 // --- Encoders ---------------------------------------------------------------
@@ -107,7 +125,10 @@ function constr(j: Json, what: string): { index: number; fields: Json[] } {
 function fields(j: Json, what: string, index: number, count: number): Json[] {
   const c = constr(j, what);
   if (c.index !== index || c.fields.length !== count) {
-    fail(what, `expected Constr ${index} with ${count} fields, got Constr ${c.index} with ${c.fields.length}`);
+    fail(
+      what,
+      `expected Constr ${index} with ${count} fields, got Constr ${c.index} with ${c.fields.length}`,
+    );
   }
   return c.fields;
 }
@@ -124,7 +145,10 @@ function bigInt(j: Json, what: string): bigint {
 
 function safeInt(j: Json, what: string): number {
   const n = bigInt(j, what);
-  if (n > BigInt(Number.MAX_SAFE_INTEGER) || n < BigInt(Number.MIN_SAFE_INTEGER)) {
+  if (
+    n > BigInt(Number.MAX_SAFE_INTEGER) ||
+    n < BigInt(Number.MIN_SAFE_INTEGER)
+  ) {
     fail(what, `integer ${n} is not a safe number`);
   }
   return Number(n);
@@ -142,7 +166,10 @@ export function campaignDatumFromCbor(cbor: string): CampaignDatum {
   if (token.length !== 2) fail(what, "reward_token must be a 2-element tuple");
   return {
     owner: bytes(f[0], what),
-    rewardToken: { policyId: bytes(token[0], what), assetName: bytes(token[1], what) },
+    rewardToken: {
+      policyId: bytes(token[0], what),
+      assetName: bytes(token[1], what),
+    },
     merkleRoot: bytes(f[2], what),
     totalLeaves: safeInt(f[3], what),
     claimed: bytes(f[4], what),
@@ -160,7 +187,10 @@ export function mintActionFromCbor(cbor: string): MintAction {
       const ref = fields(fields(j, what, 0, 1)[0], "OutputReference", 0, 2);
       return {
         kind: "Create",
-        seed: { txHash: bytes(ref[0], what), outputIndex: safeInt(ref[1], what) },
+        seed: {
+          txHash: bytes(ref[0], what),
+          outputIndex: safeInt(ref[1], what),
+        },
       };
     }
     case 1:
@@ -213,10 +243,13 @@ function assertBytes(hex: string, size: number, what: string): void {
 export function initialCampaignDatum(terms: CampaignTerms): CampaignDatum {
   const n = terms.totalLeaves;
   if (!Number.isInteger(n) || n < 1 || n > MAX_TOTAL_LEAVES) {
-    throw new Error(`total_leaves must be an integer in 1..${MAX_TOTAL_LEAVES}, got ${n}`);
+    throw new Error(
+      `total_leaves must be an integer in 1..${MAX_TOTAL_LEAVES}, got ${n}`,
+    );
   }
   assertBytes(terms.owner, 28, "owner");
-  if (terms.rewardToken.policyId === "") throw new Error("reward_token must not be ADA");
+  if (terms.rewardToken.policyId === "")
+    throw new Error("reward_token must not be ADA");
   assertBytes(terms.rewardToken.policyId, 28, "reward_token policy id");
   assertBytes(terms.merkleRoot, 32, "merkle_root");
   if (!(terms.vestingStart < terms.vestingEnd)) {
@@ -232,12 +265,17 @@ export function initialCampaignDatum(terms: CampaignTerms): CampaignDatum {
  * of `claimed` becomes 1 (t11). Throws if `index` is outside
  * `0..total_leaves-1` or has already claimed (t05).
  */
-export function claimedDatum(datum: CampaignDatum, index: number): CampaignDatum {
+export function claimedDatum(
+  datum: CampaignDatum,
+  index: number,
+): CampaignDatum {
   const n = datum.totalLeaves;
   const bm = hexToBytes(datum.claimed);
   const size = Math.ceil(n / 8);
   if (bm.length !== size) {
-    throw new Error(`claimed bitmap must be ${size} bytes for ${n} leaves, got ${bm.length}`);
+    throw new Error(
+      `claimed bitmap must be ${size} bytes for ${n} leaves, got ${bm.length}`,
+    );
   }
   if (!Number.isInteger(index) || index < 0 || index >= n) {
     throw new Error(`index ${index} is out of range 0..${n - 1}`);

@@ -1,5 +1,9 @@
 import { readFileSync } from "node:fs";
-import { pubKeyAddress, scriptAddress, serializeAddressObj } from "@meshsdk/core";
+import {
+  pubKeyAddress,
+  scriptAddress,
+  serializeAddressObj,
+} from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
 import { parseCsv } from "./csv.js";
@@ -8,10 +12,25 @@ import { buildCampaign, campaignToJson, parseCampaignJson } from "./merkle.js";
 
 // Golden vectors shared with the Aiken side (#3): spec/test-vectors.json is the single source.
 const vectors = JSON.parse(
-  readFileSync(new URL("../../../spec/test-vectors.json", import.meta.url), "utf8"),
+  readFileSync(
+    new URL("../../../spec/test-vectors.json", import.meta.url),
+    "utf8",
+  ),
 );
-type LeafVector = { index: number; beneficiary: string; amount: number; leaf: string; proof: string[] };
-type TreeVector = { name: string; total_leaves: number; depth: number; leaves: LeafVector[]; root: string };
+type LeafVector = {
+  index: number;
+  beneficiary: string;
+  amount: number;
+  leaf: string;
+  proof: string[];
+};
+type TreeVector = {
+  name: string;
+  total_leaves: number;
+  depth: number;
+  leaves: LeafVector[];
+  root: string;
+};
 const trees: TreeVector[] = Object.entries(
   vectors.merkle.trees as Record<string, Omit<TreeVector, "name">>,
 ).map(([name, t]) => ({ name, ...t }));
@@ -24,7 +43,10 @@ const pkhOfIndex = (i: number) => i.toString(16).padStart(56, "0");
 
 /** The CSV a creator would upload for a golden-vector tree. */
 const csvOf = (tree: TreeVector) =>
-  ["address,amount", ...tree.leaves.map((l) => `${keyAddr(l.beneficiary)},${l.amount}`)].join("\n");
+  [
+    "address,amount",
+    ...tree.leaves.map((l) => `${keyAddr(l.beneficiary)},${l.amount}`),
+  ].join("\n");
 
 const verifies = (c: ReturnType<typeof buildCampaign>, index: number) => {
   const leaf = c.leaves[index];
@@ -44,7 +66,9 @@ describe("buildCampaign from a CSV matches the golden vectors", () => {
       expect(campaign.root).toBe(tree.root);
       expect(campaign.total_leaves).toBe(tree.total_leaves);
       expect(campaign.depth).toBe(tree.depth);
-      expect(campaign.total).toBe(tree.leaves.reduce((s, l) => s + BigInt(l.amount), 0n));
+      expect(campaign.total).toBe(
+        tree.leaves.reduce((s, l) => s + BigInt(l.amount), 0n),
+      );
     });
 
     it("t04 has the golden leaf hashes and proofs, of ceil(log2(N)) siblings", () => {
@@ -77,17 +101,29 @@ describe("buildCampaign from a CSV matches the golden vectors", () => {
     const campaign = buildCampaign(parseCsv(csvOf(treeNamed("n5"))));
     expect(() => campaign.proofFor(5)).toThrow(/out of range/);
     expect(() => campaign.proofFor(-1)).toThrow(/out of range/);
-    const alias = leafHash(5, campaign.leaves[4].pkh, campaign.leaves[4].amount);
-    expect(verifyProof(alias, 5, campaign.proofFor(4).map(hexToBytes), hexToBytes(campaign.root))).toBe(
-      false,
+    const alias = leafHash(
+      5,
+      campaign.leaves[4].pkh,
+      campaign.leaves[4].amount,
     );
+    expect(
+      verifyProof(
+        alias,
+        5,
+        campaign.proofFor(4).map(hexToBytes),
+        hexToBytes(campaign.root),
+      ),
+    ).toBe(false);
   });
 });
 
 describe("N = 4096", () => {
   const csv = [
     "address,amount",
-    ...Array.from({ length: 4096 }, (_, i) => `${keyAddr(pkhOfIndex(i))},${i + 1}`),
+    ...Array.from(
+      { length: 4096 },
+      (_, i) => `${keyAddr(pkhOfIndex(i))},${i + 1}`,
+    ),
   ].join("\n");
   const campaign = buildCampaign(parseCsv(csv));
 
@@ -111,18 +147,30 @@ describe("N = 4096", () => {
 describe("buildCampaign input checks", () => {
   it("rejects an empty list and more than 4096 leaves", () => {
     expect(() => buildCampaign([])).toThrow(/at least one/);
-    const row = { address: keyAddr(pkhOfIndex(0)), pkh: pkhOfIndex(0), amount: 1n };
-    expect(() => buildCampaign(Array.from({ length: 4097 }, () => row))).toThrow(/4096/);
+    const row = {
+      address: keyAddr(pkhOfIndex(0)),
+      pkh: pkhOfIndex(0),
+      amount: 1n,
+    };
+    expect(() =>
+      buildCampaign(Array.from({ length: 4097 }, () => row)),
+    ).toThrow(/4096/);
   });
 
   it("t06 rejects a zero amount", () => {
-    expect(() => buildCampaign([{ address: keyAddr(pkhOfIndex(0)), pkh: pkhOfIndex(0), amount: 0n }])).toThrow(
-      /> 0/,
-    );
+    expect(() =>
+      buildCampaign([
+        { address: keyAddr(pkhOfIndex(0)), pkh: pkhOfIndex(0), amount: 0n },
+      ]),
+    ).toThrow(/> 0/);
   });
 
   it("rejects duplicate key hashes", () => {
-    const row = { address: keyAddr(pkhOfIndex(0)), pkh: pkhOfIndex(0), amount: 1n };
+    const row = {
+      address: keyAddr(pkhOfIndex(0)),
+      pkh: pkhOfIndex(0),
+      amount: 1n,
+    };
     expect(() => buildCampaign([row, row])).toThrow(/duplicate/);
   });
 });
@@ -184,7 +232,10 @@ describe("campaign JSON and lookup by address", () => {
   });
 
   it("throws for a script address", () => {
-    const addr = serializeAddressObj(scriptAddress(tree.leaves[0].beneficiary), TESTNET);
+    const addr = serializeAddressObj(
+      scriptAddress(tree.leaves[0].beneficiary),
+      TESTNET,
+    );
     expect(() => campaign.proofForAddress(addr)).toThrow(/script address/);
   });
 
