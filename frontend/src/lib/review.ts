@@ -3,6 +3,7 @@
 // preprod check and merges every issue into one list ordered by line.
 import {
   buildCampaign,
+  type CampaignId,
   CsvError,
   type CsvRow,
   campaignToJson,
@@ -57,13 +58,20 @@ export function formatIssue(issue: LineIssue): string {
     : `line ${issue.line}: ${issue.message}`;
 }
 
-/** The proofs file to download, and its name. */
-export function campaignDownload(campaign: MerkleCampaign): {
+/**
+ * The proofs file to download, and its name. Before Create it is a preview /
+ * backup (version 1, named after the root); with the campaign id from Create
+ * it is the version 2 file to share with beneficiaries (named after the NFT).
+ */
+export function campaignDownload(
+  campaign: MerkleCampaign,
+  id?: CampaignId,
+): {
   fileName: string;
   json: string;
 } {
   return {
-    fileName: `epoch-drops-campaign-${campaign.root.slice(0, 16)}.json`,
-    json: campaignToJson(campaign),
+    fileName: `epoch-drops-campaign-${(id?.nftName ?? campaign.root).slice(0, 16)}.json`,
+    json: campaignToJson(campaign, id),
   };
 }

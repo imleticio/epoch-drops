@@ -46,9 +46,33 @@ export interface MerkleCampaign {
   proofForAddress(address: string): ClaimProof | undefined;
 }
 
-/** The published proofs file (spec "Proof distribution"). Amounts are decimal strings. */
+/**
+ * The on-chain identity of a created campaign: its NFT. Only known after
+ * Create (the NFT name comes from the seed UTxO).
+ */
+export interface CampaignId {
+  /** Campaign NFT policy id, 28 bytes hex. */
+  policyId: string;
+  /** Campaign NFT asset name, 32 bytes hex. */
+  nftName: string;
+  /** NFT unit: `policyId ++ nftName`. */
+  unit: string;
+  /** The Create transaction, 32 bytes hex. */
+  txHash?: string;
+  /** Network the campaign lives on, e.g. "preprod". */
+  network: string;
+}
+
+/** A campaign read from its proofs file, with the campaign id when the file has one. */
+export type ParsedCampaign = MerkleCampaign & { id?: CampaignId };
+
+/**
+ * The published proofs file (spec "Proof distribution"). Amounts are decimal
+ * strings. Version 1 has the tree only; version 2 also has `campaign`.
+ */
 export interface CampaignJson {
-  version: 1;
+  version: 1 | 2;
+  campaign?: CampaignId;
   root: string;
   total_leaves: number;
   depth: number;
@@ -132,10 +156,49 @@ export function buildCampaign(
   };
 }
 
-/** The proofs file: every leaf with its proof, plus root, total_leaves, depth and total. */
-export function campaignToJson(campaign: MerkleCampaign): string {
+const isHex = (value: unknown, chars: number): value is string =>
+  typeof value === "string" && new RegExp(`^[0-9a-f]{${chars}}$`).test(value);
+
+/** The campaign id, checked: lower-case hex lengths and unit = policyId ++ nftName. */
+function checkCampaignId(raw: unknown): CampaignId {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    throw new Error("Campaign file: campaign must be an object");
+  }
+  const c = raw as Record<string, unknown>;
+  if (!isHex(c.policyId, 56))
+    throw new Error(
+      "Campaign file: campaign.policyId must be 56 hex characters",
+    );
+  if (!isHex(c.nftName, 64))
+    throw new Error(
+      "Campaign file: campaign.nftName must be 64 hex characters",
+    );
+  if (c.unit !== c.policyId + c.nftName)
+    throw new Error("Campaign file: campaign.unit must be policyId ++ nftName");
+  if (c.txHash !== undefined && !isHex(c.txHash, 64))
+    throw new Error("Campaign file: campaign.txHash must be 64 hex characters");
+  if (typeof c.network !== "string" || c.network.trim() === "")
+    throw new Error("Campaign file: campaign.network must be a network name");
+  return {
+    policyId: c.policyId,
+    nftName: c.nftName,
+    unit: c.unit,
+    ...(c.txHash === undefined ? {} : { txHash: c.txHash }),
+    network: c.network,
+  };
+}
+
+/**
+ * The proofs file: every leaf with its proof, plus root, total_leaves, depth
+ * and total. With `id` (after Create) it is version 2 and carries the campaign id.
+ */
+export function campaignToJson(
+  campaign: MerkleCampaign,
+  id?: CampaignId,
+): string {
   const file: CampaignJson = {
-    version: 1,
+    version: id === undefined ? 1 : 2,
+    ...(id === undefined ? {} : { campaign: checkCampaignId(id) }),
     root: campaign.root,
     total_leaves: campaign.total_leaves,
     depth: campaign.depth,
@@ -156,11 +219,22 @@ export function campaignToJson(campaign: MerkleCampaign): string {
  * Reads a proofs file by rebuilding the tree from its leaves, and rejects it
  * when the published root, total_leaves or total disagree with them.
  */
-export function parseCampaignJson(text: string): MerkleCampaign {
+export function parseCampaignJson(text: string): ParsedCampaign {
   const file = JSON.parse(text) as CampaignJson;
-  if (file.version !== 1 || !Array.isArray(file.leaves)) {
-    throw new Error("Not an epoch-drops campaign file (version 1)");
+  if (
+    typeof file !== "object" ||
+    file === null ||
+    (file.version !== 1 && file.version !== 2) ||
+    !Array.isArray(file.leaves)
+  ) {
+    throw new Error("Not an epoch-drops campaign file (version 1 or 2)");
   }
+  if (file.version === 1 && file.campaign !== undefined)
+    throw new Error("Campaign file: version 1 has no campaign object");
+  if (file.version === 2 && file.campaign === undefined)
+    throw new Error("Campaign file: version 2 needs the campaign object");
+  const id =
+    file.campaign === undefined ? undefined : checkCampaignId(file.campaign);
   const leaves = [...file.leaves].sort((a, b) => a.index - b.index);
   leaves.forEach((l, i) => {
     if (l.index !== i)
@@ -185,5 +259,13 @@ export function parseCampaignJson(text: string): MerkleCampaign {
   if (campaign.total.toString() !== file.total) {
     throw new Error("Campaign file: total does not match its leaves");
   }
-  return campaign;
+  return id === undefined ? campaign : { ...campaign, id };
+}
+
+/**
+ * A proofs file (version 1 or 2) rewritten as version 2 with `id`, after
+ * checking the file's integrity and the id. Replaces any id it had.
+ */
+export function withCampaignId(text: string, id: CampaignId): string {
+  return campaignToJson(parseCampaignJson(text), id);
 }

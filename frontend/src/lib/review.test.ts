@@ -107,5 +107,23 @@ describe("campaignDownload", () => {
       `epoch-drops-campaign-${review.campaign.root.slice(0, 16)}.json`,
     );
     expect(parseCampaignJson(json).root).toBe(review.campaign.root);
+    expect(JSON.parse(json).version).toBe(1);
+  });
+
+  it("with the campaign id, is a version 2 file named after the NFT", () => {
+    const review = reviewCsv(`${addr(A)},1\n${addr(B)},2`);
+    if (!review.ok) throw new Error("unexpected issues");
+    const id = {
+      policyId: "a1".repeat(28),
+      nftName: "b2".repeat(32),
+      unit: "a1".repeat(28) + "b2".repeat(32),
+      txHash: "c3".repeat(32),
+      network: "preprod",
+    };
+    const { fileName, json } = campaignDownload(review.campaign, id);
+    expect(fileName).toBe(`epoch-drops-campaign-${"b2".repeat(8)}.json`);
+    const back = parseCampaignJson(json);
+    expect(back.root).toBe(review.campaign.root);
+    expect(back.id).toEqual(id);
   });
 });

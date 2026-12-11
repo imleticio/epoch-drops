@@ -118,8 +118,15 @@ export function CreateForm({ wallet, campaign, provider, platform }: Props) {
     }
   }
 
-  function download() {
-    const { fileName, json } = campaignDownload(campaign);
+  // After Create: the version 2 file, with the campaign id, for beneficiaries.
+  function download(created: CreateWithWalletResult) {
+    const { fileName, json } = campaignDownload(campaign, {
+      policyId: created.policyId,
+      nftName: created.nftName,
+      unit: created.unit,
+      txHash: created.txHash,
+      network: NETWORK,
+    });
     downloadJson(fileName, json);
   }
 
@@ -210,8 +217,8 @@ export function CreateForm({ wallet, campaign, provider, platform }: Props) {
           </dd>
           <dt>Proofs</dt>
           <dd>
-            <button type="button" onClick={download}>
-              Download campaign JSON (proofs)
+            <button type="button" onClick={() => download(result)}>
+              Download campaign JSON (share with beneficiaries)
             </button>
           </dd>
         </dl>
