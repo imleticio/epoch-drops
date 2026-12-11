@@ -19,7 +19,7 @@ native token to many users:
    vesting** UTxO of the
    [contracts-library](https://github.com/input-output-hk/contracts-library)
    in the user's name, and are released over time.
-5. The platform charges a **2% fee**, and the validator itself requires it to
+5. The platform charges a **0.5% fee**, and the validator itself requires it to
    be paid when the campaign is created.
 
 Why it matters: airdrops released all at once tend to be sold immediately
@@ -71,7 +71,7 @@ validator campaign(platform: Address, fee_bps: Int, vesting_hash: ScriptHash) {
 
 Parameters:
 - `platform: Address`: the address that receives the fee.
-- `fee_bps: Int`: the fee in basis points; `200` (2%).
+- `fee_bps: Int`: the fee in basis points; `50` (0.5%).
 - `vesting_hash: ScriptHash`: the script hash of the contracts-library linear
   vesting validator that claims are sent to. With the pinned
   contracts-library v0.2.0 it is

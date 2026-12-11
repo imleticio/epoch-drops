@@ -22,8 +22,8 @@ import { requireCampaignCompiledCode } from "../blueprint.js";
 import { LANGUAGE_VERSION } from "../contract.js";
 import { type CampaignDatum, campaignDatumFromCbor } from "../core/datums.js";
 
-/** The platform fee in basis points: 2% (spec "Parameters"). */
-export const CAMPAIGN_FEE_BPS = 200;
+/** The platform fee in basis points: 0.5% (spec "Parameters"). */
+export const CAMPAIGN_FEE_BPS = 50;
 
 /**
  * Script hash of the contracts-library v0.2.0 linear vesting validator

@@ -87,7 +87,7 @@ describe.runIf(bundled)("deploymentInfo", () => {
     expect(info).toEqual({
       network: "preprod",
       platform: PLATFORM,
-      feeBps: 200,
+      feeBps: 50,
       campaignScriptHash: create.policyId,
       policyId: create.policyId,
       campaignAddress: create.address,

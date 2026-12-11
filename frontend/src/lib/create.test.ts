@@ -111,22 +111,22 @@ describe("assetLabel", () => {
 });
 
 describe("feePreview", () => {
-  it("charges ceil(2%) on top of the locked total", () => {
+  it("charges ceil(0.5%) on top of the locked total", () => {
     expect(feePreview(1006n)).toEqual({
-      fee: 21n,
+      fee: 6n,
       locked: 1006n,
-      needed: 1027n,
+      needed: 1012n,
     });
     expect(feePreview(1000n)).toEqual({
-      fee: 20n,
+      fee: 5n,
       locked: 1000n,
-      needed: 1020n,
+      needed: 1005n,
     });
   });
 
-  it("reads as 2% fee: X tokens to the platform, total locked Y", () => {
+  it("reads as 0.5% fee: X tokens to the platform, total locked Y", () => {
     expect(feePreviewText(1006n)).toBe(
-      "2% fee: 21 tokens to the platform, total locked 1,006",
+      "0.5% fee: 6 tokens to the platform, total locked 1,006",
     );
   });
 });
@@ -135,7 +135,7 @@ const TOKEN: RewardTokenOption = {
   unit: POLICY_B + EPOCH,
   policyId: POLICY_B,
   assetName: EPOCH,
-  quantity: 1027n,
+  quantity: 1012n,
   label: "EPOCH · b2b2b2b2…",
 };
 
@@ -202,9 +202,9 @@ describe("validateCreateForm", () => {
 
   it("rejects a wallet holding less than total + fee of the token", () => {
     expect(
-      validateCreateForm(form({ token: { ...TOKEN, quantity: 1026n } })),
+      validateCreateForm(form({ token: { ...TOKEN, quantity: 1011n } })),
     ).toEqual([
-      "Your wallet holds 1,026 EPOCH; the campaign needs total + fee = 1,006 + 21 = 1,027.",
+      "Your wallet holds 1,011 EPOCH; the campaign needs total + fee = 1,006 + 6 = 1,012.",
     ]);
   });
 });
