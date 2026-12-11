@@ -2,6 +2,9 @@ import { VestingError, type VestingPosition } from "epoch-drops-off-chain";
 import { describe, expect, it } from "vitest";
 
 import {
+  blockAmounts,
+  blockStates,
+  countdownText,
   listErrorText,
   NO_POSITIONS_TEXT,
   releasedPercent,
@@ -145,5 +148,82 @@ describe("vestingBlocker", () => {
     ],
   ])("explains what is missing: %j", (r, message) => {
     expect(vestingBlocker(r)).toBe(message);
+  });
+});
+
+describe("blockStates", () => {
+  const count = (states: string[], s: string) =>
+    states.filter((x) => x === s).length;
+
+  it("splits the grid into withdrawn, available and locked, in that order", () => {
+    const states = blockStates(position(), 20);
+    expect(states).toHaveLength(20);
+    expect(count(states, "withdrawn")).toBe(2);
+    expect(count(states, "available")).toBe(3);
+    expect(count(states, "locked")).toBe(15);
+    expect(states.slice(0, 2)).toEqual(["withdrawn", "withdrawn"]);
+    expect(states[19]).toBe("locked");
+  });
+
+  it("is all available when fully vested and nothing withdrawn", () => {
+    const states = blockStates(
+      position({ vested: 1_000_000n, withdrawn: 0n }),
+      10,
+    );
+    expect(count(states, "available")).toBe(10);
+  });
+
+  it("is all withdrawn when fully withdrawn", () => {
+    const states = blockStates(
+      position({ vested: 1_000_000n, withdrawn: 1_000_000n }),
+      10,
+    );
+    expect(count(states, "withdrawn")).toBe(10);
+  });
+
+  it("is all locked for a zero total", () => {
+    const states = blockStates(
+      position({ total: 0n, vested: 0n, withdrawn: 0n }),
+      4,
+    );
+    expect(states).toEqual(["locked", "locked", "locked", "locked"]);
+  });
+});
+
+describe("blockAmounts", () => {
+  it("splits the total into withdrawn, available and locked", () => {
+    expect(blockAmounts(position())).toEqual({
+      withdrawn: 100_000n,
+      available: 150_000n,
+      locked: 750_000n,
+    });
+  });
+});
+
+describe("countdownText", () => {
+  it("is the days and hours left until the vesting end", () => {
+    expect(countdownText(position())).toBe("23d 00h");
+    expect(
+      countdownText(position({ now: END - 86_400_000 - 5 * 3_600_000 - 1 })),
+    ).toBe("1d 05h");
+  });
+
+  it("is the hours and minutes left within the last day", () => {
+    expect(countdownText(position({ now: END - 86_400_000 + 1 }))).toBe(
+      "23h 59m",
+    );
+    expect(countdownText(position({ now: END - 90_000 }))).toBe("00h 01m");
+    expect(countdownText(position({ now: END - 1 }))).toBe("00h 00m");
+  });
+
+  it("counts from before the vesting start too", () => {
+    expect(countdownText(position({ now: START - 86_400_000 }))).toBe(
+      "31d 00h",
+    );
+  });
+
+  it("is null once the vesting has ended", () => {
+    expect(countdownText(position({ now: END }))).toBeNull();
+    expect(countdownText(position({ now: END + 1 }))).toBeNull();
   });
 });
