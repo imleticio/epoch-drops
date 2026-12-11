@@ -13,7 +13,7 @@ import {
   type ParsedCampaign,
   VESTING_SCRIPT_HASH,
 } from "epoch-drops-off-chain";
-import { type ChangeEvent, useEffect, useMemo, useState } from "react";
+import { type ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   campaignPolicyProblem,
@@ -30,9 +30,44 @@ import {
 } from "../lib/claim.js";
 import type { ProviderConfig } from "../lib/config.js";
 import { explorerTxUrl, type PlatformAddress } from "../lib/create.js";
+import {
+  DEMO_BUSY_TEXT,
+  DEMO_WALLET_ADDRESS,
+  demoCampaign,
+  demoClaimResult,
+  demoLookup,
+  demoWait,
+} from "../lib/demo.js";
 import { readTextFile } from "../lib/files.js";
 import { providerOf } from "../lib/provider.js";
 import { walletProblem } from "../lib/wallet.js";
+import { DotMatrix } from "./DotMatrix.js";
+import { GradientCards, type Step } from "./GradientCards.js";
+import { PaintedPanel } from "./Painted.js";
+import { ResultSwap } from "./ResultSwap.js";
+import {
+  type ActionFx,
+  originOf,
+  revealFx,
+  startActionFx,
+} from "./radialSwap.js";
+import {
+  Card,
+  CheckMark,
+  Done,
+  danger,
+  field,
+  muted,
+  notice,
+  panel,
+  primary,
+  Row,
+  Rows,
+  row,
+  Short,
+  StatusChip,
+  wide,
+} from "./ui.js";
 import type { ConnectedWallet } from "./WalletPanel.js";
 
 const NETWORK = "preprod";
@@ -41,9 +76,16 @@ interface Props {
   wallet: ConnectedWallet | null;
   provider: ProviderConfig | null;
   platform: PlatformAddress;
+  /** Demo mode: a sample campaign; lookup and Claim are simulated. */
+  demo?: boolean;
 }
 
-export function ClaimCampaign({ wallet, provider, platform }: Props) {
+export function ClaimCampaign({
+  wallet,
+  provider,
+  platform,
+  demo = false,
+}: Props) {
   const link = useMemo(() => claimLinkParams(window.location.search), []);
   const [idText, setIdText] = useState(link.campaignId);
   const [urlText, setUrlText] = useState(link.jsonUrl);
@@ -55,6 +97,8 @@ export function ClaimCampaign({ wallet, provider, platform }: Props) {
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ClaimWithWalletResult | null>(null);
+  // The press effect, started on Claim (radialSwap.ts).
+  const fx = useRef<ActionFx | null>(null);
 
   const campaignId = resolveCampaignId(campaign, idText, NETWORK);
   const policyId = campaignId.ok ? campaignId.policyId : "";
@@ -118,24 +162,35 @@ export function ClaimCampaign({ wallet, provider, platform }: Props) {
     }
   }, [params]);
 
-  const blocker =
-    claimBlocker({
-      wallet: wallet !== null,
-      provider: provider !== null,
-      platform,
-      campaignId,
-      campaign: campaign !== null,
-    }) ??
-    (derived === null
-      ? null
-      : "error" in derived
-        ? derived.error
-        : campaignPolicyProblem(policyId, derived.policyId));
+  const blocker = demo
+    ? claimBlocker({
+        wallet: wallet !== null,
+        provider: true,
+        platform: { ok: true, address: DEMO_WALLET_ADDRESS },
+        campaignId,
+        campaign: campaign !== null,
+      })
+    : (claimBlocker({
+        wallet: wallet !== null,
+        provider: provider !== null,
+        platform,
+        campaignId,
+        campaign: campaign !== null,
+      }) ??
+      (derived === null
+        ? null
+        : "error" in derived
+          ? derived.error
+          : campaignPolicyProblem(policyId, derived.policyId)));
 
   // Look up the wallet's leaf and its on-chain status whenever the inputs change.
   useEffect(() => {
     setLookup(null);
     setLookupError(null);
+    if (demo) {
+      if (!blocker && campaign) setLookup(demoLookup(campaign, Date.now()));
+      return;
+    }
     if (blocker || !wallet || !campaign || !provider || !params) return;
     let active = true;
     const chain = providerOf(provider);
@@ -153,10 +208,30 @@ export function ClaimCampaign({ wallet, provider, platform }: Props) {
     return () => {
       active = false;
     };
-  }, [blocker, wallet, campaign, provider, params, nftName, policyId]);
+  }, [demo, blocker, wallet, campaign, provider, params, nftName, policyId]);
 
   async function claim() {
-    if (!wallet || !campaign || !provider || !params) return;
+    if (demo) {
+      if (lookup?.status !== "eligible") return fx.current?.cancel();
+      setBusy(true);
+      setError(null);
+      setProgress(DEMO_BUSY_TEXT);
+      try {
+        await demoWait();
+        const claimed = demoClaimResult(lookup, Date.now());
+        await revealFx(fx.current, () => setResult(claimed));
+      } catch (err) {
+        fx.current?.cancel();
+        setError(claimErrorText(err));
+      } finally {
+        setBusy(false);
+        setProgress(null);
+      }
+      return;
+    }
+    if (!wallet || !campaign || !provider || !params) {
+      return fx.current?.cancel();
+    }
     setBusy(true);
     setError(null);
     setProgress("Building the claim…");
@@ -164,22 +239,22 @@ export function ClaimCampaign({ wallet, provider, platform }: Props) {
       const problem = await walletProblem(wallet.api);
       if (problem) throw new Error(problem);
       const chain = providerOf(provider);
-      setResult(
-        await claimWithWallet({
-          wallet: wallet.api,
-          fetchAddressUtxos: (a) => chain.fetchAddressUTxOs(a),
-          fetchChainParams: () => fetchChainParams(chain, NETWORK),
-          chainTime: () => chainTime(chain),
-          params,
-          network: NETWORK,
-          nftName,
-          policyId,
-          campaign,
-          claimer: wallet.address,
-          onRetry: (retry) => setProgress(retryText(retry)),
-        }),
-      );
+      const claimed = await claimWithWallet({
+        wallet: wallet.api,
+        fetchAddressUtxos: (a) => chain.fetchAddressUTxOs(a),
+        fetchChainParams: () => fetchChainParams(chain, NETWORK),
+        chainTime: () => chainTime(chain),
+        params,
+        network: NETWORK,
+        nftName,
+        policyId,
+        campaign,
+        claimer: wallet.address,
+        onRetry: (retry) => setProgress(retryText(retry)),
+      });
+      await revealFx(fx.current, () => setResult(claimed));
     } catch (err) {
+      fx.current?.cancel();
       setError(claimErrorText(err));
     } finally {
       setBusy(false);
@@ -188,101 +263,233 @@ export function ClaimCampaign({ wallet, provider, platform }: Props) {
   }
 
   return (
-    <section>
-      <h2>2. Campaign</h2>
-      <label className="row">
-        Campaign JSON{" "}
-        <input type="file" accept=".json,application/json" onChange={onFile} />
-      </label>
-      <div className="row">
-        <input
-          className="wide"
-          type="url"
-          placeholder="or https://…/campaign.json"
-          value={urlText}
-          onChange={(e) => setUrlText(e.target.value)}
-        />
-        <button type="button" onClick={() => loadUrl(urlText)}>
-          Load
-        </button>
-      </div>
-      {loadError && <p className="error">{loadError}</p>}
-      {campaign && (
-        <p className="muted">
-          Campaign loaded: {campaign.total_leaves} beneficiaries, root{" "}
-          <code>{campaign.root}</code>
-        </p>
-      )}
-      {campaign?.id ? (
-        <p className="muted">
-          Campaign id (NFT, from the JSON): <code>{campaign.id.unit}</code>
-        </p>
-      ) : (
-        <label className="row">
-          Campaign id (NFT){" "}
+    <>
+      <Card
+        index="001"
+        title={"Load\nthe campaign"}
+        subtitle="The campaign JSON its creator shared."
+      >
+        <label className={field}>
+          Campaign JSON
           <input
-            className="wide"
-            spellCheck={false}
-            placeholder="policy id ++ asset name (120 hex characters)"
-            value={idText}
-            onChange={(e) => setIdText(e.target.value)}
+            type="file"
+            accept=".json,application/json"
+            onChange={onFile}
           />
         </label>
-      )}
-      {campaign && !campaign.id && (
-        <p className="muted">
-          This campaign JSON has no campaign id (it was saved before Create):
-          enter the id the creator shared.
-        </p>
-      )}
+        <div className={row}>
+          <input
+            className={wide}
+            type="url"
+            aria-label="Campaign JSON URL"
+            placeholder="or https://…/campaign.json"
+            value={urlText}
+            onChange={(e) => setUrlText(e.target.value)}
+          />
+          <button
+            type="button"
+            className="px-6 py-3"
+            onClick={() => loadUrl(urlText)}
+          >
+            Load
+          </button>
+        </div>
+        {demo && (
+          <button
+            type="button"
+            onClick={() => {
+              setCampaign(demoCampaign());
+              setLoadError(null);
+              setResult(null);
+              setError(null);
+            }}
+          >
+            Load sample campaign (demo)
+          </button>
+        )}
+        {loadError && <p className={danger}>{loadError}</p>}
+        <ResultSwap state={campaign?.root ?? ""}>
+          {campaign && (
+            <>
+              <div
+                className={`mt-4 flex items-end justify-between gap-4 ${panel}`}
+              >
+                <DotMatrix
+                  value={campaign.total_leaves.toLocaleString("en-US")}
+                  caption="beneficiaries"
+                  size="lg"
+                />
+                <CheckMark />
+              </div>
+              <Rows>
+                <Row label="Campaign loaded">
+                  {campaign.total_leaves} beneficiaries
+                </Row>
+                <Row label="Merkle root">
+                  <Short value={campaign.root} />
+                </Row>
+                {campaign.id && (
+                  <Row label="Campaign id (NFT, from the JSON)">
+                    <Short value={campaign.id.unit} />
+                  </Row>
+                )}
+              </Rows>
+            </>
+          )}
+        </ResultSwap>
+        {!campaign?.id && (
+          <label className={`mt-4 ${field}`}>
+            Campaign id (NFT)
+            <input
+              className="font-mono text-[0.8rem]"
+              spellCheck={false}
+              placeholder="policy id ++ asset name (120 hex characters)"
+              value={idText}
+              onChange={(e) => setIdText(e.target.value)}
+            />
+          </label>
+        )}
+        {campaign && !campaign.id && (
+          <p className={muted}>
+            This campaign JSON has no campaign id (it was saved before Create):
+            enter the id the creator shared.
+          </p>
+        )}
+      </Card>
 
-      <h2>3. Claim</h2>
-      {blocker ? (
-        <p className="muted">{blocker}</p>
-      ) : lookupError ? (
-        <p className="error">{lookupError}</p>
-      ) : lookup === null ? (
-        <p className="muted">Looking up this wallet in the campaign…</p>
-      ) : (
-        <p className={lookup.status === "eligible" ? "" : "notice"}>
-          {eligibilityText(lookup)}
-        </p>
-      )}
-      <button
-        type="button"
-        disabled={lookup?.status !== "eligible" || busy || result !== null}
-        onClick={claim}
+      <Card
+        index="002"
+        rail
+        title={"Claim\nyour tokens"}
+        subtitle="They go to a vesting position of this wallet."
       >
-        {busy ? "Claiming…" : "Claim"}
-      </button>
-      {progress && <p className="muted">{progress}</p>}
-      {error && <p className="error">{error}</p>}
-      {result && (
-        <dl className="summary">
-          <dt>Transaction</dt>
-          <dd>
-            <a
-              href={explorerTxUrl(result.txHash)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <code>{result.txHash}</code>
-            </a>
-          </dd>
-          <dt>Claimed</dt>
-          <dd>{result.amount.toLocaleString("en-US")} tokens</dd>
-          <dt>Vesting UTxO</dt>
-          <dd>
-            <code>
-              {vestingUtxoText(result.txHash, result.vestingOutputIndex)}
-            </code>
-          </dd>
-          <dt>Vesting address</dt>
-          <dd>
-            <code>{result.vestingAddress}</code>
-          </dd>
-        </dl>
+        {/* The button is disabled once there is a result: the result replaces it. */}
+        {/* The result replaces this, with the radial transition from the
+            Claim button (radialSwap.ts). */}
+        <div>
+          {result ? (
+            <>
+              <Done>Claimed</Done>
+              <Rows>
+                <Row label="Transaction">
+                  <a
+                    href={explorerTxUrl(result.txHash)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <Short value={result.txHash} />
+                  </a>
+                </Row>
+                <Row label="Claimed">
+                  {result.amount.toLocaleString("en-US")} tokens
+                </Row>
+                <Row label="Vesting UTxO">
+                  <Short
+                    value={vestingUtxoText(
+                      result.txHash,
+                      result.vestingOutputIndex,
+                    )}
+                  />
+                </Row>
+                <Row label="Vesting address">
+                  <Short value={result.vestingAddress} />
+                </Row>
+              </Rows>
+            </>
+          ) : (
+            <>
+              {!campaign && <ClaimPlaceholder />}
+              {blocker ? (
+                <p className={muted}>{blocker}</p>
+              ) : lookupError ? (
+                <p className={danger}>{lookupError}</p>
+              ) : lookup === null ? (
+                <StatusChip>Looking up this wallet in the campaign…</StatusChip>
+              ) : (
+                <>
+                  {lookup.status !== "not-listed" && (
+                    <PaintedPanel
+                      palette="violet"
+                      label="Claim"
+                      serial="002"
+                      tag="Claim"
+                      className="mb-4"
+                    >
+                      <DotMatrix
+                        tone="ink"
+                        value={lookup.leaf.amount.toLocaleString("en-US")}
+                        caption={
+                          lookup.status === "eligible"
+                            ? "tokens to claim"
+                            : "tokens claimed"
+                        }
+                        size="lg"
+                      />
+                    </PaintedPanel>
+                  )}
+                  <p className={lookup.status === "eligible" ? "" : notice}>
+                    {eligibilityText(lookup)}
+                  </p>
+                </>
+              )}
+              <button
+                type="button"
+                className={`mt-4 ${primary}`}
+                disabled={
+                  lookup?.status !== "eligible" || busy || result !== null
+                }
+                aria-busy={busy}
+                onClick={(e) => {
+                  fx.current = startActionFx(
+                    originOf(e),
+                    demo ? DEMO_BUSY_TEXT : "Confirm in your wallet…",
+                  );
+                  void claim();
+                }}
+              >
+                {busy ? "Claiming…" : "Claim"}
+              </button>
+              {progress && <StatusChip>{progress}</StatusChip>}
+            </>
+          )}
+        </div>
+        {error && <p className={`mt-4 ${danger}`}>{error}</p>}
+      </Card>
+      {!campaign && (
+        <GradientCards label="How claiming works" steps={CLAIM_STEPS} />
       )}
-    </section>
+    </>
+  );
+}
+
+/** The steps of a claim, under the main card until a campaign is loaded. */
+const CLAIM_STEPS: readonly [Step, Step, Step] = [
+  {
+    title: "Load the campaign",
+    text: "The JSON its creator shared.",
+  },
+  {
+    title: "Check eligibility",
+    text: "Connect the wallet on the list.",
+  },
+  {
+    title: "Claim into a vesting position",
+    text: "Your tokens then vest linearly.",
+  },
+];
+
+/** The rail before a campaign is loaded: what a claim will show. */
+function ClaimPlaceholder() {
+  return (
+    <PaintedPanel
+      palette="violet"
+      label="Claim"
+      serial="002"
+      tag="Claim"
+      empty
+      className="mb-4"
+    >
+      <DotMatrix value="0" caption="tokens to claim" tone="ink" />
+    </PaintedPanel>
   );
 }
