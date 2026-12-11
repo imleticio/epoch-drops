@@ -70,7 +70,7 @@ Up to 4,096 beneficiaries per campaign; one CSV, one transaction to launch.
 ## 4. Demo flow
 
 - **Creator screen:** connect wallet → choose the reward token → upload CSV →
-  preview (number of recipients, total, 2% fee, Merkle root, row-by-row
+  preview (number of recipients, total, 0.5% fee, Merkle root, row-by-row
   validation errors) → set vesting start/end and claim deadline → sign →
   share the campaign link.
 - **Claimer screen:** open the campaign link → connect wallet → see the
@@ -103,10 +103,10 @@ keep their community engaged for the whole vesting period.
 
 ## 6. Revenue model
 
-- **2% platform fee per campaign**, paid **in the reward token** when the
+- **0.5% platform fee per campaign** (`fee_bps = 50`), paid **in the reward token** when the
   campaign is created.
 - The fee is **enforced by the validator**: a campaign cannot exist unless the
-  creation transaction pays at least `ceil(total × 2%)` to the platform
+  creation transaction pays at least `ceil(total × 0.5%)` to the platform
   address. There is no off-chain invoice to skip.
 - The fee is paid **on top of** the deposit, so every recipient receives the
   full amount on their list.
@@ -116,19 +116,21 @@ keep their community engaged for the whole vesting period.
 | | Tokens |
 |---|---|
 | Campaign total (sum of the CSV) | 10,000,000 |
-| Platform fee (2%) | 200,000 |
-| Creator deposits in total | 10,200,000 |
+| Platform fee (0.5%) | 50,000 |
+| Creator deposits in total | 10,050,000 |
 
 Revenue grows with the number and size of campaigns:
-`revenue = Σ (campaign total × 2%)`, held as a basket of the reward tokens of
+`revenue = Σ (campaign total × 0.5%)`, held as a basket of the reward tokens of
 our customers. We have no measured campaign volume yet; the Cardano programs
 on the next slide show the size of distributions that already happen.
 
-**Honest comparison:** 2% is well above what tools on other chains charge
-(Streamflow takes 0.19% of the tokens, Hedgey is free; see slide 7). We charge
-for what they do not offer on Cardano: no operator, vesting by default and a
-fee that the contract itself enforces. The fee is a parameter of the
-validator, so lower or configurable tiers are on the roadmap.
+**Honest comparison:** 0.5% is still above what tools on other chains charge
+(Streamflow takes 0.19% of the tokens, Hedgey has a free tier; see slide 7),
+but it is in the same range. The fee is paid in the reward token, so creators
+need no extra asset, and it is enforced on-chain by the contract itself. In
+return they get what those tools do not offer: a distribution native to
+Cardano, with no operator and vesting by default. The fee is a parameter of
+the validator, so lower or configurable tiers are on the roadmap.
 
 ---
 
