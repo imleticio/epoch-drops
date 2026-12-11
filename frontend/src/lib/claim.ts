@@ -3,16 +3,16 @@
 // claimer. The claim itself (lookup, contention retries) is the off-chain
 // `claimWithWallet` use case.
 //
-// Campaign identity: the proofs JSON (campaignToJson) carries the Merkle tree
-// only, not the policy id, NFT name or validator parameters. The claimer
-// enters the campaign id (the NFT unit Create shows); the campaign address is
-// derived from the PLATFORM_ADDRESS env value and checked against the entered
-// policy id.
+// Campaign identity: the version 2 proofs JSON (downloaded after Create)
+// carries the campaign id (NFT policy id and name); a version 1 file carries
+// the Merkle tree only, so the claimer enters the campaign id (the NFT unit
+// Create shows). Either way the campaign address is derived from the
+// PLATFORM_ADDRESS env value and checked against the id's policy.
 import {
   ClaimError,
   type ClaimLookup,
   type ClaimRetry,
-  type MerkleCampaign,
+  type ParsedCampaign,
   parseCampaignJson,
 } from "epoch-drops-off-chain";
 
@@ -52,8 +52,50 @@ const messageOf = (err: unknown): string => {
   }
 };
 
+export type ResolvedCampaignId =
+  | { ok: true; policyId: string; nftName: string; fromFile: boolean }
+  | { ok: false; error: string };
+
+/**
+ * The campaign id to claim from: the loaded file's id when it is a version 2
+ * file (for `network`), else the id the claimer typed.
+ */
+export function resolveCampaignId(
+  campaign: ParsedCampaign | null,
+  text: string,
+  network: string,
+): ResolvedCampaignId {
+  const id = campaign?.id;
+  if (id === undefined) {
+    const typed = parseCampaignId(text);
+    return typed.ok ? { ...typed, fromFile: false } : typed;
+  }
+  if (id.network !== network) {
+    return {
+      ok: false,
+      error: `This campaign JSON is for ${id.network}, but this app runs on ${network}.`,
+    };
+  }
+  return {
+    ok: true,
+    policyId: id.policyId,
+    nftName: id.nftName,
+    fromFile: true,
+  };
+}
+
+/** Why the campaign id's policy is not this platform's (`derived`), or null. */
+export function campaignPolicyProblem(
+  policyId: string,
+  derived: string,
+): string | null {
+  return policyId === derived
+    ? null
+    : `This campaign (policy ${policyId}) was not created with this platform: PLATFORM_ADDRESS gives policy ${derived}. Check the campaign id and PLATFORM_ADDRESS in .env.`;
+}
+
 export type CampaignJsonResult =
-  | { ok: true; campaign: MerkleCampaign }
+  | { ok: true; campaign: ParsedCampaign }
   | { ok: false; error: string };
 
 /** The campaign rebuilt from its proofs file, or why the file is unusable. */

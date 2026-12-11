@@ -8,7 +8,13 @@ import { describe, expect, it } from "vitest";
 
 import { parseCsv } from "./csv.js";
 import { bytesToHex, hexToBytes, leafHash, verifyProof } from "./encoding.js";
-import { buildCampaign, campaignToJson, parseCampaignJson } from "./merkle.js";
+import {
+  buildCampaign,
+  type CampaignId,
+  campaignToJson,
+  parseCampaignJson,
+  withCampaignId,
+} from "./merkle.js";
 
 // Golden vectors shared with the Aiken side (#3): spec/test-vectors.json is the single source.
 const vectors = JSON.parse(
@@ -258,5 +264,133 @@ describe("campaign JSON and lookup by address", () => {
     const tampered = JSON.parse(json);
     tampered.total = "1";
     expect(() => parseCampaignJson(JSON.stringify(tampered))).toThrow(/total/);
+  });
+});
+
+describe("campaign JSON with the campaign id (version 2)", () => {
+  const tree = treeNamed("n4");
+  const campaign = buildCampaign(parseCsv(csvOf(tree)));
+  const v1 = campaignToJson(campaign);
+  const POLICY = "a1".repeat(28);
+  const NFT = "b2".repeat(32);
+  const ID: CampaignId = {
+    policyId: POLICY,
+    nftName: NFT,
+    unit: POLICY + NFT,
+    txHash: "c3".repeat(32),
+    network: "preprod",
+  };
+  const v2 = campaignToJson(campaign, ID);
+
+  it("a version 1 file has no campaign id and still parses", () => {
+    const parsed = JSON.parse(v1);
+    expect(parsed.version).toBe(1);
+    expect(parsed).not.toHaveProperty("campaign");
+    const back = parseCampaignJson(v1);
+    expect(back.root).toBe(campaign.root);
+    expect(back.id).toBeUndefined();
+  });
+
+  it("writes version 2 with the campaign object and round-trips it", () => {
+    const parsed = JSON.parse(v2);
+    expect(parsed.version).toBe(2);
+    expect(parsed.campaign).toEqual(ID);
+    expect(parsed.root).toBe(tree.root);
+    const back = parseCampaignJson(v2);
+    expect(back.id).toEqual(ID);
+    expect(back.root).toBe(campaign.root);
+    expect(back.leaves).toEqual(campaign.leaves);
+  });
+
+  it("txHash is optional", () => {
+    const { txHash: _, ...noTx } = ID;
+    expect(parseCampaignJson(campaignToJson(campaign, noTx)).id).toEqual(noTx);
+  });
+
+  it("withCampaignId attaches the id to an existing version 1 file", () => {
+    const attached = withCampaignId(v1, ID);
+    expect(attached).toBe(v2);
+    expect(parseCampaignJson(attached).id).toEqual(ID);
+  });
+
+  it("withCampaignId rejects a malformed id and a tampered file", () => {
+    expect(() => withCampaignId(v1, { ...ID, unit: POLICY })).toThrow(
+      "Campaign file: campaign.unit must be policyId ++ nftName",
+    );
+    const tampered = JSON.parse(v1);
+    tampered.total = "1";
+    expect(() => withCampaignId(JSON.stringify(tampered), ID)).toThrow(/total/);
+  });
+
+  const malformed: [string, (c: Record<string, unknown>) => void, string][] = [
+    [
+      "short policy id",
+      (c) => {
+        c.policyId = "a1".repeat(27);
+        c.unit = `${c.policyId}${NFT}`;
+      },
+      "Campaign file: campaign.policyId must be 56 hex characters",
+    ],
+    [
+      "non-hex NFT name",
+      (c) => {
+        c.nftName = "zz".repeat(32);
+        c.unit = `${POLICY}${c.nftName}`;
+      },
+      "Campaign file: campaign.nftName must be 64 hex characters",
+    ],
+    [
+      "unit that is not policyId ++ nftName",
+      (c) => {
+        c.unit = POLICY + "00".repeat(32);
+      },
+      "Campaign file: campaign.unit must be policyId ++ nftName",
+    ],
+    [
+      "malformed txHash",
+      (c) => {
+        c.txHash = "c3";
+      },
+      "Campaign file: campaign.txHash must be 64 hex characters",
+    ],
+    [
+      "missing network",
+      (c) => {
+        delete c.network;
+      },
+      "Campaign file: campaign.network must be a network name",
+    ],
+  ];
+  it.each(malformed)("rejects a %s", (_, mutate, message) => {
+    const file = JSON.parse(v2);
+    mutate(file.campaign);
+    expect(() => parseCampaignJson(JSON.stringify(file))).toThrow(message);
+  });
+
+  it("rejects version 2 without a campaign object and version 1 with one", () => {
+    const noId = JSON.parse(v2);
+    delete noId.campaign;
+    expect(() => parseCampaignJson(JSON.stringify(noId))).toThrow(
+      "Campaign file: version 2 needs the campaign object",
+    );
+    const v1WithId = JSON.parse(v2);
+    v1WithId.version = 1;
+    expect(() => parseCampaignJson(JSON.stringify(v1WithId))).toThrow(
+      "Campaign file: version 1 has no campaign object",
+    );
+  });
+
+  it("keeps the root integrity check on version 2 files", () => {
+    const tampered = JSON.parse(v2);
+    tampered.leaves[0].amount = "999999";
+    expect(() => parseCampaignJson(JSON.stringify(tampered))).toThrow(/root/);
+  });
+
+  it("rejects an unknown version", () => {
+    const file = JSON.parse(v1);
+    file.version = 3;
+    expect(() => parseCampaignJson(JSON.stringify(file))).toThrow(
+      "Not an epoch-drops campaign file (version 1 or 2)",
+    );
   });
 });

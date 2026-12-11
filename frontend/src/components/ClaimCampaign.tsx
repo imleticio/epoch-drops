@@ -1,27 +1,30 @@
-// "Claim" screen: campaign JSON + campaign id → look up the connected
-// wallet's leaf → claim (retrying on contention) → show the vesting UTxO.
+// "Claim" screen: campaign JSON (with the campaign id, or the id typed for a
+// version 1 file) → look up the connected wallet's leaf → claim (retrying on
+// contention) → show the vesting UTxO.
 import {
   CAMPAIGN_FEE_BPS,
   type ClaimLookup,
   type ClaimWithWalletResult,
+  campaignScript,
   chainTime,
   claimWithWallet,
   fetchChainParams,
   lookupClaim,
-  type MerkleCampaign,
+  type ParsedCampaign,
   VESTING_SCRIPT_HASH,
 } from "epoch-drops-off-chain";
 import { type ChangeEvent, useEffect, useMemo, useState } from "react";
 
 import {
+  campaignPolicyProblem,
   claimBlocker,
   claimErrorText,
   claimLinkParams,
   eligibilityText,
   fetchCampaignJson,
   loadCampaignJson,
-  parseCampaignId,
   parseJsonUrl,
+  resolveCampaignId,
   retryText,
   vestingUtxoText,
 } from "../lib/claim.js";
@@ -44,7 +47,7 @@ export function ClaimCampaign({ wallet, provider, platform }: Props) {
   const link = useMemo(() => claimLinkParams(window.location.search), []);
   const [idText, setIdText] = useState(link.campaignId);
   const [urlText, setUrlText] = useState(link.jsonUrl);
-  const [campaign, setCampaign] = useState<MerkleCampaign | null>(null);
+  const [campaign, setCampaign] = useState<ParsedCampaign | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [lookup, setLookup] = useState<ClaimLookup | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
@@ -53,14 +56,7 @@ export function ClaimCampaign({ wallet, provider, platform }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ClaimWithWalletResult | null>(null);
 
-  const campaignId = parseCampaignId(idText);
-  const blocker = claimBlocker({
-    wallet: wallet !== null,
-    provider: provider !== null,
-    platform,
-    campaignId,
-    campaign: campaign !== null,
-  });
+  const campaignId = resolveCampaignId(campaign, idText, NETWORK);
   const policyId = campaignId.ok ? campaignId.policyId : "";
   const nftName = campaignId.ok ? campaignId.nftName : "";
 
@@ -110,6 +106,31 @@ export function ClaimCampaign({ wallet, provider, platform }: Props) {
         : null,
     [platform],
   );
+
+  // The platform's campaign policy, to reject an id from another platform
+  // before any chain lookup (lookupClaim checks it again).
+  const derived = useMemo(() => {
+    if (!params) return null;
+    try {
+      return { policyId: campaignScript(params, NETWORK).policyId };
+    } catch (err) {
+      return { error: claimErrorText(err) };
+    }
+  }, [params]);
+
+  const blocker =
+    claimBlocker({
+      wallet: wallet !== null,
+      provider: provider !== null,
+      platform,
+      campaignId,
+      campaign: campaign !== null,
+    }) ??
+    (derived === null
+      ? null
+      : "error" in derived
+        ? derived.error
+        : campaignPolicyProblem(policyId, derived.policyId));
 
   // Look up the wallet's leaf and its on-chain status whenever the inputs change.
   useEffect(() => {
@@ -170,16 +191,6 @@ export function ClaimCampaign({ wallet, provider, platform }: Props) {
     <section>
       <h2>2. Campaign</h2>
       <label className="row">
-        Campaign id (NFT){" "}
-        <input
-          className="wide"
-          spellCheck={false}
-          placeholder="policy id ++ asset name (120 hex characters)"
-          value={idText}
-          onChange={(e) => setIdText(e.target.value)}
-        />
-      </label>
-      <label className="row">
         Campaign JSON{" "}
         <input type="file" accept=".json,application/json" onChange={onFile} />
       </label>
@@ -200,6 +211,28 @@ export function ClaimCampaign({ wallet, provider, platform }: Props) {
         <p className="muted">
           Campaign loaded: {campaign.total_leaves} beneficiaries, root{" "}
           <code>{campaign.root}</code>
+        </p>
+      )}
+      {campaign?.id ? (
+        <p className="muted">
+          Campaign id (NFT, from the JSON): <code>{campaign.id.unit}</code>
+        </p>
+      ) : (
+        <label className="row">
+          Campaign id (NFT){" "}
+          <input
+            className="wide"
+            spellCheck={false}
+            placeholder="policy id ++ asset name (120 hex characters)"
+            value={idText}
+            onChange={(e) => setIdText(e.target.value)}
+          />
+        </label>
+      )}
+      {campaign && !campaign.id && (
+        <p className="muted">
+          This campaign JSON has no campaign id (it was saved before Create):
+          enter the id the creator shared.
         </p>
       )}
 

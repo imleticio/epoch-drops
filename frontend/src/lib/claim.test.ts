@@ -1,6 +1,7 @@
 import { pubKeyAddress, serializeAddressObj } from "@meshsdk/core";
 import {
   buildCampaign,
+  type CampaignId,
   CLAIM_MAX_RETRIES,
   ClaimError,
   type ClaimLookup,
@@ -9,6 +10,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  campaignPolicyProblem,
   claimBlocker,
   claimErrorText,
   claimLinkParams,
@@ -18,6 +20,7 @@ import {
   loadCampaignJson,
   parseCampaignId,
   parseJsonUrl,
+  resolveCampaignId,
   retryText,
   vestingUtxoText,
 } from "./claim.js";
@@ -33,6 +36,14 @@ const CAMPAIGN = buildCampaign(
   }),
 );
 const JSON_TEXT = campaignToJson(CAMPAIGN);
+const ID: CampaignId = {
+  policyId: POLICY,
+  nftName: NAME,
+  unit: POLICY + NAME,
+  txHash: "c3".repeat(32),
+  network: "preprod",
+};
+const JSON_V2 = campaignToJson(CAMPAIGN, ID);
 
 describe("parseCampaignId", () => {
   it("splits a 60-byte NFT unit into policy id and asset name (trimmed, lower-cased)", () => {
@@ -92,6 +103,91 @@ describe("loadCampaignJson", () => {
       error:
         "This is not a valid campaign JSON file: Campaign file: root does not match its leaves",
     });
+  });
+});
+
+describe("loadCampaignJson with the campaign id (version 2)", () => {
+  it("keeps the campaign id of a version 2 file", () => {
+    const result = loadCampaignJson(JSON_V2);
+    expect(result.ok && result.campaign.root).toBe(CAMPAIGN.root);
+    expect(result.ok && result.campaign.id).toEqual(ID);
+  });
+
+  it("a version 1 file loads without an id", () => {
+    const result = loadCampaignJson(JSON_TEXT);
+    expect(result.ok && result.campaign.id).toBeUndefined();
+  });
+
+  it("explains a malformed campaign id", () => {
+    const file = JSON.parse(JSON_V2);
+    file.campaign.unit = POLICY;
+    expect(loadCampaignJson(JSON.stringify(file))).toEqual({
+      ok: false,
+      error:
+        "This is not a valid campaign JSON file: Campaign file: campaign.unit must be policyId ++ nftName",
+    });
+  });
+});
+
+describe("resolveCampaignId", () => {
+  const v2 = loadCampaignJson(JSON_V2);
+  const v1 = loadCampaignJson(JSON_TEXT);
+  if (!v2.ok || !v1.ok) throw new Error("fixtures must load");
+
+  it("takes the id from a version 2 file and ignores the typed id", () => {
+    expect(resolveCampaignId(v2.campaign, "", "preprod")).toEqual({
+      ok: true,
+      policyId: POLICY,
+      nftName: NAME,
+      fromFile: true,
+    });
+    expect(
+      resolveCampaignId(v2.campaign, "00".repeat(60), "preprod"),
+    ).toMatchObject({ ok: true, policyId: POLICY, fromFile: true });
+  });
+
+  it("asks for the id when the file is version 1", () => {
+    expect(resolveCampaignId(v1.campaign, "", "preprod")).toEqual({
+      ok: false,
+      error: "Enter the campaign id (the campaign NFT unit).",
+    });
+    expect(resolveCampaignId(v1.campaign, POLICY + NAME, "preprod")).toEqual({
+      ok: true,
+      policyId: POLICY,
+      nftName: NAME,
+      fromFile: false,
+    });
+  });
+
+  it("asks for the id when no file is loaded yet", () => {
+    expect(resolveCampaignId(null, POLICY + NAME, "preprod")).toMatchObject({
+      ok: true,
+      fromFile: false,
+    });
+  });
+
+  it("rejects a file for another network", () => {
+    const other = loadCampaignJson(
+      campaignToJson(CAMPAIGN, { ...ID, network: "mainnet" }),
+    );
+    if (!other.ok) throw new Error("fixture must load");
+    expect(resolveCampaignId(other.campaign, "", "preprod")).toEqual({
+      ok: false,
+      error: "This campaign JSON is for mainnet, but this app runs on preprod.",
+    });
+  });
+});
+
+describe("campaignPolicyProblem", () => {
+  it("is null when the id's policy is the platform's", () => {
+    expect(campaignPolicyProblem(POLICY, POLICY)).toBeNull();
+  });
+
+  it("explains a policy the platform parameters do not derive", () => {
+    const derived = "d4".repeat(28);
+    expect(campaignPolicyProblem(POLICY, derived)).toBe(
+      `This campaign (policy ${POLICY}) was not created with this platform: PLATFORM_ADDRESS gives policy ${derived}. Check the campaign id and PLATFORM_ADDRESS in .env.`,
+    );
   });
 });
 
