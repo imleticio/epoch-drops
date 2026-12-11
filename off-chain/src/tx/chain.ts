@@ -1,6 +1,7 @@
 // Chain parameters for the offline builders, read through any Mesh provider.
 // Browser-safe: only @meshsdk/core, no node modules.
 import {
+  type IFetcher,
   type NetworkInput,
   type Protocol,
   type Provider,
@@ -28,4 +29,14 @@ export async function fetchChainParams(
     provider,
   }).chain();
   return { protocolParams: params, costModels: [...costModels] };
+}
+
+/**
+ * The chain's "now": the latest block's time (POSIX ms). Validity ranges built
+ * from it never start ahead of the slot the node checks them against, as the
+ * local clock can while the next block is pending.
+ */
+export async function chainTime(fetcher: IFetcher): Promise<number> {
+  const block = await fetcher.get("blocks/latest");
+  return Number(block.time) * 1000;
 }

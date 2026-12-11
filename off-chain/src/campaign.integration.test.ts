@@ -27,7 +27,6 @@ import {
   waitForTx,
   waitUntil,
 } from "./node.js";
-import { chainTime } from "./settings.js";
 import {
   CAMPAIGN_FEE_BPS,
   type CampaignParams,
@@ -38,6 +37,7 @@ import {
   VESTING_SCRIPT_HASH,
   withInlineDatumOnly,
 } from "./tx/campaign.js";
+import { chainTime } from "./tx/chain.js";
 import { buildClaimTx } from "./tx/claim.js";
 import { buildCloseTx } from "./tx/close.js";
 import { buildCreateTx } from "./tx/create.js";
@@ -50,7 +50,7 @@ import { buildCreateTx } from "./tx/create.js";
 // contracts-library's own `claimParts` → after claim_deadline the owner
 // Closes, burning the NFT and recovering the unclaimed amount.
 //
-// Gated like contract.integration.test.ts: it runs ONLY when a devnet is up
+// Gated on the devnet: it runs ONLY when a devnet is up
 // (INDEXER_URL, written to ../.env by `just -f devnet/Justfile dev`) and the
 // on-chain blueprint carries the `campaign` validator; otherwise it skips, so
 // `just test` stays green with no devnet. CARDANO_INIT_REQUIRE_DEVNET turns a
