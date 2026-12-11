@@ -28,14 +28,13 @@ import {
   type UTxO,
 } from "@meshsdk/core";
 
-import { chainTime } from "../settings.js";
 import {
   quantityOf,
   VESTING_SCRIPT_HASH,
   vestingAddress,
   withInlineDatumOnly,
 } from "./campaign.js";
-import type { ChainParams } from "./chain.js";
+import { type ChainParams, chainTime } from "./chain.js";
 import type { CampaignWallet } from "./createWithWallet.js";
 
 // --- VestingDatum decoder ----------------------------------------------------

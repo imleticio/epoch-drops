@@ -47,5 +47,10 @@ dev: _install
 mint-test-token *args: _install
     npx tsx src/cli.ts mint-test-token {{args}}
 
+# Print the preprod deployment (campaign script hash = policy id, campaign and
+# vesting addresses) for a platform address, e.g. `just deploy-info --platform addr_test1…`; defaults to PLATFORM_ADDRESS. Offline.
+deploy-info *args: _install
+    npx tsx src/cli.ts deploy-info {{args}}
+
 clean:
     @rm -rf node_modules dist
