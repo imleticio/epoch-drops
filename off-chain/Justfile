@@ -69,5 +69,9 @@ create token lovelace: _install
 redeem txhash: _install
     npx tsx src/cli.ts redeem {{txhash}}
 
+# Mint a test reward token (default 1,000,000,000 EPOCHTEST) to your wallet, e.g. `just mint-test-token --name FOO --amount 1000`; refuses mainnet.
+mint-test-token *args: _install
+    npx tsx src/cli.ts mint-test-token {{args}}
+
 clean:
     @rm -rf node_modules dist

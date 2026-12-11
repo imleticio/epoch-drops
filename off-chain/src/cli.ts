@@ -3,6 +3,7 @@ import {
   createGiftCardContractFromEnv,
   createWalletFromEnv,
   DEPLOYMENT_FILE,
+  fetchChainParams,
   type GiftCardEnv,
   loadDeployment,
   loadEnv,
@@ -13,6 +14,11 @@ import {
   waitUntil,
 } from "./node.js";
 import { launchSettings } from "./settings.js";
+import {
+  buildTestTokenTx,
+  TEST_TOKEN_DEFAULT_AMOUNT,
+  TEST_TOKEN_DEFAULT_NAME,
+} from "./tx/test-token.js";
 
 // Runnable entry point for `just dev` / `npm start` and the Settings and gift
 // card commands. It submits real transactions when the blueprint is bundled and
@@ -25,6 +31,7 @@ import { launchSettings } from "./settings.js";
 //   npx tsx src/cli.ts pause | unpause         # propose + apply the pause flag
 //   npx tsx src/cli.ts create <name> <lovelace>
 //   npx tsx src/cli.ts redeem <createTxHash>
+//   npx tsx src/cli.ts mint-test-token [--name X] [--amount N]
 
 async function printStatus(): Promise<void> {
   if (!hasBundledBlueprint()) {
@@ -215,6 +222,67 @@ async function redeem(createTxHash: string): Promise<void> {
   console.log(`  tx: ${txHash}`);
 }
 
+const MINT_TEST_TOKEN_USAGE = "usage: mint-test-token [--name X] [--amount N]";
+
+function parseMintTestTokenArgs(args: string[]): {
+  name: string;
+  amount: bigint;
+} {
+  let name = TEST_TOKEN_DEFAULT_NAME;
+  let amount = TEST_TOKEN_DEFAULT_AMOUNT;
+  for (let i = 0; i < args.length; i += 2) {
+    const flag = args[i];
+    const value = args[i + 1];
+    if (value === undefined) throw new Error(MINT_TEST_TOKEN_USAGE);
+    if (flag === "--name") name = value;
+    else if (flag === "--amount") {
+      if (!/^[0-9]+$/.test(value)) throw new Error(MINT_TEST_TOKEN_USAGE);
+      amount = BigInt(value);
+    } else throw new Error(MINT_TEST_TOKEN_USAGE);
+  }
+  return { name, amount };
+}
+
+// A test reward token for Create on preprod (or a local devnet). It needs no
+// blueprint and no Settings instance, only the wallet and the provider.
+async function mintTestToken(name: string, amount: bigint): Promise<void> {
+  const loaded = loadEnv();
+  if (!loaded.ok) {
+    throw new Error(
+      `Missing required configuration: ${loaded.missing.join(", ")}. ` +
+        "See .env.example.",
+    );
+  }
+  const env = loaded.env;
+  if (env.network === "mainnet") {
+    throw new Error("mint-test-token refuses to run on mainnet.");
+  }
+  const { wallet, provider } = await createWalletFromEnv(env);
+  const address = await wallet.getChangeAddress();
+  if (await topupOnDevnet(provider, address, "10000")) {
+    console.log(`Funded ${address.slice(0, 20)}… from the devnet faucet.`);
+  }
+
+  const network = await resolveNetwork(env, provider);
+  const result = await buildTestTokenTx({
+    walletUtxos: await provider.fetchAddressUTxOs(address),
+    ownerAddress: address,
+    name,
+    amount,
+    network,
+    ...(await fetchChainParams(provider, network)),
+  });
+  await result.built.sign({ signers: wallet });
+  await result.built.submit({ submitter: provider });
+  const { txHash } = result.built;
+  await waitForTx(provider, txHash, address);
+
+  console.log(`Minted ${result.amount} ${name} to ${address}.`);
+  console.log(`  policy id: ${result.policyId}`);
+  console.log(`  unit:      ${result.unit}`);
+  console.log(`  tx:        ${txHash}`);
+}
+
 async function main(): Promise<void> {
   const [command, ...args] = process.argv.slice(2);
 
@@ -249,10 +317,16 @@ async function main(): Promise<void> {
       }
       await redeem(args[0]!);
       break;
+    case "mint-test-token": {
+      const { name, amount } = parseMintTestTokenArgs(args);
+      await mintTestToken(name, amount);
+      break;
+    }
     default:
       throw new Error(
         `Unknown command "${command}". ` +
-          "Use: status | settings-init | pause | unpause | create | redeem",
+          "Use: status | settings-init | pause | unpause | create | redeem | " +
+          "mint-test-token",
       );
   }
 }
