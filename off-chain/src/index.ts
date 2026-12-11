@@ -23,3 +23,4 @@ export * from "./tx/close.js";
 export * from "./tx/create.js";
 // Wallet use case: build, sign with a CIP-30 wallet and submit.
 export * from "./tx/createWithWallet.js";
+export * from "./tx/deploy.js";

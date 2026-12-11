@@ -184,17 +184,30 @@ a first run may not be enough for. Either way, the devnet node needs port
 CI runs format and lint checks, `aiken check`, the off-chain typecheck and
 unit tests, and `just build`. It does not run the devnet end-to-end test.
 
-## Preprod deployment
+## Deployment (preprod)
 
-Not deployed yet. Every value below is **TBD**.
+The `campaign` validator applied to its final parameters: `platform` below,
+`fee_bps = 200` and `vesting_hash` = the contracts-library linear vesting
+script. Every campaign created with these parameters gets this script hash
+and address. The campaign NFT policy ID is the same value as the script hash
+(one validator with `mint` and `spend` handlers). To recompute the values
+offline from the built blueprint:
+
+```bash
+just -f off-chain/Justfile deploy-info --platform <addr_test1…>   # or set PLATFORM_ADDRESS
+```
 
 | Item | Value |
 |---|---|
-| `campaign` script hash (= campaign NFT policy ID) | TBD |
-| Campaign script address | TBD |
-| Platform fee address | TBD |
+| `campaign` script hash | `df3cad70db35b8cd9d22f9c7750073739d5c98adaafb787b377e0bbb` |
+| Campaign NFT policy ID (= script hash) | `df3cad70db35b8cd9d22f9c7750073739d5c98adaafb787b377e0bbb` |
+| Campaign script address | [`addr_test1wr0nettsmv6m3nvaytuuwagqwdee6hyc4k40k7rmxalqhwcxd5kys`](https://preprod.cardanoscan.io/address/addr_test1wr0nettsmv6m3nvaytuuwagqwdee6hyc4k40k7rmxalqhwcxd5kys) |
 | Vesting script hash (contracts-library v0.2.0) | `22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1` |
-| Example campaign transaction | TBD |
+| Vesting script address | [`addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq`](https://preprod.cardanoscan.io/address/addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq) |
+| Platform fee address | [`addr_test1qq9nz9rlj4gk5u987q2l8myfzz0yxecmkuvkzx4z2wdwerrhv8e40kct93mkh85vtmyv52ufefpfq3pw7tgsd6he7sfq23v3pt`](https://preprod.cardanoscan.io/address/addr_test1qq9nz9rlj4gk5u987q2l8myfzz0yxecmkuvkzx4z2wdwerrhv8e40kct93mkh85vtmyv52ufefpfq3pw7tgsd6he7sfq23v3pt) |
+| Platform fee | 2% (`fee_bps = 200`), paid in the reward token at Create |
+| Demo Create tx | pending |
+| Demo Claim tx | pending |
 | Hosted frontend URL | TBD |
 
 ## Limitations and roadmap

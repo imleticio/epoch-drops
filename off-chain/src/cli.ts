@@ -7,13 +7,15 @@ import {
   topupOnDevnet,
   waitForTx,
 } from "./node.js";
+import { deploymentInfo } from "./tx/deploy.js";
 import {
   buildTestTokenTx,
   TEST_TOKEN_DEFAULT_AMOUNT,
   TEST_TOKEN_DEFAULT_NAME,
 } from "./tx/test-token.js";
 
-// Runnable entry point for `just dev` / `npm start` and `mint-test-token`. It
+// Runnable entry point for `just dev` / `npm start`, `mint-test-token` and
+// `deploy-info`. It
 // submits real transactions when the required environment variables are
 // present, and degrades to guidance otherwise. The blueprint is bundled from
 // ../blueprint/plutus.json before this runs (the npm "pre" hooks call
@@ -21,6 +23,7 @@ import {
 //
 //   npm start                                 # status: blueprint + env
 //   npx tsx src/cli.ts mint-test-token [--name X] [--amount N]
+//   npx tsx src/cli.ts deploy-info [--platform addr_test1…]
 
 function printStatus(): void {
   const campaign = campaignCompiledCode();
@@ -108,6 +111,36 @@ async function mintTestToken(name: string, amount: bigint): Promise<void> {
   console.log(`  tx:        ${txHash}`);
 }
 
+const DEPLOY_INFO_USAGE = "usage: deploy-info [--platform addr_test1…]";
+
+// The preprod deployment identifiers for the platform address (--platform, or
+// PLATFORM_ADDRESS from the environment). Offline: no provider or wallet.
+function printDeployInfo(args: string[]): void {
+  let platform: string | undefined;
+  if (args.length === 2 && args[0] === "--platform") platform = args[1];
+  else if (args.length !== 0) throw new Error(DEPLOY_INFO_USAGE);
+  if (platform === undefined) {
+    loadEnv();
+    platform = process.env.PLATFORM_ADDRESS?.trim() || undefined;
+  }
+  if (platform === undefined) {
+    throw new Error(
+      `No platform address: pass --platform or set PLATFORM_ADDRESS. ${DEPLOY_INFO_USAGE}`,
+    );
+  }
+  const info = deploymentInfo(platform);
+  console.log(`Deployment (${info.network}):`);
+  console.log(`  platform address:      ${info.platform}`);
+  console.log(
+    `  fee_bps:               ${info.feeBps} (${info.feeBps / 100}%)`,
+  );
+  console.log(`  campaign script hash:  ${info.campaignScriptHash}`);
+  console.log(`  campaign policy id:    ${info.policyId} (= script hash)`);
+  console.log(`  campaign address:      ${info.campaignAddress}`);
+  console.log(`  vesting script hash:   ${info.vestingScriptHash}`);
+  console.log(`  vesting address:       ${info.vestingAddress}`);
+}
+
 async function main(): Promise<void> {
   const [command, ...args] = process.argv.slice(2);
 
@@ -121,9 +154,12 @@ async function main(): Promise<void> {
       await mintTestToken(name, amount);
       break;
     }
+    case "deploy-info":
+      printDeployInfo(args);
+      break;
     default:
       throw new Error(
-        `Unknown command "${command}". Use: status | mint-test-token`,
+        `Unknown command "${command}". Use: status | mint-test-token | deploy-info`,
       );
   }
 }
