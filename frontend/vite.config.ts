@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { nodePolyfills } from "vite-plugin-node-polyfills";
 import { defineConfig } from "vitest/config";
@@ -57,7 +58,11 @@ export default defineConfig(({ mode }) => {
   ]);
 
   return {
-    plugins: [react(), nodePolyfills({ globals: { Buffer: true } })],
+    plugins: [
+      tailwindcss(),
+      react(),
+      nodePolyfills({ globals: { Buffer: true } }),
+    ],
     define: { __APP_ENV__: JSON.stringify(env) },
     // The off-chain package keeps its own node_modules (file: dependency):
     // bundle a single MeshJS copy.
