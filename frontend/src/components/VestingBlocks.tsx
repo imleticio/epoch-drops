@@ -6,7 +6,12 @@ import type { VestingPosition } from "epoch-drops-off-chain";
 import { useState } from "react";
 
 import { assetLabel } from "../lib/create.js";
-import { type BlockState, blockAmounts, blockStates } from "../lib/vesting.js";
+import {
+  type BlockState,
+  blockAmounts,
+  blockStates,
+  releasedText,
+} from "../lib/vesting.js";
 
 const CELLS = 100;
 
@@ -44,8 +49,9 @@ export function VestingBlocks({ position }: { position: VestingPosition }) {
   return (
     <div className="mb-4">
       <div
-        className="grid grid-cols-10 gap-[3px] sm:grid-cols-25"
-        aria-hidden="true"
+        className="grid grid-cols-10 gap-[0.1875rem] sm:grid-cols-25"
+        role="img"
+        aria-label={releasedText(position)}
       >
         {states.map((state, i) => (
           <span

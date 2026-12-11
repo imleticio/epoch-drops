@@ -91,12 +91,13 @@ position, all on Cardano preprod from the web app.
 
 1. Click **Vesting** in the top bar. **2. Vesting positions** lists the
    position from the claim (or the one prepared before the demo).
-2. Point at the progress bar and the line "… of … released (…%) · …
-   withdrawn · … still locked", and the schedule line below it.
+2. Point at the block grid with its **Withdrawn / Available / Locked**
+   chips, the **Released**, **Withdrawn** and **In contract** rows, and the
+   schedule line below them.
    **Say:** "Tokens are released linearly over time; the contract, not us,
    decides how much is available."
 3. Click **Withdraw … available**, sign in Lace, open the **Transaction**
-   link and point at **Withdrawn**. Click **Refresh** to see the bar update.
+   link and point at **Withdrawn**. Click **Refresh** to see the grid update.
    **Say:** "The beneficiary withdraws only what has been released; the rest
    stays locked."
 
