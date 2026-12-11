@@ -1,6 +1,6 @@
 // Campaign terms after a valid preview: reward token from the wallet, vesting
 // dates, claim deadline, the fee preview, then sign and submit the Create.
-import { BlockfrostProvider, type UTxO } from "@meshsdk/core";
+import type { UTxO } from "@meshsdk/core";
 import {
   type CreateWithWalletResult,
   createCampaignWithWallet,
@@ -22,6 +22,7 @@ import {
   walletTokens,
 } from "../lib/create.js";
 import { downloadJson } from "../lib/files.js";
+import { providerOf } from "../lib/provider.js";
 import { campaignDownload } from "../lib/review.js";
 import { walletProblem } from "../lib/wallet.js";
 import type { ConnectedWallet } from "./WalletPanel.js";
@@ -37,13 +38,6 @@ interface Props {
 
 const messageOf = (err: unknown) =>
   err instanceof Error ? err.message : String(err);
-
-function providerOf(config: ProviderConfig): BlockfrostProvider {
-  // A URL selects Mesh's custom-endpoint mode (Demeter); else a project id.
-  return new BlockfrostProvider(
-    config.kind === "demeter" ? config.url : config.projectId,
-  );
-}
 
 export function CreateForm({ wallet, campaign, provider, platform }: Props) {
   const initial = useMemo(() => defaultSchedule(Date.now()), []);

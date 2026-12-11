@@ -50,6 +50,16 @@ td {
   gap: 0.25rem 1rem;
 }
 
+input.wide {
+  flex: 1;
+  min-width: 20rem;
+  font-family: ui-monospace, monospace;
+}
+
+nav button[aria-pressed="true"] {
+  font-weight: bold;
+}
+
 .muted {
   color: #666;
 }
