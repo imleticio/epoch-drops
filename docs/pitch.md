@@ -13,7 +13,22 @@ Reward campaigns with built-in vesting on Cardano.
   rewarded watches its tokens lose value, and the incentive is gone.
 - Adding vesting today means either writing and auditing custom contracts, or
   handing the tokens to an operator and trusting them to release them on time.
-- Scale of the problem: `[TODO: source — data on post-airdrop sell pressure]`
+- Scale of the problem:
+  - For 1INCH, about **40%** of the airdropped tokens were swapped or sent to
+    an exchange within 24 hours, and about **50%** within a week
+    ([Flipside via CoinMarketCap, 2021](https://coinmarketcap.com/academy/article/airdrop-analysis-by-flipside-crypto-fei-uni-and-1inch)).
+  - Selling on an exchange was the recipients' first action after claiming
+    for **65.75%** of Lido tokens, **58.67%** of 1inch, **48.21%** of
+    Optimism, **19.79%** of Arkham and **13.56%** of dYdX. The same paper
+    cites **75%** of Uniswap airdrop recipients and **61%** of ParaSwap
+    recipients dumping all their tokens within a week
+    ([Messias, Yaish, Livshits, "Airdrops: Giving Money Away Is Harder Than It Seems"](https://arxiv.org/html/2312.02752)).
+  - About **41%** of the top 10,000 ZKsync airdrop addresses sold everything
+    within 24 hours ([Nansen via Cryptonews, June 2024](https://cryptonews.com/news/almost-half-of-zksync-airdrop-recipients-sold-all-of-their-tokens-nansen/)).
+  - Keyrock studied 62 airdrops across 6 chains
+    ([Keyrock, "Airdrops in the Barren Desert", Sep 2024](https://keyrock.com/airdrops-in-the-barren-desert/)):
+    **88%** of the tokens launched with airdrops in 2024 lost value, most
+    within 15 days ([DL News summary](https://www.dlnews.com/articles/snapshot/keyrock-study-says-most-token-airdrops-crash-after-launch/)).
 
 ---
 
@@ -62,7 +77,8 @@ Up to 4,096 beneficiaries per campaign; one CSV, one transaction to launch.
   allocation and the vesting schedule → claim → see the vesting position.
 - **Withdraw screen:** see released versus locked tokens → withdraw.
 
-Live on Cardano preprod: `[TODO: link to the deployed frontend / explorer]`
+Live on Cardano preprod: see the README (Preprod deployment).
+The step-by-step demo script is in [demo.md](demo.md).
 
 ---
 
@@ -105,15 +121,29 @@ keep their community engaged for the whole vesting period.
 
 Revenue grows with the number and size of campaigns:
 `revenue = Σ (campaign total × 2%)`, held as a basket of the reward tokens of
-our customers. Expected campaign volume: `[TODO: source]`.
+our customers. We have no measured campaign volume yet; the Cardano programs
+on the next slide show the size of distributions that already happen.
+
+**Honest comparison:** 2% is well above what tools on other chains charge
+(Streamflow takes 0.19% of the tokens, Hedgey is free; see slide 7). We charge
+for what they do not offer on Cardano: no operator, vesting by default and a
+fee that the contract itself enforces. The fee is a parameter of the
+validator, so lower or configurable tiers are on the roadmap.
 
 ---
 
 ## 7. Market and comparison
 
 - Token distribution is a recurring need for every project that issues a token
-  on Cardano. Number of native-token projects running reward programs:
-  `[TODO: source]`.
+  on Cardano, and several programs already release rewards over time:
+  - **Orcfax ISPO:** 100M FACT distributed with a 6-month vesting through
+    Tosidrop ([Orcfax ISPO prospectus](https://orcfax.io/assets/Orcfax-ISPO-Prospectus--March15-2023.pdf)).
+  - **Liqwid:** 60% of the LQ supply distributed linearly over 3 years
+    ([Liqwid LQ tokenomics update](https://liqwid-finance.medium.com/lq-tokenomics-update-airdrop-3fd4721183d8)).
+  - **Minswap FISO:** 125M tokens in its fair-launch stake-pool offering
+    ([Minswap fair-launch tokenomics](https://medium.com/minswap/minswap-fair-launch-tokenomics-and-fiso-airdrop-start-date-a75f3e75a546)).
+  - **Iagon:** a liquidity-provider rewards program
+    ([Iagon docs](https://docs.iagon.com/overview/lspo)).
 - Existing options:
   - **Plain airdrops / bulk sends:** cheap, but tokens arrive unlocked —
     exactly the airdrop-and-dump problem.
@@ -121,10 +151,19 @@ our customers. Expected campaign volume: `[TODO: source]`.
     must trust the operator to release tokens on time.
   - **Custom contracts per project:** flexible, but every team pays for
     development and audits again.
-  - Named competitors and their pricing: `[TODO: source — competitor list
-    and fees]`
-- **Epoch Drops:** one reusable, open contract, vesting by default, and no
-  operator in the loop.
+  - **Vesting and claim tools on other chains** (none of these run on
+    Cardano):
+
+    | Tool | Chain | Pricing |
+    |---|---|---|
+    | [Streamflow](https://docs.streamflow.finance/en/articles/9675153-costs-of-using-streamflow) | Solana | Vesting: 0.16–0.21 SOL plus a 0.19% token fee; airdrop claims paid by the recipient |
+    | [Sablier](https://sablier.com/pricing) | EVM | Flat interface fees: about $0.99 per withdrawal, up to $1.99 per airdrop claim |
+    | [Hedgey](https://hedgey.finance/vesting) | EVM | Vesting and claims, free |
+- **Epoch Drops:** native to Cardano; Merkle claims for up to 4,096
+  recipients per campaign with no operator in the loop; vesting enforced by
+  the contracts-library linear vesting validator; and a fee enforced
+  on-chain. It costs more than Streamflow or Hedgey, and that is the trade-off
+  we are betting on.
 
 ---
 
@@ -140,8 +179,9 @@ our customers. Expected campaign volume: `[TODO: source]`.
 - **Community-driven ecosystem:** DReps and stake pools, both unique to
   Cardano's governance and staking model, are natural customers who already
   reward their communities.
-- **Why now:** `[TODO: source — current state of token launches and
-  governance incentives on Cardano]`
+- **Why now:** Cardano projects already run large reward programs with
+  vesting or linear schedules (Orcfax, Liqwid, Minswap, Iagon; see slide 7),
+  and the airdrop-and-dump data on slide 1 shows what happens without them.
 
 ---
 
@@ -173,9 +213,11 @@ our customers. Expected campaign volume: `[TODO: source]`.
    concurrent claims and more than 4,096 recipients.
 3. **Per-epoch steps:** release tokens epoch by epoch instead of linearly.
 4. **Pause:** pause a campaign through the contracts-library Settings.
-5. **Configurable fee:** a fee set per campaign, or paid in ADA.
+5. **Configurable fee:** the fee is already a validator parameter, so the
+   next step is lower tiers, a fee set per campaign, or a fee paid in ADA.
 
-Milestones and dates: `[TODO: timeline]`
+Timeline: hackathon submission on 13 December. The roadmap items above have
+no dates yet.
 
 ---
 
@@ -183,7 +225,7 @@ Milestones and dates: `[TODO: timeline]`
 
 | | Role |
 |---|---|
-| **Leonel** `[TODO: GitHub handle]` | On-chain validators (Aiken) |
+| **Leonel** (@imleticio) | On-chain validators (Aiken) |
 | **Joel** (@senkuch4n) | Off-chain transaction building and frontend (TypeScript, MeshJS) |
 
-Contact: `[TODO: contact]`
+Contact: see the repository.

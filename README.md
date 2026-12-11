@@ -73,14 +73,16 @@ flowchart LR
 
 ```
 epoch-drops/
-├── Justfile              # build, test, clean, fmt, lint
+├── Justfile              # build, test, clean, fmt, lint, frontend
 ├── on-chain/             # Aiken: campaign validator (validators/campaign.ak, lib/epoch_drops/)
 ├── off-chain/            # MeshJS / TypeScript: core in src/core/ (encoding, CSV, Merkle),
-│                         #   Create/Claim/Close builders in src/tx/, devnet e2e test
+│                         #   Create/Claim/Close and vesting withdraw in src/tx/,
+│                         #   test-token CLI, devnet e2e test
 ├── devnet/               # Yaci DevKit: local throwaway chain for end-to-end tests
 ├── blueprint/            # plutus.json, written by the on-chain build
 ├── spec/                 # Protocol spec and shared golden vectors (test-vectors.json)
-├── frontend/             # Vite + React web app (preprod)
+├── frontend/             # Vite + React web app: Create, Claim, Vesting (preprod)
+├── docs/                 # Pitch and demo script
 └── .github/workflows/    # CI: format, lint, typecheck, unit tests, build
 ```
 
@@ -97,11 +99,11 @@ Requirements:
   Cardano Preprod, for the frontend
 
 ```bash
-cp .env.example .env   # set CARDANO_NETWORK=preprod and DEMETER_API_KEY
-just build             # build the blueprint, then the off-chain library
-just test              # Aiken tests, off-chain typecheck and unit tests, devnet integration test
-just lint              # check formatting and lint: aiken fmt --check and Biome
-just fmt               # format the Aiken and off-chain TypeScript sources in place
+cp .env.example .env   # set CARDANO_NETWORK=preprod, DEMETER_API_KEY and PLATFORM_ADDRESS
+just build             # build the blueprint, the off-chain library and the frontend
+just test              # Aiken tests, off-chain and frontend typecheck and unit tests, devnet integration test
+just lint              # check formatting and lint: aiken fmt --check, Biome on off-chain and frontend
+just fmt               # format the Aiken, off-chain and frontend sources in place
 just frontend          # start the web app against preprod at http://localhost:5173
 ```
 
@@ -115,30 +117,79 @@ persistent local devnet that the off-chain code connects to automatically.
 dependencies and starts the Vite dev server at <http://localhost:5173>. The
 app runs on **preprod only**.
 
-What works today:
+Connect a CIP-30 wallet first. Use Lace (or another CIP-30 wallet) set to
+Cardano Preprod ("Cardano Preproducción" in a Spanish-language Lace); a
+wallet on mainnet is refused with a message asking you to switch. The top
+bar switches between three views:
 
-- Connecting a CIP-30 wallet. Use Lace (or another CIP-30 wallet) set to
-  Cardano Preprod; a wallet on mainnet is refused with a message asking you
-  to switch.
-- Pasting or uploading a CSV of `address,amount`. Invalid rows are reported
-  per line (bad address, mainnet address, duplicate, invalid amount) before
-  anything is signed.
-- A preview of a valid campaign (number of beneficiaries, total, Merkle root,
-  rows) and a download of the proofs JSON that beneficiaries need to claim.
+- **Create campaign.** Paste or upload a CSV of `address,amount`. Invalid
+  rows are reported per line (bad address, mainnet address, duplicate,
+  invalid amount) before anything is signed. A valid list shows a preview
+  (number of beneficiaries, total, Merkle root, rows). Then choose the
+  reward token from the wallet, set the vesting start, vesting end and claim
+  deadline, check the 2% fee line, and sign. The result shows the
+  transaction, the campaign address and the campaign id (the NFT), and a
+  **Download campaign JSON** button: that file holds every proof and the
+  campaign id, and is what the creator shares with beneficiaries.
+- **Claim.** Load the campaign JSON (pick the file, or paste a URL and click
+  **Load**). The app looks up the connected wallet in the list and checks on
+  chain whether its leaf was already claimed: it shows the amount and the
+  vesting window, "This wallet is not in the campaign.", or "Already
+  claimed". Claiming moves the tokens into a vesting UTxO in the wallet's
+  name; the claimer pays the fees and min ADA. If another claim spends the
+  campaign UTxO first, the app retries up to 3 times and shows "Retrying…"
+  (sign again when the wallet asks).
+- **Vesting.** Lists the connected wallet's vesting positions from campaign
+  claims, with how much has been released, withdrawn and is still locked.
+  **Withdraw** takes what has been released so far, using the
+  contracts-library's `claimParts`.
 
-The **Create campaign** button is still disabled: submitting from the UI is
-pending. Claiming and withdrawing from the UI are not available yet either.
+Closing a campaign after its claim deadline is not in the web app; it is
+covered by the off-chain Close builder (`src/tx/close.ts`) and the devnet
+end-to-end test.
 
 Configuration comes from the root `.env` (a `frontend/.env` overrides it):
 
 - `CARDANO_NETWORK`: must be `preprod`.
 - `DEMETER_API_KEY`: the chain provider, used by default.
 - `BLOCKFROST_API_KEY`: optional, used only when no Demeter key is set.
+- `PLATFORM_ADDRESS`: **required**, a preprod `addr_test1…` address that
+  receives the 2% fee. It is a campaign parameter, so it fixes the campaign
+  script: Create and Claim are disabled without it, and Claim refuses a
+  campaign created with a different platform address. It is public, not a
+  secret.
 
-Only these three variables reach the browser bundle; anything else in `.env`
+Only these four variables reach the browser bundle; anything else in `.env`
 (for example a wallet mnemonic) never does. A provider key inside a browser
 app is visible to anyone who opens it, so use a key you are willing to
 expose, with limits set on the provider's side.
+
+## Try it on preprod
+
+A step-by-step script, with what each screen shows, is in
+[`docs/demo.md`](docs/demo.md). In short:
+
+1. **Get a reward token.** With `MNEMONIC` (a preprod wallet holding tADA
+   from the [testnet faucet](https://docs.cardano.org/cardano-testnets/tools/faucet)),
+   `DEMETER_API_KEY` and `CARDANO_NETWORK=preprod` in `.env`, mint a test
+   token to that wallet:
+
+   ```bash
+   just -f off-chain/Justfile mint-test-token                              # 1,000,000,000 EPOCHTEST
+   just -f off-chain/Justfile mint-test-token --name FOO --amount 1000000  # custom name and amount
+   ```
+
+   It prints the policy id, the asset unit and the transaction hash, and
+   refuses to run on mainnet. Use the same seed as your Lace wallet, or send
+   the tokens to it afterwards.
+2. **Create.** Run `just frontend`, open **Create campaign**, connect Lace,
+   upload a CSV with your beneficiaries, choose the token, set the dates and
+   sign.
+3. **Share.** Download the campaign JSON and send it to the beneficiaries.
+4. **Claim.** Each beneficiary opens **Claim**, loads the JSON, connects
+   their wallet and claims; their tokens land in a vesting UTxO.
+5. **Withdraw.** As tokens are released, the beneficiary opens **Vesting**
+   and withdraws what is available.
 
 ## Testing
 
@@ -181,8 +232,9 @@ it and tears it down, but it waits at most 150 seconds for the devnet, which
 a first run may not be enough for. Either way, the devnet node needs port
 3001 to be free.
 
-CI runs format and lint checks, `aiken check`, the off-chain typecheck and
-unit tests, and `just build`. It does not run the devnet end-to-end test.
+CI runs `aiken fmt --check` and `aiken check`, Biome, the typecheck and the
+unit tests of both the off-chain package and the frontend, and `just build`.
+It does not run the devnet end-to-end test.
 
 ## Deployment (preprod)
 
