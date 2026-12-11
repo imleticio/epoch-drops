@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { ClaimCampaign } from "./components/ClaimCampaign.js";
 import { CreateCampaign } from "./components/CreateCampaign.js";
+import { VestingPositions } from "./components/VestingPositions.js";
 import { type ConnectedWallet, WalletPanel } from "./components/WalletPanel.js";
 import { claimLinkParams } from "./lib/claim.js";
 import { resolveConfig } from "./lib/config.js";
@@ -14,7 +15,7 @@ const claimPlatform = resolvePlatformAddress(
   "Claim",
 );
 
-type View = "create" | "claim";
+type View = "create" | "claim" | "vesting";
 
 // A claim link (?campaign=…) opens the Claim view.
 const initialView = (): View =>
@@ -44,6 +45,13 @@ export function App() {
           >
             Claim
           </button>
+          <button
+            type="button"
+            aria-pressed={view === "vesting"}
+            onClick={() => setView("vesting")}
+          >
+            Vesting
+          </button>
         </nav>
       </header>
       {config.problems.length > 0 && (
@@ -60,12 +68,14 @@ export function App() {
           provider={config.provider}
           platform={createPlatform}
         />
-      ) : (
+      ) : view === "claim" ? (
         <ClaimCampaign
           wallet={wallet}
           provider={config.provider}
           platform={claimPlatform}
         />
+      ) : (
+        <VestingPositions wallet={wallet} provider={config.provider} />
       )}
     </main>
   );

@@ -56,6 +56,20 @@ input.wide {
   font-family: ui-monospace, monospace;
 }
 
+ul.positions {
+  list-style: none;
+  padding: 0;
+}
+
+ul.positions li {
+  border-bottom: 1px solid #ddd;
+  padding: 0.75rem 0;
+}
+
+ul.positions progress {
+  width: 100%;
+}
+
 nav button[aria-pressed="true"] {
   font-weight: bold;
 }
