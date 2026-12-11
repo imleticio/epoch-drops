@@ -48,7 +48,7 @@ export function CampaignPreview({ rows, campaign }: Props) {
         </tbody>
       </table>
       <button type="button" onClick={() => download(campaign)}>
-        Download campaign JSON (proofs)
+        Download preview JSON (backup, no campaign id)
       </button>
     </div>
   );
