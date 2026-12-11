@@ -1,9 +1,12 @@
-// "Create campaign" screen: CSV → validation / preview → (pending) submit.
+// "Create campaign" screen: CSV → validation / preview → terms → submit.
 import { useEffect, useMemo, useState } from "react";
 
+import type { ProviderConfig } from "../lib/config.js";
+import type { PlatformAddress } from "../lib/create.js";
 import { debounce } from "../lib/debounce.js";
 import { reviewCsvInput } from "../lib/review.js";
 import { CampaignPreview } from "./CampaignPreview.js";
+import { CreateForm } from "./CreateForm.js";
 import { CsvInput } from "./CsvInput.js";
 import { IssueList } from "./IssueList.js";
 import type { ConnectedWallet } from "./WalletPanel.js";
@@ -11,7 +14,13 @@ import type { ConnectedWallet } from "./WalletPanel.js";
 /** Quiet period before re-validating typed CSV text (up to 4096 rows). */
 const REVIEW_DELAY_MS = 250;
 
-export function CreateCampaign({ wallet }: { wallet: ConnectedWallet | null }) {
+interface Props {
+  wallet: ConnectedWallet | null;
+  provider: ProviderConfig | null;
+  platform: PlatformAddress;
+}
+
+export function CreateCampaign({ wallet, provider, platform }: Props) {
   const [text, setText] = useState("");
   const [reviewed, setReviewed] = useState("");
   const scheduleReview = useMemo(
@@ -51,14 +60,25 @@ export function CreateCampaign({ wallet }: { wallet: ConnectedWallet | null }) {
       )}
 
       <h2>3. Create campaign</h2>
-      <button type="button" disabled>
-        Create campaign
-      </button>
-      <p className="muted">
-        Submitting is not available yet: the Create transaction builder (issue
-        #8) is pending.
-        {!wallet && " Connect a preprod wallet first."}
-      </p>
+      {!pending && review?.ok ? (
+        <CreateForm
+          key={review.campaign.root}
+          wallet={wallet}
+          campaign={review.campaign}
+          provider={provider}
+          platform={platform}
+        />
+      ) : (
+        <>
+          <button type="button" disabled>
+            Create campaign
+          </button>
+          <p className="muted">
+            Enter a valid CSV first.
+            {!platform.ok && ` ${platform.error}`}
+          </p>
+        </>
+      )}
     </section>
   );
 }

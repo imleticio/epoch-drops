@@ -3,8 +3,10 @@ import { useState } from "react";
 import { CreateCampaign } from "./components/CreateCampaign.js";
 import { type ConnectedWallet, WalletPanel } from "./components/WalletPanel.js";
 import { resolveConfig } from "./lib/config.js";
+import { resolvePlatformAddress } from "./lib/create.js";
 
 const config = resolveConfig(__APP_ENV__);
+const platform = resolvePlatformAddress(__APP_ENV__.PLATFORM_ADDRESS);
 
 export function App() {
   const [wallet, setWallet] = useState<ConnectedWallet | null>(null);
@@ -23,7 +25,11 @@ export function App() {
         </ul>
       )}
       <WalletPanel wallet={wallet} onChange={setWallet} />
-      <CreateCampaign wallet={wallet} />
+      <CreateCampaign
+        wallet={wallet}
+        provider={config.provider}
+        platform={platform}
+      />
     </main>
   );
 }
