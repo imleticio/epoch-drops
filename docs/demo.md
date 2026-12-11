@@ -58,8 +58,8 @@ position, all on Cardano preprod from the web app.
    reported line by line before anything is signed."
 3. In **3. Create campaign**, choose the **Reward token** (EPOCHTEST), keep
    or shorten **Vesting start**, **Vesting end** and **Claim deadline**, and
-   point at the fee line ("2% fee: … tokens to the platform, total locked …").
-   **Say:** "The 2% fee is paid in the reward token on top of the deposit,
+   point at the fee line ("0.5% fee: … tokens to the platform, total locked …").
+   **Say:** "The 0.5% fee is paid in the reward token on top of the deposit,
    and the validator rejects a campaign that does not pay it."
 4. Click **Create campaign** ("Signing and submitting…"), sign in Lace.
 5. Open the **Transaction** link (preprod Cardanoscan). Point at

@@ -66,8 +66,8 @@ const PARAMS: CampaignParams = {
   vestingHash: VESTING_SCRIPT_HASH,
 };
 
-// Five beneficiaries; 3 + 1000 + 1 + 1 + 1 = 1006 so the 2% fee (20.12)
-// needs rounding up to 21.
+// Five beneficiaries; 3 + 1000 + 1 + 1 + 1 = 1006 so the 0.5% fee (5.03)
+// needs rounding up to 6.
 function campaignOf(amounts: bigint[]): MerkleCampaign {
   return buildCampaign(
     amounts.map((amount, i) => {
@@ -195,9 +195,9 @@ describe("campaign script", () => {
   );
 
   it("rounds the fee up: ceil(total * fee_bps / 10000)", () => {
-    expect(campaignFee(1006n, 200)).toBe(21n);
-    expect(campaignFee(1000n, 200)).toBe(20n);
-    expect(campaignFee(1n, 200)).toBe(1n);
+    expect(campaignFee(1006n, 50)).toBe(6n);
+    expect(campaignFee(1000n, 50)).toBe(5n);
+    expect(campaignFee(1n, 50)).toBe(1n);
     expect(campaignFee(5000n, 0)).toBe(0n);
   });
 });
@@ -280,10 +280,10 @@ describe.runIf(bundled)("buildCreateTx", () => {
   it("t01 fee: pays ceil(total * fee_bps / 10000) reward tokens to platform", async () => {
     const { result, tx } = await buildDecoded();
     expect(CAMPAIGN.total).toBe(1006n);
-    expect(result.fee).toBe(21n);
+    expect(result.fee).toBe(6n);
     const fees = tx.outputs.filter((o) => o.address === PLATFORM);
     expect(fees).toHaveLength(1);
-    expect(fees[0].assets.get(REWARD_UNIT)).toBe(21n);
+    expect(fees[0].assets.get(REWARD_UNIT)).toBe(6n);
   });
 
   it("t14 finite bound: the upper bound is finite and before claim_deadline", async () => {
@@ -333,12 +333,12 @@ describe.runIf(bundled)("buildCreateTx input checks", () => {
       u.input.txHash === "11".repeat(32)
         ? utxo("11".repeat(32), 0, [
             { unit: "lovelace", quantity: "10000000" },
-            { unit: REWARD_UNIT, quantity: "1026" },
+            { unit: REWARD_UNIT, quantity: "1011" },
           ])
         : u,
     );
     await expect(buildCreateTx(input({ walletUtxos: poor }))).rejects.toThrow(
-      `Wallet holds 1026 of ${REWARD_UNIT}, needs total + fee = 1006 + 21 = 1027`,
+      `Wallet holds 1011 of ${REWARD_UNIT}, needs total + fee = 1006 + 6 = 1012`,
     );
   });
 

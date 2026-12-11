@@ -240,7 +240,7 @@ const SUPPLY = 1_000_000n;
       );
 
       const fee = campaignFee(campaign.total, CAMPAIGN_FEE_BPS);
-      expect(fee).toBe((campaign.total * 2n + 99n) / 100n); // ceil(total * 2%)
+      expect(fee).toBe((campaign.total * 50n + 9999n) / 10000n); // ceil(total * 0.5%)
       const created = findCampaignUtxo(
         await utxosOf(create.address),
         create.policyId,

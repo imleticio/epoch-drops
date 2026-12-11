@@ -10,7 +10,7 @@ publishes the root of a Merkle tree built from that list, and each user claims
 their share with a Merkle proof. Claimed tokens never go straight to a wallet:
 they are locked in a **linear vesting** UTxO of IOG's
 [contracts-library](https://github.com/input-output-hk/contracts-library) in
-the user's name and released over time. The platform charges a **2% fee**,
+the user's name and released over time. The platform charges a **0.5% fee**,
 enforced by the validator when the campaign is created.
 
 The full protocol specification is in [`spec/epoch-drop.md`](spec/epoch-drop.md).
@@ -26,7 +26,7 @@ The full protocol specification is in [`spec/epoch-drop.md`](spec/epoch-drop.md)
 
 | Step | Signed by | What happens |
 |---|---|---|
-| **Create** | Creator | Spends a seed UTxO, mints a unique campaign NFT, locks the reward tokens at the campaign address with the Merkle root and an empty claim bitmap, and pays the 2% fee to the platform. |
+| **Create** | Creator | Spends a seed UTxO, mints a unique campaign NFT, locks the reward tokens at the campaign address with the Merkle root and an empty claim bitmap, and pays the 0.5% fee to the platform. |
 | **Claim** | Anyone (usually the claimant) | Verifies the Merkle proof, marks the leaf as claimed in the bitmap, and moves exactly the allocated amount into a vesting UTxO in the beneficiary's name. |
 | **Vesting claim** | Beneficiary | Withdraws what has been released so far, using the contracts-library vesting validator and its `claimParts` builder. |
 | **Close** | Creator | After the claim deadline, burns the NFT and recovers the unclaimed tokens. |
@@ -127,7 +127,7 @@ bar switches between three views:
   invalid amount) before anything is signed. A valid list shows a preview
   (number of beneficiaries, total, Merkle root, rows). Then choose the
   reward token from the wallet, set the vesting start, vesting end and claim
-  deadline, check the 2% fee line, and sign. The result shows the
+  deadline, check the 0.5% fee line, and sign. The result shows the
   transaction, the campaign address and the campaign id (the NFT), and a
   **Download campaign JSON** button: that file holds every proof and the
   campaign id, and is what the creator shares with beneficiaries.
@@ -154,7 +154,7 @@ Configuration comes from the root `.env` (a `frontend/.env` overrides it):
 - `DEMETER_API_KEY`: the chain provider, used by default.
 - `BLOCKFROST_API_KEY`: optional, used only when no Demeter key is set.
 - `PLATFORM_ADDRESS`: **required**, a preprod `addr_test1…` address that
-  receives the 2% fee. It is a campaign parameter, so it fixes the campaign
+  receives the 0.5% fee. It is a campaign parameter, so it fixes the campaign
   script: Create and Claim are disabled without it, and Claim refuses a
   campaign created with a different platform address. It is public, not a
   secret.
@@ -239,7 +239,7 @@ It does not run the devnet end-to-end test.
 ## Deployment (preprod)
 
 The `campaign` validator applied to its final parameters: `platform` below,
-`fee_bps = 200` and `vesting_hash` = the contracts-library linear vesting
+`fee_bps = 50` and `vesting_hash` = the contracts-library linear vesting
 script. Every campaign created with these parameters gets this script hash
 and address. The campaign NFT policy ID is the same value as the script hash
 (one validator with `mint` and `spend` handlers). To recompute the values
@@ -251,13 +251,13 @@ just -f off-chain/Justfile deploy-info --platform <addr_test1…>   # or set PLA
 
 | Item | Value |
 |---|---|
-| `campaign` script hash | `e28342870bfb8c79a342a6cf77def31c97e99cb4d7dd05e241eccfc9` |
-| Campaign NFT policy ID (= script hash) | `e28342870bfb8c79a342a6cf77def31c97e99cb4d7dd05e241eccfc9` |
-| Campaign script address | [`addr_test1wr3gxs58p0acc7drg2nv7a777vwf06vuknta6p0zg8kvljgpnza2k`](https://preprod.cardanoscan.io/address/addr_test1wr3gxs58p0acc7drg2nv7a777vwf06vuknta6p0zg8kvljgpnza2k) |
+| `campaign` script hash | `e87a1ac5bff63619796e83faa14e58cdf4fd43f5efbafcdd9d1320e6` |
+| Campaign NFT policy ID (= script hash) | `e87a1ac5bff63619796e83faa14e58cdf4fd43f5efbafcdd9d1320e6` |
+| Campaign script address | [`addr_test1wr585xk9hlmrvxted6pl4g2wtrxlfl2r7hhm4lxan5fjpesh7svzu`](https://preprod.cardanoscan.io/address/addr_test1wr585xk9hlmrvxted6pl4g2wtrxlfl2r7hhm4lxan5fjpesh7svzu) |
 | Vesting script hash (contracts-library v0.2.0) | `22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1` |
 | Vesting script address | [`addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq`](https://preprod.cardanoscan.io/address/addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq) |
 | Platform fee address | [`addr_test1qrsymkftlqnekwm9490kfge46hj72dv3efutfxsazr0tqcpn0h4t7qv6s6huge5dcm9yxhk4vgwvqg8k3uffk5uxyyaqalfpqu`](https://preprod.cardanoscan.io/address/addr_test1qrsymkftlqnekwm9490kfge46hj72dv3efutfxsazr0tqcpn0h4t7qv6s6huge5dcm9yxhk4vgwvqg8k3uffk5uxyyaqalfpqu) |
-| Platform fee | 2% (`fee_bps = 200`), paid in the reward token at Create |
+| Platform fee | 0.5% (`fee_bps = 50`), paid in the reward token at Create |
 | Demo Create tx | pending |
 | Demo Claim tx | pending |
 | Hosted frontend URL | TBD |

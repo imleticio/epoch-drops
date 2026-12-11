@@ -103,7 +103,7 @@ export function feePreview(total: bigint): {
   return { fee, locked: total, needed: total + fee };
 }
 
-/** "2% fee: X tokens to the platform, total locked Y". */
+/** "0.5% fee: X tokens to the platform, total locked Y". */
 export function feePreviewText(total: bigint): string {
   const { fee, locked } = feePreview(total);
   return `${CAMPAIGN_FEE_BPS / 100}% fee: ${fmt(fee)} tokens to the platform, total locked ${fmt(locked)}`;

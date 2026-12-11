@@ -36,7 +36,7 @@ export interface CreateWithWalletInput {
   vestingStart: number;
   vestingEnd: number;
   claimDeadline: number;
-  /** Bech32 address that receives the 2% fee (`platform` parameter). */
+  /** Bech32 address that receives the 0.5% fee (`platform` parameter). */
   platform: string;
   network: NetworkInput;
   /** Clock, POSIX ms; `Date.now` by default. */

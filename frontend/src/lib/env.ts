@@ -6,7 +6,7 @@ export const PUBLIC_KEYS = [
   "CARDANO_NETWORK",
   "DEMETER_API_KEY",
   "BLOCKFROST_API_KEY",
-  // Not a secret: the address that receives the 2% campaign fee.
+  // Not a secret: the address that receives the 0.5% campaign fee.
   "PLATFORM_ADDRESS",
 ] as const;
 
