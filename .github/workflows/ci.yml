@@ -25,7 +25,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: off-chain/package-lock.json
+          cache-dependency-path: |
+            off-chain/package-lock.json
+            frontend/package-lock.json
 
       - uses: extractions/setup-just@v2
         with:
@@ -59,6 +61,30 @@ jobs:
       - name: Off-chain unit tests
         working-directory: off-chain
         run: npm test
+
+      # The frontend imports the off-chain package through a file: dependency
+      # that resolves to off-chain/dist, so build it before the frontend steps.
+      - name: Build off-chain package
+        working-directory: off-chain
+        run: npm run build
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --no-fund --no-audit
+
+      - name: Frontend Biome check
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Frontend typecheck
+        working-directory: frontend
+        run: npm run typecheck
+
+      - name: Frontend unit tests
+        working-directory: frontend
+        run: npm test
+
+      # Builds on-chain, off-chain and the frontend (tsc + vite build).
 
       - name: just build
         run: just build
