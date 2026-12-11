@@ -7,6 +7,9 @@
 // Purely decorative: behind everything, never interactive.
 import { useEffect, useRef } from "react";
 
+import { uiScale } from "../lib/scale.js";
+
+// Sizes in px at the base scale; all grow with the UI (lib/scale).
 const GAP = 21; // px between dots
 const DOT = 1; // dot radius, px (2px dots)
 const BASE = 0.18; // dot opacity in the open margins and the hero
@@ -34,18 +37,30 @@ export function DotGrid() {
     let w = 0;
     let h = 0;
     let dpr = 1;
+    // The scaled sizes, set on every redraw.
+    let gap = GAP;
+    let dot = DOT;
+    let column = COLUMN;
+    let reach = REACH;
+    let grow = GROW;
     // Strength (0..1) of the dot at x, y: a soft edge fade, the column dim.
     const strength = (x: number, y: number) => {
       const nx = (x - w / 2) / (w / 2);
       const ny = (y - h * 0.4) / h;
       const d2 = (nx * 0.8) ** 2 + (ny * 1.1) ** 2;
       const edge = Math.max(EDGE_FLOOR, 1 - 0.3 * d2);
-      const inColumn = Math.abs(x - w / 2) < COLUMN / 2;
+      const inColumn = Math.abs(x - w / 2) < column / 2;
       return edge * (inColumn ? COLUMN_DIM : 1);
     };
 
     const drawBase = () => {
       dpr = window.devicePixelRatio || 1;
+      const s = uiScale();
+      gap = GAP * s;
+      dot = DOT * s;
+      column = COLUMN * s;
+      reach = REACH * s;
+      grow = GROW * s;
       w = window.innerWidth;
       h = window.innerHeight;
       for (const c of [canvas, base]) {
@@ -55,11 +70,11 @@ export function DotGrid() {
       baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       baseCtx.clearRect(0, 0, w, h);
       baseCtx.fillStyle = color;
-      for (let y = GAP / 2; y < h; y += GAP) {
-        for (let x = GAP / 2; x < w; x += GAP) {
+      for (let y = gap / 2; y < h; y += gap) {
+        for (let x = gap / 2; x < w; x += gap) {
           baseCtx.globalAlpha = BASE * strength(x, y);
           baseCtx.beginPath();
-          baseCtx.arc(x, y, DOT, 0, Math.PI * 2);
+          baseCtx.arc(x, y, dot, 0, Math.PI * 2);
           baseCtx.fill();
         }
       }
@@ -78,19 +93,19 @@ export function DotGrid() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = color;
       const { x: gx, y: gy } = glow;
-      const x0 = Math.ceil((gx - REACH - GAP / 2) / GAP) * GAP + GAP / 2;
-      const y0 = Math.ceil((gy - REACH - GAP / 2) / GAP) * GAP + GAP / 2;
-      for (let y = y0; y <= gy + REACH; y += GAP) {
-        for (let x = x0; x <= gx + REACH; x += GAP) {
+      const x0 = Math.ceil((gx - reach - gap / 2) / gap) * gap + gap / 2;
+      const y0 = Math.ceil((gy - reach - gap / 2) / gap) * gap + gap / 2;
+      for (let y = y0; y <= gy + reach; y += gap) {
+        for (let x = x0; x <= gx + reach; x += gap) {
           const d = Math.hypot(x - gx, y - gy);
-          if (d >= REACH) continue;
-          const t = 1 - d / REACH;
+          if (d >= reach) continue;
+          const t = 1 - d / reach;
           const near = t * t * (3 - 2 * t) * glow.on; // smoothstep falloff
           const under = BASE * strength(x, y);
           // Painted over the base dot: together they reach `PEAK`.
           ctx.globalAlpha = ((PEAK - under) / (1 - under)) * near;
           ctx.beginPath();
-          ctx.arc(x, y, DOT + GROW * near, 0, Math.PI * 2);
+          ctx.arc(x, y, dot + grow * near, 0, Math.PI * 2);
           ctx.fill();
         }
       }
