@@ -155,14 +155,19 @@ export type PlatformAddress =
   | { ok: true; address: string }
   | { ok: false; error: string };
 
-/** The PLATFORM_ADDRESS env value, accepted only as a preprod address. */
-export function resolvePlatformAddress(raw?: string): PlatformAddress {
+/**
+ * The PLATFORM_ADDRESS env value, accepted only as a preprod address.
+ * `feature` names what is disabled without it.
+ */
+export function resolvePlatformAddress(
+  raw?: string,
+  feature = "Create campaign",
+): PlatformAddress {
   const address = raw?.trim() ?? "";
   if (address === "") {
     return {
       ok: false,
-      error:
-        "Create campaign is disabled: PLATFORM_ADDRESS is not set. Add the platform's preprod address (addr_test1…) to .env.",
+      error: `${feature} is disabled: PLATFORM_ADDRESS is not set. Add the platform's preprod address (addr_test1…) to .env.`,
     };
   }
   let valid = address.startsWith("addr_test1");
@@ -177,7 +182,7 @@ export function resolvePlatformAddress(raw?: string): PlatformAddress {
     ? { ok: true, address }
     : {
         ok: false,
-        error: `Create campaign is disabled: PLATFORM_ADDRESS "${address}" is not a preprod address (addr_test1…).`,
+        error: `${feature} is disabled: PLATFORM_ADDRESS "${address}" is not a preprod address (addr_test1…).`,
       };
 }
 

@@ -19,8 +19,10 @@ export * from "./core/merkle.js";
 export * from "./tx/campaign.js";
 export * from "./tx/chain.js";
 export * from "./tx/claim.js";
+// Wallet use cases (claimWithWallet, createWithWallet): build, sign with a
+// CIP-30 wallet and submit.
+export * from "./tx/claimWithWallet.js";
 export * from "./tx/close.js";
 export * from "./tx/create.js";
-// Wallet use case: build, sign with a CIP-30 wallet and submit.
 export * from "./tx/createWithWallet.js";
 export * from "./tx/deploy.js";
