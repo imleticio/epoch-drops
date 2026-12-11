@@ -1,9 +1,7 @@
 # Epoch Drops protocol
 
-> Specification of the Epoch Drops reward campaigns. It replaces
-> [`giftcard.md`](giftcard.md) once the `campaign` validator is implemented;
-> until then the gift-card example is still what the code implements.
-> Questions still to be answered are listed under
+> Specification of the Epoch Drops reward campaigns. Questions still to be
+> answered are listed under
 > [Open items](#open-items) at the end of this document.
 
 ## Overview

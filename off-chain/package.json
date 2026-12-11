@@ -1,7 +1,7 @@
 {
   "name": "epoch-drops-off-chain",
   "version": "0.0.0",
-  "description": "Off-chain GiftCard + contracts-library Settings bindings for epoch-drops — importable as a library",
+  "description": "Off-chain Epoch Drops campaign bindings (contracts-library vesting) — importable as a library",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",

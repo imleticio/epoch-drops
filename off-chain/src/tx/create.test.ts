@@ -172,7 +172,7 @@ describe("campaign script", () => {
     expect(campaignCompiledCode(null)).toBeNull();
     expect(
       campaignCompiledCode({
-        validators: [{ title: "giftcard.gift_card.mint", compiledCode: "00" }],
+        validators: [{ title: "other.validator.mint", compiledCode: "00" }],
       }),
     ).toBeNull();
   });

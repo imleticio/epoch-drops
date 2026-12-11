@@ -84,10 +84,6 @@ epoch-drops/
 └── .github/workflows/    # CI: format, lint, typecheck, unit tests, build
 ```
 
-`on-chain/validators/giftcard.ak`, `spec/giftcard.md` and the gift-card code
-in `off-chain/` are the template example from the scaffold; they will be
-removed (see "Third-party components").
-
 ## Quick start
 
 Requirements:
@@ -219,9 +215,8 @@ vectors and tests, and the frontend.
 | Component | What we use it for | Notes |
 |---|---|---|
 | [cardano-init](https://github.com/input-output-hk/cardano-init) | Project scaffold: Justfiles, component layout, devnet and off-chain wiring | Generated in the first commit (`chore: scaffold project with cardano-init`). |
-| [contracts-library](https://github.com/input-output-hk/contracts-library) | Linear vesting validator and its MeshJS builders; Settings validator | Used as a dependency, pinned to v0.2.0 (`contracts-library-aiken` v0.2.0, `@contracts-library/meshjs` 0.2.0). Pre-release (v0.x) and **not audited**. |
+| [contracts-library](https://github.com/input-output-hk/contracts-library) | Linear vesting validator and its MeshJS builders | Used as a dependency, pinned to v0.2.0 (`contracts-library-aiken` v0.2.0, `@contracts-library/meshjs` 0.2.0). Pre-release (v0.x) and **not audited**. |
 | [Aiken stdlib](https://github.com/aiken-lang/stdlib) | Standard library for the validator | Pinned to v4.0.0. |
 | [MeshJS](https://meshjs.dev) | Transaction building, wallet and provider access | `@meshsdk/core` pinned to 2.0.1. |
 | [@noble/hashes](https://github.com/paulmillr/noble-hashes) | `blake2b_256` for Merkle hashes and NFT names off-chain | Pinned to 1.8.2. |
 | [Yaci DevKit](https://devkit.yaci.xyz) | Local devnet for end-to-end tests | |
-| Gift-card example | Template example shipped by cardano-init (one-shot mint, `redeem` validator gated by a Settings pause flag) | Not part of Epoch Drops; to be removed in issue #10. |
