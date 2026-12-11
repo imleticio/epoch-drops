@@ -1,89 +1,371 @@
-:root {
-  font-family: system-ui, sans-serif;
-  color: #1d1d1f;
-  background: #fafafa;
+@import "tailwindcss";
+
+@theme {
+  /* Tone steps: page < card < nested panel < control. No heavy borders. */
+  --color-bg: #0a0a0a;
+  --color-well: #121212;
+  --color-surface: #1c1c1c;
+  --color-surface-2: #262626;
+  --color-surface-3: #333333;
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-line-strong: rgb(255 255 255 / 0.18);
+  --color-fg: #f5f5f5;
+  --color-muted: #a3a3a3;
+  --color-faint: #8f8f8f;
+  --color-cyan: #38e8ff;
+  --color-green: #3dffa0;
+  --color-violet: #9a6cff;
+  --color-amber: #ffb84d;
+  --color-danger: #ff6b86;
+  /* The magenta between pink and violet in the action dither wave. */
+  --color-magenta: #e0359f;
+
+  /* Mesh gradients: the painted step cards, number panels and epoch pill. */
+  --color-mesh-emerald: #0f6f62;
+  --color-mesh-teal: #0b3f3d;
+  --color-mesh-wine: #5a1630;
+  --color-mesh-maroon: #2c0b18;
+  --color-mesh-ember: #f08a3c;
+  --color-mesh-peach: #f3a98c;
+  --color-mesh-coral: #e0705d;
+  --color-mesh-flare: #ff5f1a;
+  --color-mesh-lavender: #cdb8ee;
+  --color-mesh-blush: #f2bfd2;
+  --color-mesh-electric: #1f3dff;
+  --color-mesh-indigo: #2a1a9e;
+  --color-mesh-orchid: #8d5cf6;
+  --color-mesh-ice: #c9e4ff;
+  --color-mesh-haze: #efe6ff;
+  /* Key-figure stamps (Painted): off-white perforated paper around soft
+     pastel iridescent art, with dark ink. */
+  --color-stamp-paper: #f3f0e8;
+  --color-ink: #15132b;
+  --color-stamp-lilac: #dcc3f7;
+  --color-stamp-pink: #f8bfdc;
+  --color-stamp-periwinkle: #9eaaf7;
+  --color-stamp-haze: #eee8ff;
+  --color-stamp-violet: #c3b0f8;
+  --color-stamp-cornflower: #6f8cf8;
+  --color-stamp-chartreuse: #dcf07a;
+  --color-stamp-electric: #5a83ff;
+  /* Dark washes that keep white text readable on the mesh: strong behind a
+     painted card's title, lighter behind a painted panel's figures. */
+  --color-scrim-strong: color-mix(in srgb, var(--color-bg) 80%, transparent);
+  --color-scrim: color-mix(in srgb, var(--color-bg) 55%, transparent);
+  --color-wash-strong: color-mix(in srgb, var(--color-bg) 62%, transparent);
+  --color-wash: color-mix(in srgb, var(--color-bg) 50%, transparent);
+
+  /* Two columns (main + action rail) from here up. */
+  --breakpoint-desk: 68.75rem;
+
+  --radius-card: 2rem;
+  --radius-panel: 1.5rem;
+  --radius-field: 1rem;
+
+  --font-sans:
+    "Helvetica Neue", Helvetica, "Inter", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono:
+    ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+
+  --animate-glow: glow 2.4s ease-in-out infinite;
+  /* A dotted perimeter marching around a pending element. */
+  --animate-march: march 0.6s linear infinite;
+  /* The halftone dots drifting across a busy primary button. */
+  --animate-halftone: halftone 0.9s linear infinite;
+
+  @keyframes glow {
+    50% {
+      opacity: 0.7;
+    }
+  }
+
+  @keyframes march {
+    to {
+      stroke-dashoffset: -14;
+    }
+  }
+
+  @keyframes halftone {
+    to {
+      background-position: 7px 7px;
+    }
+  }
 }
 
-main {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 1.5rem;
+/* Grainy mesh gradients: layered radial blobs over a base. */
+@utility mesh-teal {
+  background:
+    radial-gradient(
+      90% 60% at 15% 0%,
+      var(--color-mesh-emerald),
+      transparent 70%
+    ),
+    radial-gradient(
+      120% 70% at 50% 108%,
+      var(--color-mesh-ember),
+      transparent 60%
+    ),
+    radial-gradient(80% 60% at 90% 55%, var(--color-mesh-wine), transparent 75%),
+    linear-gradient(
+      var(--color-mesh-teal),
+      var(--color-mesh-maroon) 55%,
+      var(--color-mesh-wine)
+    );
 }
 
-section {
-  margin-bottom: 2rem;
+@utility mesh-peach {
+  background:
+    radial-gradient(
+      55% 45% at 100% 45%,
+      var(--color-mesh-flare),
+      transparent 75%
+    ),
+    radial-gradient(
+      70% 55% at 0% 100%,
+      var(--color-mesh-lavender),
+      transparent 75%
+    ),
+    radial-gradient(
+      60% 50% at 100% 100%,
+      var(--color-mesh-blush),
+      transparent 75%
+    ),
+    linear-gradient(160deg, var(--color-mesh-coral), var(--color-mesh-peach));
 }
 
-textarea {
-  width: 100%;
-  font-family: ui-monospace, monospace;
+@utility mesh-blue {
+  background:
+    radial-gradient(70% 50% at 90% 85%, var(--color-mesh-haze), transparent 65%),
+    radial-gradient(80% 60% at 10% 90%, var(--color-mesh-ice), transparent 70%),
+    radial-gradient(
+      90% 70% at 70% 80%,
+      var(--color-mesh-orchid),
+      transparent 75%
+    ),
+    linear-gradient(
+      170deg,
+      var(--color-mesh-indigo),
+      var(--color-mesh-electric)
+    );
 }
 
-code {
-  word-break: break-all;
+/* Film grain over a mesh surface (static SVG fractal noise). */
+@utility grain {
+  isolation: isolate;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0.2;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 1rem 0;
+/* A postage stamp: off-white paper whose edge is perforated (half holes cut
+   along every side), framing the art in its content box. */
+@utility stamp {
+  padding: 7px;
+  background: var(--color-stamp-paper);
+  -webkit-mask:
+    linear-gradient(black 0 0) content-box,
+    radial-gradient(circle 3.5px, transparent 96%, black) -5px -5px / 10px 10px
+    round;
+  mask:
+    linear-gradient(black 0 0) content-box,
+    radial-gradient(circle 3.5px, transparent 96%, black) -5px -5px / 10px 10px
+    round;
 }
 
-th,
-td {
-  text-align: left;
-  padding: 0.25rem 0.5rem;
-  border-bottom: 1px solid #ddd;
+/* Stamp art: soft pastel iridescent gradients, the deeper hue kept to the
+   bottom-right (the text sits top and left). */
+@utility stamp-lilac {
+  background:
+    radial-gradient(70% 90% at 0% 0%, var(--color-stamp-pink), transparent 70%),
+    radial-gradient(
+      55% 75% at 100% 100%,
+      var(--color-stamp-periwinkle),
+      transparent 75%
+    ),
+    linear-gradient(135deg, var(--color-stamp-lilac), var(--color-stamp-haze));
 }
 
-.row {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  flex-wrap: wrap;
-  margin: 0.5rem 0;
+@utility stamp-violet {
+  background:
+    radial-gradient(70% 90% at 0% 0%, var(--color-stamp-haze), transparent 70%),
+    radial-gradient(
+      55% 75% at 100% 100%,
+      var(--color-stamp-cornflower),
+      transparent 75%
+    ),
+    linear-gradient(135deg, var(--color-stamp-violet), var(--color-stamp-lilac));
 }
 
-.summary {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 0.25rem 1rem;
+@utility stamp-lime {
+  background:
+    radial-gradient(
+      80% 70% at 15% 0%,
+      var(--color-stamp-chartreuse),
+      transparent 70%
+    ),
+    radial-gradient(
+      50% 70% at 100% 100%,
+      var(--color-stamp-electric),
+      transparent 75%
+    ),
+    radial-gradient(
+      50% 60% at 0% 100%,
+      var(--color-stamp-lilac),
+      transparent 75%
+    ),
+    linear-gradient(
+      160deg,
+      var(--color-stamp-haze),
+      var(--color-stamp-periwinkle)
+    );
 }
 
-input.wide {
-  flex: 1;
-  min-width: 20rem;
-  font-family: ui-monospace, monospace;
+/* The dark wash behind a painted card's top-left title. */
+@utility mesh-scrim {
+  background: radial-gradient(
+    170% 90% at 0% 0%,
+    var(--color-scrim-strong) 0%,
+    var(--color-scrim-strong) 28%,
+    var(--color-scrim) 55%,
+    transparent 85%
+  );
 }
 
-ul.positions {
-  list-style: none;
-  padding: 0;
+/* The even wash over the painted epoch pill (darker at the start, where its
+   figures sit). */
+@utility mesh-wash {
+  background: linear-gradient(
+    90deg,
+    var(--color-wash-strong),
+    var(--color-wash)
+  );
 }
 
-ul.positions li {
-  border-bottom: 1px solid #ddd;
-  padding: 0.75rem 0;
+/* An instrument panel's faint horizontal scanlines. */
+@utility scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--color-fg) 3%, transparent) 0 1px,
+    transparent 1px 3px
+  );
 }
 
-ul.positions progress {
-  width: 100%;
+/* A busy primary button: black halftone dots over the white pill, the label
+   kept readable by a white halo. */
+@utility halftone {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--color-bg) 55%, transparent) 0 1.3px,
+    transparent 1.8px
+  );
+  background-size: 7px 7px;
+  text-shadow:
+    0 0 3px var(--color-fg),
+    0 0 6px var(--color-fg);
 }
 
-nav button[aria-pressed="true"] {
-  font-weight: bold;
-}
+/* Native elements: Preflight resets them, these are the app's defaults. */
+@layer base {
+  :root {
+    color-scheme: dark;
+    line-height: 1.5;
+  }
 
-.muted {
-  color: #666;
-}
+  body {
+    @apply min-h-screen bg-bg font-sans text-fg antialiased;
+  }
 
-.error {
-  color: #b00020;
-}
+  h1,
+  h2,
+  h3 {
+    @apply font-medium tracking-[-0.035em] text-balance;
+  }
 
-.notice {
-  background: #fff4e5;
-  border: 1px solid #f0c36d;
-  padding: 0.5rem 1.5rem;
+  p {
+    @apply my-2;
+  }
+
+  a {
+    @apply rounded-sm text-cyan underline decoration-cyan/40 underline-offset-4 transition-[text-decoration-color] hover:decoration-cyan;
+  }
+
+  code {
+    @apply font-mono text-[0.8em] font-normal break-all text-fg;
+  }
+
+  /* Secondary by default: a translucent grey pill. `primary` (ui.tsx) is the
+     white one. */
+  button {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-medium text-fg transition-[color,background-color,scale,opacity] duration-150 motion-reduce:transition-none;
+  }
+
+  button:hover:not(:disabled) {
+    @apply bg-white/16;
+  }
+
+  button:active:not(:disabled) {
+    @apply scale-[0.98] bg-white/8;
+  }
+
+  button:disabled {
+    @apply cursor-not-allowed opacity-45;
+  }
+
+  input,
+  select,
+  textarea {
+    @apply max-w-full rounded-field border border-line bg-well px-4 py-3 text-fg transition-[border-color] placeholder:text-faint;
+  }
+
+  input:hover,
+  select:hover,
+  textarea:hover {
+    @apply border-line-strong;
+  }
+
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    @apply cursor-not-allowed opacity-60;
+  }
+
+  input[type="file"] {
+    @apply w-full cursor-pointer border-dashed border-line-strong p-2 text-sm text-muted;
+  }
+
+  input[type="file"]::file-selector-button {
+    @apply mr-3 cursor-pointer rounded-full border-0 bg-white/10 px-4 py-2 font-medium text-fg;
+  }
+
+  textarea {
+    @apply block w-full font-mono text-[0.8rem] leading-relaxed;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-cyan;
+  }
+
+  progress {
+    @apply block h-1.5 w-full appearance-none overflow-hidden rounded-full border-0 bg-white/10;
+  }
+
+  progress::-webkit-progress-bar {
+    @apply bg-transparent;
+  }
+
+  progress::-webkit-progress-value {
+    @apply rounded-full bg-linear-to-r from-violet to-cyan;
+  }
+
+  progress::-moz-progress-bar {
+    @apply rounded-full bg-linear-to-r from-violet to-cyan;
+  }
 }
