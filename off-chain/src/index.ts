@@ -27,3 +27,6 @@ export * from "./tx/claimWithWallet.js";
 export * from "./tx/close.js";
 export * from "./tx/create.js";
 export * from "./tx/createWithWallet.js";
+// Vesting positions (listVestings) and their withdrawal with the
+// contracts-library's claimParts (withdrawWithWallet).
+export * from "./tx/vesting.js";
