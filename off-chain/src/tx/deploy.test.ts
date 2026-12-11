@@ -30,7 +30,7 @@ const V = JSON.parse(
 const bundled = hasCampaignValidator();
 
 const PLATFORM =
-  "addr_test1qq9nz9rlj4gk5u987q2l8myfzz0yxecmkuvkzx4z2wdwerrhv8e40kct93mkh85vtmyv52ufefpfq3pw7tgsd6he7sfq23v3pt";
+  "addr_test1qrsymkftlqnekwm9490kfge46hj72dv3efutfxsazr0tqcpn0h4t7qv6s6huge5dcm9yxhk4vgwvqg8k3uffk5uxyyaqalfpqu";
 
 const addr = (pkh: string) => serializeAddressObj(pubKeyAddress(pkh), 0);
 

@@ -199,12 +199,12 @@ just -f off-chain/Justfile deploy-info --platform <addr_test1…>   # or set PLA
 
 | Item | Value |
 |---|---|
-| `campaign` script hash | `df3cad70db35b8cd9d22f9c7750073739d5c98adaafb787b377e0bbb` |
-| Campaign NFT policy ID (= script hash) | `df3cad70db35b8cd9d22f9c7750073739d5c98adaafb787b377e0bbb` |
-| Campaign script address | [`addr_test1wr0nettsmv6m3nvaytuuwagqwdee6hyc4k40k7rmxalqhwcxd5kys`](https://preprod.cardanoscan.io/address/addr_test1wr0nettsmv6m3nvaytuuwagqwdee6hyc4k40k7rmxalqhwcxd5kys) |
+| `campaign` script hash | `e28342870bfb8c79a342a6cf77def31c97e99cb4d7dd05e241eccfc9` |
+| Campaign NFT policy ID (= script hash) | `e28342870bfb8c79a342a6cf77def31c97e99cb4d7dd05e241eccfc9` |
+| Campaign script address | [`addr_test1wr3gxs58p0acc7drg2nv7a777vwf06vuknta6p0zg8kvljgpnza2k`](https://preprod.cardanoscan.io/address/addr_test1wr3gxs58p0acc7drg2nv7a777vwf06vuknta6p0zg8kvljgpnza2k) |
 | Vesting script hash (contracts-library v0.2.0) | `22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1` |
 | Vesting script address | [`addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq`](https://preprod.cardanoscan.io/address/addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq) |
-| Platform fee address | [`addr_test1qq9nz9rlj4gk5u987q2l8myfzz0yxecmkuvkzx4z2wdwerrhv8e40kct93mkh85vtmyv52ufefpfq3pw7tgsd6he7sfq23v3pt`](https://preprod.cardanoscan.io/address/addr_test1qq9nz9rlj4gk5u987q2l8myfzz0yxecmkuvkzx4z2wdwerrhv8e40kct93mkh85vtmyv52ufefpfq3pw7tgsd6he7sfq23v3pt) |
+| Platform fee address | [`addr_test1qrsymkftlqnekwm9490kfge46hj72dv3efutfxsazr0tqcpn0h4t7qv6s6huge5dcm9yxhk4vgwvqg8k3uffk5uxyyaqalfpqu`](https://preprod.cardanoscan.io/address/addr_test1qrsymkftlqnekwm9490kfge46hj72dv3efutfxsazr0tqcpn0h4t7qv6s6huge5dcm9yxhk4vgwvqg8k3uffk5uxyyaqalfpqu) |
 | Platform fee | 2% (`fee_bps = 200`), paid in the reward token at Create |
 | Demo Create tx | pending |
 | Demo Claim tx | pending |
