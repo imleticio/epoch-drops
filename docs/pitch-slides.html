@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Epoch Drops — pitch deck</title>
+<style>
+  @page { size: 13.333in 7.5in; margin: 0; }
+  :root {
+    --accent: #1f5fd1;
+    --accent-soft: #e8f0fd;
+    --ink: #14181f;
+    --muted: #4a5361;
+    --rule: #d6dbe3;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #c9ced6;
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .slide {
+    position: relative;
+    width: 13.333in;
+    height: 7.5in;
+    margin: 0.3in auto;
+    padding: 0.5in 0.7in 0.45in;
+    background: #fff;
+    overflow: hidden;
+    box-shadow: 0 2px 12px rgba(0,0,0,.25);
+    display: flex;
+    flex-direction: column;
+    font-size: 25px;
+    line-height: 1.38;
+    page-break-after: always;
+    break-after: page;
+  }
+  .slide::before {
+    content: "";
+    position: absolute; left: 0; top: 0; bottom: 0;
+    width: 0.16in;
+    background: var(--accent);
+  }
+  .slide h2 {
+    margin: 0 0 0.22in;
+    font-size: 48px;
+    line-height: 1.1;
+    letter-spacing: -0.5px;
+    color: var(--ink);
+  }
+  .slide h2 .num { color: var(--accent); margin-right: 0.15in; }
+  .slide p { margin: 0 0 0.12in; }
+  .slide ul, .slide ol { margin: 0 0 0.12in; padding-left: 1.2em; }
+  .slide li { margin: 0 0 0.07in; }
+  .slide li > ul { margin-top: 0.06in; }
+  strong { color: var(--ink); }
+  .accent { color: var(--accent); }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    font-size: 0.9em;
+    background: var(--accent-soft);
+    padding: 0 0.25em;
+    border-radius: 3px;
+  }
+  a { color: var(--accent); }
+  sup.ref { font-size: 0.62em; color: var(--accent); font-weight: 700; }
+  table { border-collapse: collapse; margin: 0.05in 0 0.14in; }
+  th, td { text-align: left; padding: 0.06in 0.16in; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { background: var(--accent); color: #fff; font-weight: 600; }
+  tr:nth-child(even) td { background: #f5f7fb; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .cols { display: flex; gap: 0.45in; }
+  .cols > div { flex: 1; min-width: 0; }
+  .body { flex: 1; min-height: 0; }
+  .callout {
+    background: var(--accent-soft);
+    border-left: 5px solid var(--accent);
+    padding: 0.1in 0.18in;
+    border-radius: 4px;
+  }
+  .dense { font-size: 21px; line-height: 1.35; }
+  .dense h2 { font-size: 44px; margin-bottom: 0.18in; }
+  .denser { font-size: 18.5px; line-height: 1.32; }
+  .denser h2 { font-size: 40px; margin-bottom: 0.14in; }
+  .stat { font-size: 1.05em; }
+  .refs {
+    margin-top: auto;
+    padding-top: 0.08in;
+    border-top: 1px solid var(--rule);
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+  .refs ol { margin: 0; padding-left: 1.6em; columns: 2; column-gap: 0.4in; }
+  .refs li { margin: 0; break-inside: avoid; }
+  .refs a { color: var(--muted); word-break: break-all; }
+  .pageno {
+    position: absolute; right: 0.4in; bottom: 0.22in;
+    font-size: 14px; font-weight: 700; color: var(--accent);
+  }
+  /* Title slide */
+  .title {
+    justify-content: center;
+    background: linear-gradient(135deg, #0f2f6b 0%, #1f5fd1 100%);
+    color: #fff;
+  }
+  .title::before { background: #ffffff55; }
+  .title h1 { font-size: 84px; margin: 0 0 0.25in; letter-spacing: -1.5px; }
+  .title p { font-size: 32px; margin: 0; color: #e4ecfb; max-width: 10in; }
+  .steps { list-style: none; padding-left: 0; counter-reset: step; }
+  .steps li { position: relative; padding-left: 0.6in; margin-bottom: 0.16in; counter-increment: step; }
+  .steps li::before {
+    content: counter(step);
+    position: absolute; left: 0; top: 0;
+    width: 0.4in; height: 0.4in; border-radius: 50%;
+    background: var(--accent); color: #fff; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+  }
+  @media print {
+    body { background: #fff; }
+    .slide { margin: 0; box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Title -->
+<section class="slide title">
+  <h1>Epoch Drops</h1>
+  <p>Reward campaigns with built-in vesting on Cardano.</p>
+</section>
+
+<!-- 1 -->
+<section class="slide denser">
+  <h2><span class="num">1</span>The problem: airdrop and dump</h2>
+  <div class="body cols">
+    <div>
+      <ul>
+        <li>Protocols reward their communities with tokens: liquidity providers, borrowers, NFT holders, delegators, voters.</li>
+        <li>When the whole allocation lands in wallets on day one, a large part of it is sold straight away. The price drops, the community that was meant to be rewarded watches its tokens lose value, and the incentive is gone.</li>
+        <li>Adding vesting today means either writing and auditing custom contracts, or handing the tokens to an operator and trusting them to release them on time.</li>
+      </ul>
+    </div>
+    <div>
+      <p><strong class="accent">Scale of the problem</strong></p>
+      <ul>
+        <li>For 1INCH, about <strong>40%</strong> of the airdropped tokens were swapped or sent to an exchange within 24 hours, and about <strong>50%</strong> within a week (Flipside via CoinMarketCap, 2021)<sup class="ref">1</sup>.</li>
+        <li>Selling on an exchange was the recipients' first action after claiming for <strong>65.75%</strong> of Lido tokens, <strong>58.67%</strong> of 1inch, <strong>48.21%</strong> of Optimism, <strong>19.79%</strong> of Arkham and <strong>13.56%</strong> of dYdX. The same paper cites <strong>75%</strong> of Uniswap airdrop recipients and <strong>61%</strong> of ParaSwap recipients dumping all their tokens within a week (Messias, Yaish, Livshits, "Airdrops: Giving Money Away Is Harder Than It Seems")<sup class="ref">2</sup>.</li>
+        <li>About <strong>41%</strong> of the top 10,000 ZKsync airdrop addresses sold everything within 24 hours (Nansen via Cryptonews, June 2024)<sup class="ref">3</sup>.</li>
+        <li>Keyrock studied 62 airdrops across 6 chains (Keyrock, "Airdrops in the Barren Desert", Sep 2024)<sup class="ref">4</sup>: <strong>88%</strong> of the tokens launched with airdrops in 2024 lost value, most within 15 days (DL News summary)<sup class="ref">5</sup>.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="refs"><ol>
+    <li><a href="https://coinmarketcap.com/academy/article/airdrop-analysis-by-flipside-crypto-fei-uni-and-1inch">coinmarketcap.com/academy/article/airdrop-analysis-by-flipside-crypto-fei-uni-and-1inch</a></li>
+    <li><a href="https://arxiv.org/html/2312.02752">arxiv.org/html/2312.02752</a></li>
+    <li><a href="https://cryptonews.com/news/almost-half-of-zksync-airdrop-recipients-sold-all-of-their-tokens-nansen/">cryptonews.com/news/almost-half-of-zksync-airdrop-recipients-sold-all-of-their-tokens-nansen/</a></li>
+    <li><a href="https://keyrock.com/airdrops-in-the-barren-desert/">keyrock.com/airdrops-in-the-barren-desert/</a></li>
+    <li><a href="https://www.dlnews.com/articles/snapshot/keyrock-study-says-most-token-airdrops-crash-after-launch/">dlnews.com/articles/snapshot/keyrock-study-says-most-token-airdrops-crash-after-launch/</a></li>
+  </ol></div>
+  <div class="pageno">1</div>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <h2><span class="num">2</span>The solution: Epoch Drops</h2>
+  <div class="body">
+    <p style="font-size:31px">A platform for <strong class="accent">reward campaigns whose claims land in vesting</strong>.</p>
+    <ul>
+      <li>The project uploads a list of <code>address,amount</code> and deposits the tokens.</li>
+      <li>Each community member claims their share with a Merkle proof.</li>
+      <li>Claimed tokens <strong>never go straight to the wallet</strong>: they go into a <strong>linear vesting</strong> position in the member's name, built on the open-source contracts-library<sup class="ref">1</sup>, and are released over time.</li>
+      <li><strong>No operator to trust.</strong> The rules live in an on-chain validator: nobody, including us, can move the funds anywhere other than the beneficiaries' vesting positions, or back to the creator after the claim deadline.</li>
+    </ul>
+  </div>
+  <div class="refs"><ol>
+    <li><a href="https://github.com/input-output-hk/contracts-library">github.com/input-output-hk/contracts-library</a></li>
+  </ol></div>
+  <div class="pageno">2</div>
+</section>
+
+<!-- 3 -->
+<section class="slide">
+  <h2><span class="num">3</span>How it works</h2>
+  <div class="body">
+    <ol class="steps">
+      <li><strong>Create.</strong> The creator uploads the CSV. The app builds a Merkle tree and publishes only its 32-byte root on-chain, together with the deposit, the vesting schedule and the claim deadline. A unique campaign NFT identifies the campaign.</li>
+      <li><strong>Claim.</strong> A community member connects their wallet, the app finds their proof, and one transaction moves exactly their amount into a vesting position in their name. A fixed-size bitmap records who has claimed, so a leaf can never be paid twice.</li>
+      <li><strong>Withdraw.</strong> As time passes, the member withdraws the released tokens from their vesting position.</li>
+      <li><strong>Close.</strong> After the deadline, the creator recovers whatever was not claimed and the campaign NFT is burned.</li>
+    </ol>
+    <p class="callout">Up to 4,096 beneficiaries per campaign; one CSV, one transaction to launch.</p>
+  </div>
+  <div class="pageno">3</div>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <h2><span class="num">4</span>Demo flow</h2>
+  <div class="body">
+    <ul>
+      <li><strong>Creator screen:</strong> connect wallet → choose the reward token → upload CSV → preview (number of recipients, total, 0.5% fee, Merkle root, row-by-row validation errors) → set vesting start/end and claim deadline → sign → share the campaign link.</li>
+      <li><strong>Claimer screen:</strong> open the campaign link → connect wallet → see the allocation and the vesting schedule → claim → see the vesting position.</li>
+      <li><strong>Withdraw screen:</strong> see released versus locked tokens → withdraw.</li>
+    </ul>
+    <p class="callout">Live on Cardano preprod: see the README (Preprod deployment).<br>
+    The step-by-step demo script is in demo.md<sup class="ref">1</sup>.</p>
+  </div>
+  <div class="refs"><ol>
+    <li><a href="demo.md">docs/demo.md</a> (in the repository)</li>
+  </ol></div>
+  <div class="pageno">4</div>
+</section>
+
+<!-- 5 -->
+<section class="slide">
+  <h2><span class="num">5</span>Who pays, and why</h2>
+  <div class="body cols">
+    <div>
+      <p><strong>Customers:</strong> anyone who distributes a native token to many people.</p>
+      <table>
+        <tr><th>Customer</th><th>Typical campaign</th></tr>
+        <tr><td>DEXs</td><td>Liquidity-mining and trading rewards</td></tr>
+        <tr><td>Lending protocols</td><td>Rewards for suppliers and borrowers</td></tr>
+        <tr><td>NFT projects</td><td>Token drops to holders</td></tr>
+        <tr><td>DReps</td><td>Rewards for the people who delegate their vote</td></tr>
+        <tr><td>Stake pools</td><td>Extra rewards for delegators</td></tr>
+      </table>
+    </div>
+    <div>
+      <p><strong class="accent">Why they pay</strong></p>
+      <ul>
+        <li>They get vesting for their community without writing, auditing or operating their own contracts, and without asking anyone to trust a middleman.</li>
+        <li>Their token is protected from day-one dumping.</li>
+        <li>The rewards keep their community engaged for the whole vesting period.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="pageno">5</div>
+</section>
+
+<!-- 6 -->
+<section class="slide denser">
+  <h2><span class="num">6</span>Revenue model</h2>
+  <div class="body cols">
+    <div>
+      <ul>
+        <li><strong>0.5% platform fee per campaign</strong> (<code>fee_bps = 50</code>), paid <strong>in the reward token</strong> when the campaign is created.</li>
+        <li>The fee is <strong>enforced by the validator</strong>: a campaign cannot exist unless the creation transaction pays at least <code>ceil(total × 0.5%)</code> to the platform address. There is no off-chain invoice to skip.</li>
+        <li>The fee is paid <strong>on top of</strong> the deposit, so every recipient receives the full amount on their list.</li>
+      </ul>
+      <p><strong>Worked example (illustrative, hypothetical amounts):</strong></p>
+      <table>
+        <tr><th></th><th>Tokens</th></tr>
+        <tr><td>Campaign total (sum of the CSV)</td><td class="n">10,000,000</td></tr>
+        <tr><td>Platform fee (0.5%)</td><td class="n">50,000</td></tr>
+        <tr><td>Creator deposits in total</td><td class="n">10,050,000</td></tr>
+      </table>
+    </div>
+    <div>
+      <p>Revenue grows with the number and size of campaigns: <code>revenue = Σ (campaign total × 0.5%)</code>, held as a basket of the reward tokens of our customers. We have no measured campaign volume yet; the Cardano programs on the next slide show the size of distributions that already happen.</p>
+      <div class="callout">
+        <p><strong>Honest comparison:</strong> 0.5% is still above what tools on other chains charge (Streamflow takes 0.19% of the tokens, Hedgey has a free tier; see slide 7), but it is in the same range.</p>
+        <p>The fee is paid in the reward token, so creators need no extra asset, and it is enforced on-chain by the contract itself.</p>
+        <p>In return they get what those tools do not offer: a distribution native to Cardano, with no operator and vesting by default.</p>
+        <p style="margin-bottom:0">The fee is a parameter of the validator, so lower or configurable tiers are on the roadmap.</p>
+      </div>
+    </div>
+  </div>
+  <div class="pageno">6</div>
+</section>
+
+<!-- 7 -->
+<section class="slide denser">
+  <h2><span class="num">7</span>Market and comparison</h2>
+  <div class="body cols">
+    <div>
+      <p>Token distribution is a recurring need for every project that issues a token on Cardano, and several programs already release rewards over time:</p>
+      <ul>
+        <li><strong>Orcfax ISPO:</strong> 100M FACT distributed with a 6-month vesting through Tosidrop<sup class="ref">1</sup>.</li>
+        <li><strong>Liqwid:</strong> 60% of the LQ supply distributed linearly over 3 years<sup class="ref">2</sup>.</li>
+        <li><strong>Minswap FISO:</strong> 125M tokens in its fair-launch stake-pool offering<sup class="ref">3</sup>.</li>
+        <li><strong>Iagon:</strong> a liquidity-provider rewards program<sup class="ref">4</sup>.</li>
+      </ul>
+      <p><strong class="accent">Existing options</strong></p>
+      <ul>
+        <li><strong>Plain airdrops / bulk sends:</strong> cheap, but tokens arrive unlocked — exactly the airdrop-and-dump problem.</li>
+        <li><strong>Custodial or operator-run distribution:</strong> vesting is possible, but users must trust the operator to release tokens on time.</li>
+        <li><strong>Custom contracts per project:</strong> flexible, but every team pays for development and audits again.</li>
+      </ul>
+    </div>
+    <div>
+      <p><strong>Vesting and claim tools on other chains</strong> (none of these run on Cardano):</p>
+      <table>
+        <tr><th>Tool</th><th>Chain</th><th>Pricing</th></tr>
+        <tr><td>Streamflow<sup class="ref">5</sup></td><td>Solana</td><td>Vesting: 0.16–0.21 SOL plus a 0.19% token fee; airdrop claims paid by the recipient</td></tr>
+        <tr><td>Sablier<sup class="ref">6</sup></td><td>EVM</td><td>Flat interface fees: about $0.99 per withdrawal, up to $1.99 per airdrop claim</td></tr>
+        <tr><td>Hedgey<sup class="ref">7</sup></td><td>EVM</td><td>Vesting and claims, free</td></tr>
+      </table>
+      <p class="callout"><strong>Epoch Drops:</strong> native to Cardano; Merkle claims for up to 4,096 recipients per campaign with no operator in the loop; vesting enforced by the contracts-library linear vesting validator; and a fee enforced on-chain. It costs more than Streamflow or Hedgey, and that is the trade-off we are betting on.</p>
+    </div>
+  </div>
+  <div class="refs"><ol>
+    <li><a href="https://orcfax.io/assets/Orcfax-ISPO-Prospectus--March15-2023.pdf">orcfax.io/assets/Orcfax-ISPO-Prospectus--March15-2023.pdf</a></li>
+    <li><a href="https://liqwid-finance.medium.com/lq-tokenomics-update-airdrop-3fd4721183d8">liqwid-finance.medium.com/lq-tokenomics-update-airdrop-3fd4721183d8</a></li>
+    <li><a href="https://medium.com/minswap/minswap-fair-launch-tokenomics-and-fiso-airdrop-start-date-a75f3e75a546">medium.com/minswap/minswap-fair-launch-tokenomics-and-fiso-airdrop-start-date-a75f3e75a546</a></li>
+    <li><a href="https://docs.iagon.com/overview/lspo">docs.iagon.com/overview/lspo</a></li>
+    <li><a href="https://docs.streamflow.finance/en/articles/9675153-costs-of-using-streamflow">docs.streamflow.finance/en/articles/9675153-costs-of-using-streamflow</a></li>
+    <li><a href="https://sablier.com/pricing">sablier.com/pricing</a></li>
+    <li><a href="https://hedgey.finance/vesting">hedgey.finance/vesting</a></li>
+  </ol></div>
+  <div class="pageno">7</div>
+</section>
+
+<!-- 8 -->
+<section class="slide">
+  <h2><span class="num">8</span>Why Cardano, why now</h2>
+  <div class="body">
+    <ul>
+      <li><strong>Native tokens:</strong> reward tokens are first-class assets, so the campaign only has to move them; there is no token contract to integrate with.</li>
+      <li><strong>eUTxO:</strong> every transaction is validated deterministically before it is submitted, so a claim either succeeds exactly as previewed or does not happen.</li>
+      <li><strong>Composability with open infrastructure:</strong> vesting reuses the contracts-library linear vesting validator instead of reinventing it.</li>
+      <li><strong>Community-driven ecosystem:</strong> DReps and stake pools, both unique to Cardano's governance and staking model, are natural customers who already reward their communities.</li>
+      <li><strong>Why now:</strong> Cardano projects already run large reward programs with vesting or linear schedules (Orcfax, Liqwid, Minswap, Iagon; see slide 7), and the airdrop-and-dump data on slide 1 shows what happens without them.</li>
+    </ul>
+  </div>
+  <div class="pageno">8</div>
+</section>
+
+<!-- 9 -->
+<section class="slide dense">
+  <h2><span class="num">9</span>Security</h2>
+  <div class="body cols">
+    <div>
+      <ul>
+        <li><strong>On-chain fee enforcement:</strong> the fee is checked by the validator at creation time, and one fee payment can never back two campaigns.</li>
+        <li><strong>16 threats, each covered by a test that must fail</strong>, including:
+          <ul>
+            <li>forged or wrong-length Merkle proofs;</li>
+            <li>claiming the same allocation twice, or more than allocated;</li>
+            <li>sending claimed tokens anywhere but the beneficiary's vesting;</li>
+            <li>claiming after the deadline, or closing before it;</li>
+            <li>stealing the campaign NFT or rewriting the campaign terms;</li>
+            <li>attaching foreign tokens or a stake key to capture staking rewards;</li>
+            <li>creating a vesting position that could never be withdrawn.</li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+    <div>
+      <ul>
+        <li><strong>Bounded state:</strong> the claim record is a fixed-size bitmap, so a campaign can never become too large to spend and get stuck with funds inside.</li>
+        <li><strong>Shared test vectors:</strong> on-chain and off-chain code are checked byte for byte against the same reference values.</li>
+      </ul>
+      <p class="callout">Honest caveat: the contracts-library is pre-release and not yet audited; its versions are pinned.</p>
+    </div>
+  </div>
+  <div class="pageno">9</div>
+</section>
+
+<!-- 10 -->
+<section class="slide">
+  <h2><span class="num">10</span>Roadmap</h2>
+  <div class="body">
+    <ol class="steps">
+      <li><strong>Batch claim:</strong> a relayer claims for many users in one transaction.</li>
+      <li><strong>Sharding:</strong> split large campaigns across several UTxOs for more concurrent claims and more than 4,096 recipients.</li>
+      <li><strong>Per-epoch steps:</strong> release tokens epoch by epoch instead of linearly.</li>
+      <li><strong>Pause:</strong> pause a campaign through the contracts-library Settings.</li>
+      <li><strong>Configurable fee:</strong> the fee is already a validator parameter, so the next step is lower tiers, a fee set per campaign, or a fee paid in ADA.</li>
+    </ol>
+    <p class="callout">Timeline: hackathon submission on 13 December. The roadmap items above have no dates yet.</p>
+  </div>
+  <div class="pageno">10</div>
+</section>
+
+<!-- 11 -->
+<section class="slide">
+  <h2><span class="num">11</span>Team</h2>
+  <div class="body">
+    <table style="font-size:30px">
+      <tr><th></th><th>Role</th></tr>
+      <tr><td><strong>Leonel</strong> (@imleticio)</td><td>On-chain validators (Aiken)</td></tr>
+      <tr><td><strong>Joel</strong> (@senkuch4n)</td><td>Off-chain transaction building and frontend (TypeScript, MeshJS)</td></tr>
+    </table>
+    <p>Contact: see the repository.</p>
+  </div>
+  <div class="pageno">11</div>
+</section>
+
+</body>
+</html>
