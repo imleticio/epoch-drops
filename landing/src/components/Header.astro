@@ -1,169 +1,360 @@
 ---
-// Logo · the theatre's chapters as a progress scrubber · epoch, pause, launch.
-import { CHAPTERS } from "../lib/content";
-import { APP_URL } from "../lib/links";
+// The epoch-rail header: one glass bar (logo · section nav · quiet epoch ·
+// Launch app) with the app's Epoch edge along its bottom, a dot rail lit
+// through the current preprod epoch. It condenses once the page scrolls; on
+// narrow screens the nav and the epoch move into a menu sheet.
+import { APP_URL, DOCS_URL } from "../lib/links";
 import Logo from "./Logo.astro";
+
+const SECTIONS = [
+  ["theatre", "Product"],
+  ["problem", "Problem"],
+  ["security", "Security"],
+  ["proof", "Proof"],
+  ["team", "Team"],
+];
+const DOCS_NOTE = " (GitHub README, opens in a new tab)";
+const rail = (n: number) => Array.from({ length: n }, () => null);
 ---
 
-<header class="sticky top-0 z-30 bg-bg/85 backdrop-blur-md">
-  <div
-    class="page grid h-18 grid-cols-[1fr_auto] items-center gap-6 lg:grid-cols-[200px_1fr_auto]"
-  >
+<header class="site-header sticky top-0 z-30" data-header>
+  <div class="bar page">
     <a
       href="#main"
-      class="flex items-center gap-2.5 text-[1.05rem] font-semibold tracking-[-0.02em] text-fg no-underline"
+      class="flex items-center gap-2.5 text-base font-semibold tracking-[-0.02em] text-fg no-underline lg:text-[1.0625rem]"
     >
-      <Logo />
+      <Logo class="size-5.5 lg:size-6" />
       Epoch Drops
     </a>
-    <nav aria-label="Story chapters" class="hidden lg:block">
-      <ol class="m-0 flex list-none justify-center gap-1.5 p-0">
+    <nav aria-label="Main" class="hidden lg:block">
+      <ul class="links">
         {
-          CHAPTERS.map((chapter, i) => (
+          SECTIONS.map(([id, label]) => (
             <li>
-              <a href="#theatre" data-go={i} class="scrub">
-                <span class="bar" aria-hidden="true">
-                  <b />
-                </span>
-                <span class="flex gap-2">
-                  <em>{String(i + 1).padStart(2, "0")}</em>{" "}
-                  {chapter.short}
+              <a href={`#${id}`} data-section-link={id}>
+                {label}
+              </a>
+            </li>
+          ))
+        }
+        <li>
+          <a href={DOCS_URL} target="_blank" rel="noopener">
+            Docs
+            <svg
+              width="10"
+              height="10"
+              viewBox="0 0 10 10"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.4"
+              aria-hidden="true"
+              ><path d="M3 1.5h5.5V7M8.5 1.5 1.5 8.5"></path></svg
+            >
+            <span class="sr-only">{DOCS_NOTE}</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+    <div class="flex items-center justify-end gap-2 lg:gap-4">
+      <span
+        class="ep hidden lg:inline-flex"
+        role="img"
+        data-epoch-chip
+        aria-label="Cardano Preprod"
+      >
+        <i class="live" aria-hidden="true"></i>
+        <span aria-hidden="true" data-epoch-fallback>Preprod</span>
+        <span aria-hidden="true" data-epoch-live hidden
+          >Epoch <b data-epoch></b> · <b data-left-short></b><span class="long"
+            >{" "}left</span
+          ></span
+        >
+      </span>
+      <span class="hidden h-5 w-px bg-line-strong lg:block" aria-hidden="true"
+      ></span>
+      <a class="pill pill-primary pill-small" href={APP_URL}>Launch app</a>
+      <button
+        type="button"
+        class="menu"
+        aria-expanded="false"
+        aria-controls="site-menu"
+        data-menu
+      >
+        <span class="sr-only">Menu</span>
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 18 18"
+          stroke="currentColor"
+          stroke-width="1.6"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path data-menu-icon="open" d="M2 6h14M2 12h14"></path>
+          <path data-menu-icon="close" d="M4 4l10 10M14 4 4 14" display="none"
+          ></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+  <div class="rail rail-wide page" data-rail="160" aria-hidden="true">
+    {rail(160).map(() => <i />)}
+  </div>
+  <div class="rail rail-narrow px-4.5" data-rail="48" aria-hidden="true">
+    {rail(48).map(() => <i />)}
+  </div>
+
+  <div id="site-menu" class="sheet" hidden>
+    <nav aria-label="Menu">
+      <ol class="m-0 list-none p-0">
+        {
+          SECTIONS.map(([id, label], i) => (
+            <li>
+              <a href={`#${id}`} data-section-link={id}>
+                <span class="ix">{String(i + 1).padStart(2, "0")}</span>
+                {label}
+                <span class="chev" aria-hidden="true">
+                  →
                 </span>
               </a>
             </li>
           ))
         }
+        <li>
+          <a href={DOCS_URL} target="_blank" rel="noopener">
+            <span class="ix"
+              >{String(SECTIONS.length + 1).padStart(2, "0")}</span
+            >
+            Docs
+            <span class="chev" aria-hidden="true">
+              <svg
+                width="10"
+                height="10"
+                viewBox="0 0 10 10"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                ><path d="M3 1.5h5.5V7M8.5 1.5 1.5 8.5"></path></svg
+              >
+            </span>
+            <span class="sr-only">{DOCS_NOTE}</span>
+          </a>
+        </li>
       </ol>
     </nav>
-    <div class="flex items-center justify-end gap-2">
-      <span
-        class="mesh-blue grain relative hidden rounded-full px-3.5 py-2 font-mono text-xs whitespace-nowrap text-white sm:inline-block"
-      >
-        <span class="relative z-1" data-epoch-label>Cardano Preprod</span>
-      </span>
-      <button
-        type="button"
-        class="pill size-10 min-h-10 p-0"
-        aria-pressed="false"
-        aria-label="Pause animations"
-        data-pause
-        hidden
-      >
-        <span data-icon="pause" class="flex">
-          <svg width="14" height="14" viewBox="0 0 14 14" class="fill-fg" aria-hidden="true">
-            <rect x="2" y="1" width="3.5" height="12" rx="1"></rect>
-            <rect x="8.5" y="1" width="3.5" height="12" rx="1"></rect>
-          </svg>
-        </span>
-        <span data-icon="play" class="flex" hidden>
-          <svg width="14" height="14" viewBox="0 0 14 14" class="fill-fg" aria-hidden="true">
-            <path d="M3 1.5v11l9-5.5z"></path>
-          </svg>
-        </span>
-      </button>
-      <a class="pill pill-primary pill-small" href={APP_URL}>Launch app</a>
+    <div class="epc">
+      <p class="m-0 flex items-center justify-between gap-2">
+        <span class="stat"><i class="live" aria-hidden="true"></i>Preprod</span>
+        <span data-epoch-live hidden
+          >Epoch <b data-epoch></b> · <b data-left></b> left</span
+        >
+      </p>
+      <div class="rail flat my-3.5" data-rail="40" aria-hidden="true">
+        {rail(40).map(() => <i />)}
+      </div>
+      <p class="m-0 font-sans text-[0.8rem]" data-epoch-live hidden>
+        Vesting releases as epochs pass. This one is <b data-pct></b> through.
+      </p>
     </div>
+    <a class="pill pill-primary w-full" href={APP_URL}>Launch app</a>
   </div>
 </header>
 
 <style>
-  .scrub {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-    width: 8.25rem;
-    padding-block: 4px;
-    font-size: 0.75rem;
-    color: var(--color-muted);
-    text-decoration: none;
-    transition: color 0.2s;
-  }
-  .scrub:hover,
-  .scrub[aria-current="step"] {
-    color: var(--color-fg);
-  }
-  .scrub em {
-    font: normal 0.75rem var(--font-mono);
-    color: var(--color-faint);
+  .site-header {
+    border-bottom: 1px solid var(--color-line);
+    background: color-mix(in srgb, var(--color-bg) 82%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    transition: background-color 0.2s ease-out;
   }
   .bar {
-    height: 4px;
-    overflow: hidden;
-    border-radius: 4px;
-    background: var(--color-surface-2);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    align-items: center;
+    height: 60px;
+    transition: height 0.2s ease-out;
   }
-  .bar b {
-    display: block;
-    width: 0;
-    height: 100%;
-    border-radius: 4px;
-    background: linear-gradient(90deg, var(--color-violet), var(--color-cyan));
+  .links {
+    display: flex;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .links a {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 12px;
+    border-radius: 9999px;
+    font-size: 0.875rem;
+    color: var(--color-muted);
+    text-decoration: none;
+    transition: color 0.15s;
+  }
+  .links a:hover,
+  .links a[aria-current] {
+    color: var(--color-fg);
+  }
+  /* The current section: a dot under its name. */
+  .links a[aria-current]::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    width: 4px;
+    height: 4px;
+    margin-left: -2px;
+    border-radius: 9999px;
+    background: var(--color-fg);
+  }
+  .ep {
+    align-items: center;
+    gap: 8px;
+    font: 0.75rem var(--font-mono);
+    white-space: nowrap;
+    color: var(--color-muted);
+  }
+  .ep b,
+  .epc b {
+    font-weight: 400;
+    color: var(--color-fg);
+  }
+  .live {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: var(--color-green);
+  }
+  /* The Epoch edge: dots lit up to the epoch's progress (script). */
+  .rail {
+    display: grid;
+    grid-template-columns: repeat(var(--n, 48), minmax(0, 1fr));
+    height: 3px;
+    transform: translateY(2px);
+  }
+  .rail[data-rail="160"] {
+    --n: 160;
+  }
+  .rail[data-rail="40"] {
+    --n: 40;
+  }
+  .rail.flat {
+    transform: none;
+  }
+  .rail i {
+    justify-self: center;
+    width: 3px;
+    height: 3px;
+    border-radius: 9999px;
+    background: var(--color-surface-3);
+  }
+  .rail i.now {
+    box-shadow: 0 0 0 2px
+      color-mix(in srgb, var(--color-violet) 35%, transparent);
+    animation: var(--animate-glow);
+  }
+  .menu {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 9999px;
+    cursor: pointer;
+    transition: background-color 0.15s;
+  }
+  .menu:hover {
+    background: rgb(255 255 255 / 0.1);
+  }
+  .sheet {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    height: calc(100dvh - 64px);
+    padding: 8px 20px 24px;
+    overflow-y: auto;
+    background: var(--color-bg);
+  }
+  .sheet a:not(.pill) {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 13px 0;
+    border-bottom: 1px solid var(--color-line);
+    font-size: 1.375rem;
+    letter-spacing: -0.02em;
+    color: var(--color-fg);
+    text-decoration: none;
+  }
+  .ix {
+    width: 20px;
+    font: 0.75rem var(--font-mono);
+    color: var(--color-faint);
+  }
+  .chev {
+    margin-left: auto;
+    font-size: 1rem;
+    color: var(--color-faint);
+  }
+  .epc {
+    padding: 16px 18px;
+    border-radius: var(--radius-panel);
+    background: var(--color-surface);
+    font: 0.75rem var(--font-mono);
+    color: var(--color-muted);
+  }
+  .stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    background: rgb(61 255 160 / 0.12);
+    color: var(--color-green);
+  }
+  /* Wide screens: the 160-dot rail, no menu button or sheet. Set here, not with
+     Tailwind's display utilities, which these scoped rules would outrank. */
+  .rail-wide {
+    display: none;
+  }
+  @media (min-width: 64rem) {
+    .rail-wide {
+      display: grid;
+    }
+    .rail-narrow,
+    .menu,
+    .sheet {
+      display: none;
+    }
+    .site-header {
+      background: color-mix(in srgb, var(--color-bg) 70%, transparent);
+    }
+    .bar {
+      grid-template-columns: auto 1fr auto;
+      gap: 44px;
+      height: 72px;
+    }
+    /* Condensed once the page scrolls: 56px, more opaque, shorter chip. */
+    .site-header.is-scrolled {
+      background: color-mix(in srgb, var(--color-bg) 88%, transparent);
+    }
+    .is-scrolled .bar {
+      height: 56px;
+    }
+    .is-scrolled .long {
+      display: none;
+    }
   }
 </style>
 
 <script>
-  import { formatLeft, preprodEpoch } from "../lib/epoch";
-  import { reduced, setPaused } from "../scripts/runtime";
-
-  // The preprod epoch, in the pill and in the hero's app shot.
-  const tickEpoch = () => {
-    const { epoch, leftMs } = preprodEpoch(Date.now());
-    const left = formatLeft(leftMs);
-    for (const el of document.querySelectorAll("[data-epoch-label]")) {
-      el.textContent = `Epoch ${epoch} · ${left}`;
-    }
-    for (const el of document.querySelectorAll("[data-epoch]")) {
-      el.textContent = String(epoch);
-    }
-    for (const el of document.querySelectorAll("[data-epoch-left]")) {
-      el.textContent = left;
-    }
-  };
-  tickEpoch();
-  setInterval(tickEpoch, 15_000);
-
-  // Pause / play every animation on the page (hidden when nothing moves).
-  const pause = document.querySelector<HTMLButtonElement>("[data-pause]");
-  if (pause && !reduced) {
-    pause.hidden = false;
-    pause.addEventListener("click", () => {
-      const now = pause.getAttribute("aria-pressed") !== "true";
-      setPaused(now);
-      pause.setAttribute("aria-pressed", String(now));
-      pause.setAttribute(
-        "aria-label",
-        now ? "Play animations" : "Pause animations",
-      );
-      pause.querySelector("[data-icon=pause]")?.toggleAttribute(
-        "hidden",
-        now,
-      );
-      pause.querySelector("[data-icon=play]")?.toggleAttribute(
-        "hidden",
-        !now,
-      );
-    });
-  }
-
-  // The scrubber mirrors the theatre's chapter and its autoplay progress, and
-  // picks a chapter when clicked.
-  const links = [...document.querySelectorAll<HTMLAnchorElement>(".scrub")];
-  document.addEventListener("chapter", (event) => {
-    const { index, progress } = (event as CustomEvent).detail;
-    links.forEach((a, k) => {
-      if (k === index) a.setAttribute("aria-current", "step");
-      else a.removeAttribute("aria-current");
-      const bar = a.querySelector<HTMLElement>(".bar b");
-      if (bar) {
-        bar.style.width = `${k < index ? 100 : k === index ? progress * 100 : 0}%`;
-      }
-    });
-  });
-  for (const a of links) {
-    a.addEventListener("click", () => {
-      document.dispatchEvent(
-        new CustomEvent("chapter-go", { detail: Number(a.dataset.go) }),
-      );
-    });
-  }
+  import "../scripts/header";
 </script>

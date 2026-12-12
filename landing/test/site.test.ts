@@ -56,7 +56,7 @@ describe("built landing page", () => {
     expect(html).toMatch(/<html[^>]*lang="en"/);
     expect(html).toMatch(/<a[^>]*href="#main"[^>]*>Skip to content<\/a>/);
     expect(html).toMatch(/<header[\s>]/);
-    expect(html).toMatch(/<nav[^>]*aria-label="Story chapters"/);
+    expect(html).toMatch(/<nav[^>]*aria-label="Main"/);
     expect(html).toMatch(/<main[^>]*id="main"/);
     expect(html).toMatch(/<footer[\s>]/);
   });
@@ -84,15 +84,39 @@ describe("built landing page", () => {
     expect(html).toContain("Give a position, not a dump button.");
   });
 
-  it("links the header chapter scrubber to the five theatre chapters", () => {
-    const nav = html.match(
-      /<nav[^>]*aria-label="Story chapters"[^>]*>([\s\S]*?)<\/nav>/,
+  it("has the epoch-rail header: section nav, docs, epoch rail, menu", () => {
+    const header = html.match(/<header[\s\S]*?<\/header>/)?.[0] ?? "";
+    expect(header).not.toContain("Story chapters");
+    const nav = header.match(
+      /<nav[^>]*aria-label="Main"[^>]*>([\s\S]*?)<\/nav>/,
     );
     expect(nav).not.toBeNull();
-    const links = [
-      ...(nav?.[1] ?? "").matchAll(/<a[^>]*href="#theatre"[^>]*>/g),
-    ];
-    expect(links).toHaveLength(5);
+    const targets = [...(nav?.[1] ?? "").matchAll(/href="([^"]+)"/g)].map(
+      (m) => m[1],
+    );
+    expect(targets).toEqual([
+      "#theatre",
+      "#problem",
+      "#security",
+      "#proof",
+      "#team",
+      "https://github.com/imleticio/epoch-drops#readme",
+    ]);
+    expect(nav?.[1]).toMatch(
+      /<a[^>]*href="https:\/\/github.com\/imleticio\/epoch-drops#readme"[^>]*target="_blank"[^>]*rel="noopener"/,
+    );
+    expect(header).toMatch(/data-rail="\d+"/);
+    const menu = header.match(/<button[^>]*aria-controls="([^"]+)"[^>]*>/);
+    expect(menu?.[0]).toContain('aria-expanded="false"');
+    expect(html).toMatch(new RegExp(`id="${menu?.[1]}"[^>]*hidden`));
+    expect(header).not.toMatch(/aria-label="Pause animations"/);
+  });
+
+  it("keeps one header: the app shot shows window chrome only", () => {
+    const shot = html.match(/<figure[^>]*data-shot[\s\S]*?<\/figure>/)?.[0];
+    expect(shot).toBeDefined();
+    expect(shot).not.toContain("Connect wallet");
+    expect(shot).not.toContain("<nav");
   });
 
   it("has a five-chapter theatre: tabs, panels and a pause control", () => {
@@ -115,7 +139,9 @@ describe("built landing page", () => {
     ]) {
       expect(html).toContain(chapter);
     }
-    expect(html).toMatch(/<button[^>]*aria-label="Pause animations"/);
+    const theatre =
+      html.match(/<section[^>]*id="theatre"[\s\S]*?<\/section>/)?.[0] ?? "";
+    expect(theatre).toMatch(/<button[^>]*aria-label="Pause animations"/);
   });
 
   it("labels the live counters as simulated", () => {

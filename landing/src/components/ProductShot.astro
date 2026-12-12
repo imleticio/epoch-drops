@@ -2,10 +2,9 @@
 // The hero's product shot: the app's Create campaign screen rebuilt in HTML,
 // tilted back until it scrolls into view. The CSV types itself in; without
 // motion all rows are shown.
-import { APP_TABS, DEMO, DEMO_ROWS, type Mesh } from "../lib/content";
-import { PALETTE, shotDot } from "../lib/scenes";
+import { DEMO, DEMO_ROWS, type Mesh } from "../lib/content";
+import { shotDot } from "../lib/scenes";
 import DotMatrix from "./DotMatrix.astro";
-import Logo from "./Logo.astro";
 import Stamp from "./Stamp.astro";
 
 const CARDS: [string, string, Mesh][] = [
@@ -24,42 +23,15 @@ const needed = (DEMO.total + DEMO.fee).toLocaleString("en-US");
 <figure class="shot relative z-2 mx-auto -mt-30 mb-0" data-shot>
   <figcaption class="sr-only">
     Product screenshot: the Create campaign screen of the Epoch Drops app,
-    filling in a CSV of beneficiaries, with the vesting schedule preview.
+    filling in a CSV of beneficiaries, with the vesting schedule preview. It
+    shows window chrome only, without the app’s own navigation.
   </figcaption>
   <div class="tilt" aria-hidden="true">
-    <div class="flex items-center justify-between gap-4 px-6.5 py-4">
-      <span
-        class="flex items-center gap-2.5 text-[0.95rem] font-semibold tracking-[-0.02em]"
-        ><Logo />Epoch Drops</span
-      >
-      <span class="apptabs hidden md:flex">
-        {APP_TABS.map((tab, i) => <span class:list={[i === 0 && "on"]}>{tab}</span>)}
-      </span>
-      <span
-        class="flex items-center gap-2.5 font-mono text-xs whitespace-nowrap text-muted"
-        ><span class="hidden sm:inline">Epoch <b class="font-normal text-fg" data-epoch>—</b> ·
-        <b class="font-normal text-fg" data-epoch-left>—</b> left</span>
-        <span class="chip">Preprod</span>
-        <span
-          class="hidden rounded-full bg-fg px-3.5 py-2 text-xs font-medium text-bg sm:inline"
-          >Connect wallet</span
-        >
-      </span>
+    <!-- Window chrome only: the page keeps a single header. -->
+    <div class="chrome">
+      <i></i><i></i><i></i><span>Create campaign · Preprod</span>
     </div>
-    <div class="edge">
-      {
-        Array.from({ length: 150 }, (_, e) => (
-          <i
-            style={
-              e < 60
-                ? `background:var(--color-${PALETTE[Math.floor(e / 15)]})`
-                : undefined
-            }
-          />
-        ))
-      }
-    </div>
-    <div class="grid gap-4 px-6.5 pt-3 lg:grid-cols-[1fr_380px]">
+    <div class="grid gap-4 px-6.5 lg:grid-cols-[1fr_380px]">
       <div>
         <div class="card">
           <span class="idx">001</span>
@@ -156,49 +128,23 @@ const needed = (DEMO.total + DEMO.fee).toLocaleString("en-US");
       transform: rotateX(14deg) scale(0.96);
     }
   }
-  .apptabs {
-    gap: 2px;
-    padding: 4px;
-    border-radius: 9999px;
-    background: var(--color-surface);
-    font-size: 0.8rem;
-  }
-  .apptabs span {
-    padding: 6px 14px;
-    border-radius: 9999px;
-    color: var(--color-muted);
-  }
-  .apptabs .on {
-    background: var(--color-fg);
-    color: var(--color-bg);
-  }
-  .chip {
-    display: inline-flex;
+  .chrome {
+    display: flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 10px;
-    border-radius: 9999px;
-    background: rgb(61 255 160 / 0.12);
-    color: var(--color-green);
-    font-size: 0.7rem;
+    height: 44px;
+    padding-inline: 26px;
+    font: 0.75rem var(--font-mono);
+    color: var(--color-faint);
   }
-  .chip::before {
-    content: "";
-    width: 6px;
-    height: 6px;
-    border-radius: 9999px;
-    background: var(--color-green);
-  }
-  .edge {
-    display: grid;
-    grid-template-columns: repeat(150, minmax(0, 1fr));
-    gap: min(3px, 0.2vw);
-    padding-bottom: 12px;
-  }
-  .edge i {
-    height: 3px;
+  .chrome i {
+    width: 9px;
+    height: 9px;
     border-radius: 9999px;
     background: var(--color-surface-3);
+  }
+  .chrome span {
+    margin-left: 12px;
   }
   .card {
     position: relative;

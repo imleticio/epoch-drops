@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatLeft, preprodEpoch } from "./epoch";
+import { formatLeft, preprodEpoch, railDots } from "./epoch";
 
 const DAY = 864e5;
 const EPOCH_4 = Date.UTC(2022, 5, 21);
@@ -27,5 +27,38 @@ describe("formatLeft", () => {
   it("shows days, hours and zero-padded minutes", () => {
     expect(formatLeft(4 * DAY + 12 * 36e5 + 6 * 6e4)).toBe("4d 12h 06m");
     expect(formatLeft(59 * 6e4 + 59e3)).toBe("0d 0h 59m");
+  });
+});
+
+describe("railDots", () => {
+  it("lights the dots before the epoch's progress and marks the next one", () => {
+    const dots = railDots(10, 0.35);
+    expect(dots.map((d) => d.state)).toEqual([
+      "lit",
+      "lit",
+      "lit",
+      "now",
+      "off",
+      "off",
+      "off",
+      "off",
+      "off",
+      "off",
+    ]);
+    expect(dots[9].color).toBeUndefined();
+  });
+
+  it("ramps amber → danger → violet → cyan along the rail", () => {
+    const dots = railDots(4, 1);
+    expect(dots[0].color).toBe(
+      "color-mix(in srgb, var(--color-amber) 100%, var(--color-danger))",
+    );
+    expect(dots[3].color).toBe(
+      "color-mix(in srgb, var(--color-violet) 0%, var(--color-cyan))",
+    );
+  });
+
+  it("marks the first dot at the start of an epoch", () => {
+    expect(railDots(3, 0).map((d) => d.state)).toEqual(["now", "off", "off"]);
   });
 });

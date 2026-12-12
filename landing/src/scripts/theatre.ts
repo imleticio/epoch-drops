@@ -5,7 +5,7 @@
 // the tabs switch between the server-rendered end states and nothing plays.
 import { CHAPTERS, DEMO, DEMO_ROOT } from "../lib/content";
 import { claimBits, vestDot } from "../lib/scenes";
-import { every, fmt, reduced, setDots } from "./runtime";
+import { every, fmt, reduced, setDots, setPaused } from "./runtime";
 
 /** How long each chapter plays before autoplay moves on (ms). */
 const DURATION = 7000;
@@ -44,9 +44,6 @@ if (root) {
   const progress = (p: number) => {
     const bar = tabs[current].querySelector<HTMLElement>(".prog i");
     if (bar) bar.style.width = `${p * 100}%`;
-    document.dispatchEvent(
-      new CustomEvent("chapter", { detail: { index: current, progress: p } }),
-    );
   };
 
   // ── 1 · upload: the CSV drops in and its rows parse ──
@@ -267,9 +264,6 @@ if (root) {
       }
     });
   });
-  document.addEventListener("chapter-go", (event) => {
-    show((event as CustomEvent<number>).detail);
-  });
 
   // Autoplay holds while someone moves through the theatre with the keyboard
   // (focus-visible). A mouse click only picks the chapter; autoplay goes on
@@ -280,6 +274,23 @@ if (root) {
   root.addEventListener("focusout", () => {
     holding = false;
   });
+
+  // Pause / play every animation on the page (hidden when nothing moves).
+  const pause = $<HTMLButtonElement>("[data-pause]");
+  if (!reduced) {
+    pause.hidden = false;
+    pause.addEventListener("click", () => {
+      const now = pause.getAttribute("aria-pressed") !== "true";
+      setPaused(now);
+      pause.setAttribute("aria-pressed", String(now));
+      pause.setAttribute(
+        "aria-label",
+        now ? "Play animations" : "Pause animations",
+      );
+      $("[data-icon=pause]").setAttribute("display", now ? "none" : "inline");
+      $("[data-icon=play]").setAttribute("display", now ? "inline" : "none");
+    });
+  }
 
   show(0);
   if (!reduced) {

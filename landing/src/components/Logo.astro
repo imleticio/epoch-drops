@@ -1,5 +1,9 @@
 ---
 // The Epoch Drops mark: a staircase of six dots.
+interface Props {
+  class?: string;
+}
+
 const DOTS = [
   [3, 19],
   [11, 19],
@@ -10,6 +14,12 @@ const DOTS = [
 ];
 ---
 
-<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" class="fill-fg">
+<svg
+  width="22"
+  height="22"
+  viewBox="0 0 22 22"
+  aria-hidden="true"
+  class:list={["fill-fg", Astro.props.class]}
+>
   {DOTS.map(([cx, cy]) => <circle cx={cx} cy={cy} r="2.2" />)}
 </svg>
