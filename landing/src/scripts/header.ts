@@ -1,7 +1,8 @@
-// The header: the live preprod epoch (chip, menu card, dot rails), the
-// condensed state once the page scrolls, the narrow-screen menu and the
-// current-section highlight.
+// The header: the live preprod epoch (chip, menu card and its rail), the
+// condensed state and scroll-progress rails as the page scrolls, the
+// narrow-screen menu and the current-section highlight.
 import { formatLeft, preprodEpoch, railDots } from "../lib/epoch";
+import { litCount, rampColor, scrollProgress } from "../lib/rail";
 
 const header = document.querySelector<HTMLElement>("[data-header]");
 
@@ -45,13 +46,42 @@ function tickEpoch(): void {
 tickEpoch();
 setInterval(tickEpoch, 15_000);
 
-// Condense once the page leaves the top.
-if (header) {
-  const condense = () =>
-    header.classList.toggle("is-scrolled", window.scrollY > 8);
-  condense();
-  addEventListener("scroll", condense, { passive: true });
+// As the page scrolls: condense once it leaves the top, and fill the bar's
+// rails with how far down it is (none at the top, all at the bottom), the
+// leading dot glowing. A position indicator, so it updates under reduced
+// motion too (only the glow stops). One update per frame, on scroll, resize
+// and whenever the page's height changes.
+const scrollRails = [
+  ...document.querySelectorAll<HTMLElement>("[data-scroll-rail]"),
+].map((rail) => ({ dots: [...rail.children] as HTMLElement[], lit: -1 }));
+function onScroll(): void {
+  header?.classList.toggle("is-scrolled", window.scrollY > 8);
+  const doc = document.documentElement;
+  const progress = scrollProgress(scrollY, doc.scrollHeight, innerHeight);
+  for (const rail of scrollRails) {
+    const n = rail.dots.length;
+    const lit = litCount(n, progress);
+    if (lit === rail.lit) continue;
+    rail.lit = lit;
+    rail.dots.forEach((dot, k) => {
+      dot.style.background = k < lit ? rampColor(k / Math.max(1, n - 1)) : "";
+      dot.classList.toggle("now", k === lit - 1);
+    });
+  }
 }
+let frame = 0;
+const schedule = () => {
+  if (frame === 0) {
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      onScroll();
+    });
+  }
+};
+onScroll();
+addEventListener("scroll", schedule, { passive: true });
+addEventListener("resize", schedule, { passive: true });
+new ResizeObserver(schedule).observe(document.body);
 
 // The narrow-screen menu: a sheet under the bar. Opening focuses its first
 // link; Escape (focus back on the button), a link, focus leaving the header

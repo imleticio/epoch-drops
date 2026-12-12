@@ -1,6 +1,8 @@
 // Cardano preprod epochs: epoch 4 started 2022-06-21 00:00 UTC and each one
 // lasts 5 days.
 
+import { rampColor } from "./rail";
+
 const ZERO = Date.UTC(2022, 5, 21);
 const EPOCH_MS = 5 * 864e5;
 
@@ -36,17 +38,6 @@ export interface RailDot {
   state: "lit" | "now" | "off";
   /** The dot's colour on the epoch ramp (lit and "now" dots only). */
   color?: string;
-}
-
-// The app's Epoch edge palette, from the start of the epoch to its end.
-const RAMP = ["amber", "danger", "violet", "cyan"];
-
-/** Where `t` (0..1) falls on the ramp, as a color-mix() of two tokens. */
-function rampColor(t: number): string {
-  const steps = RAMP.length - 1;
-  const seg = Math.min(steps - 1, Math.floor(t * steps));
-  const pct = Math.round((1 - (t * steps - seg)) * 100);
-  return `color-mix(in srgb, var(--color-${RAMP[seg]}) ${pct}%, var(--color-${RAMP[seg + 1]}))`;
 }
 
 /** A rail of `n` dots lit up to the epoch's `progress`, the next one "now". */

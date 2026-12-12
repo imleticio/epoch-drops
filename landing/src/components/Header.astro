@@ -1,8 +1,9 @@
 ---
 // The epoch-rail header: one glass bar (logo · section nav · quiet epoch ·
-// Launch app) with the app's Epoch edge along its bottom, a dot rail lit
-// through the current preprod epoch. It condenses once the page scrolls; on
-// narrow screens the nav and the epoch move into a menu sheet.
+// Launch app) with the app's Epoch edge look along its bottom: a dot rail
+// that fills as the page scrolls, all lit at the bottom. It condenses once the
+// page scrolls; on narrow screens the nav and the epoch move into a menu
+// sheet, whose epoch card keeps a rail of the current epoch.
 import { APP_URL, DOCS_URL } from "../lib/links";
 import Logo from "./Logo.astro";
 
@@ -97,10 +98,14 @@ const rail = (n: number) => Array.from({ length: n }, () => null);
       </button>
     </div>
   </div>
-  <div class="rail rail-wide page" data-rail="160" aria-hidden="true">
+  <div class="rail rail-wide page" data-scroll-rail="160" aria-hidden="true">
     {rail(160).map(() => <i />)}
   </div>
-  <div class="rail rail-narrow px-4.5" data-rail="48" aria-hidden="true">
+  <div
+    class="rail rail-narrow px-4.5"
+    data-scroll-rail="48"
+    aria-hidden="true"
+  >
     {rail(48).map(() => <i />)}
   </div>
 
@@ -230,14 +235,15 @@ const rail = (n: number) => Array.from({ length: n }, () => null);
     border-radius: 9999px;
     background: var(--color-green);
   }
-  /* The Epoch edge: dots lit up to the epoch's progress (script). */
+  /* Dot rails (script): the bar's fills with scroll, the menu card's with
+     the epoch. Unlit without the script. */
   .rail {
     display: grid;
     grid-template-columns: repeat(var(--n, 48), minmax(0, 1fr));
     height: 3px;
     transform: translateY(2px);
   }
-  .rail[data-rail="160"] {
+  .rail[data-scroll-rail="160"] {
     --n: 160;
   }
   .rail[data-rail="40"] {

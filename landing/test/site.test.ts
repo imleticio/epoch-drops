@@ -105,7 +105,13 @@ describe("built landing page", () => {
     expect(nav?.[1]).toMatch(
       /<a[^>]*href="https:\/\/github.com\/imleticio\/epoch-drops#readme"[^>]*target="_blank"[^>]*rel="noopener"/,
     );
-    expect(header).toMatch(/data-rail="\d+"/);
+    // The scroll-progress rails (wide bar, narrow bar): decorative only.
+    for (const n of [160, 48]) {
+      expect(header).toMatch(
+        new RegExp(`data-scroll-rail="${n}"[^>]*aria-hidden="true"`),
+      );
+    }
+    expect(header).not.toMatch(/role="progressbar"/);
     const menu = header.match(/<button[^>]*aria-controls="([^"]+)"[^>]*>/);
     expect(menu?.[0]).toContain('aria-expanded="false"');
     expect(html).toMatch(new RegExp(`id="${menu?.[1]}"[^>]*hidden`));
