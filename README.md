@@ -63,7 +63,7 @@ Other evidence:
 
 ## How it works
 
-Streaming tools pay a handful of recipients per transaction; Epoch Drops
+Streaming tools are built around per-recipient streams; Epoch Drops
 commits up to 4,096 allocations to one Merkle root in a single campaign UTxO,
 and every claim lands in contracts-library linear vesting — an airdrop that
 can't be dumped on day one.
