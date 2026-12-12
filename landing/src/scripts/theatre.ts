@@ -1,14 +1,23 @@
 // The product theatre: tabs (arrow keys, Home, End), autoplay through the five
 // chapters, and each scene replayed from its start. Autoplay and the scenes
 // run on one clock that stops off screen, in a hidden tab, while paused, and
-// (for autoplay only) while focus is inside the theatre. Under reduced motion
+// (for autoplay only) while keyboard focus is inside the theatre. Under reduced motion
 // the tabs switch between the server-rendered end states and nothing plays.
 import { CHAPTERS, DEMO, DEMO_ROOT } from "../lib/content";
 import { claimBits, vestDot } from "../lib/scenes";
 import { every, fmt, reduced, setDots } from "./runtime";
 
+/** How long each chapter plays before autoplay moves on (ms). */
 const DURATION = 7000;
+/** The clock's step (ms): scene cues and the vesting counter advance by it. */
 const TICK = 50;
+/**
+ * The vest scene's counter runs this many times faster than the position
+ * really vests (500 tokens over 30 days ≈ 0.000193/s), so it visibly ticks.
+ */
+const VEST_SPEEDUP = 1000;
+const VEST_PER_TICK =
+  ((DEMO.allocation / (DEMO.vestDays * 86_400)) * VEST_SPEEDUP * TICK) / 1000;
 
 const root = document.querySelector<HTMLElement>("[data-theatre]");
 const $ = <T extends Element = HTMLElement>(sel: string) =>
@@ -129,7 +138,7 @@ if (root) {
     });
     at(850, () => {
       button.style.scale = "";
-      button.className = "fbtn busy";
+      button.className = "fbtn halftone-busy";
       button.textContent = "Verifying proof…";
     });
     sibs.forEach((s, k) => {
@@ -262,12 +271,14 @@ if (root) {
     show((event as CustomEvent<number>).detail);
   });
 
-  // Autoplay holds while someone is working inside the theatre.
-  root.addEventListener("focusin", () => {
-    holding = true;
+  // Autoplay holds while someone moves through the theatre with the keyboard
+  // (focus-visible). A mouse click only picks the chapter; autoplay goes on
+  // from it. focusout always clears; the next focusin decides again.
+  root.addEventListener("focusin", (event) => {
+    holding = (event.target as Element).matches(":focus-visible");
   });
-  root.addEventListener("focusout", (event) => {
-    holding = root.contains(event.relatedTarget as Node | null);
+  root.addEventListener("focusout", () => {
+    holding = false;
   });
 
   show(0);
@@ -277,9 +288,12 @@ if (root) {
       const due = cues.filter((cue) => cue.at <= sceneTime);
       cues = cues.filter((cue) => cue.at > sceneTime);
       for (const cue of due) cue.fn();
-      if (current === 3 && sceneTime % 100 === 0) {
+      if (current === 3) {
+        // Once fully vested, the position starts over from its shown amount.
         released =
-          released >= DEMO.allocation - 1 ? DEMO.released : released + 0.0193;
+          released + VEST_PER_TICK >= DEMO.allocation
+            ? DEMO.released
+            : released + VEST_PER_TICK;
         paintVest();
       }
       if (holding) return;

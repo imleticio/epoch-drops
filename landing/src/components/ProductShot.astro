@@ -67,11 +67,11 @@ const needed = (DEMO.total + DEMO.fee).toLocaleString("en-US");
           <p class="mt-2 mb-4.5 text-sm text-muted">
             The beneficiaries and their amounts, as CSV.
           </p>
-          <div class="csv" data-shot-csv>
-            address,amount
+          <div class="csv">
+            <span data-csv-line>address,amount</span>
             {
               DEMO_ROWS.map(([address, amount]) => (
-                <b data-row>
+                <b data-row data-csv-line>
                   {address},{amount}
                 </b>
               ))
@@ -228,14 +228,8 @@ const needed = (DEMO.total + DEMO.fee).toLocaleString("en-US");
     font-weight: 400;
     color: var(--color-fg);
   }
-  .csv.typing::after {
-    content: "_";
-    align-self: flex-start;
-    background: var(--color-cyan);
-    color: var(--color-cyan);
-  }
-  /* The typing cursor after the last row typed so far. */
-  .csv b.typing::after {
+  /* The typing cursor, after the last line typed so far. */
+  .csv .typing::after {
     content: "_";
     background: var(--color-cyan);
     color: var(--color-cyan);
@@ -296,14 +290,16 @@ const needed = (DEMO.total + DEMO.fee).toLocaleString("en-US");
   const dots = [
     ...document.querySelectorAll<HTMLElement>("[data-shot-sched] i"),
   ];
-  const csv = document.querySelector<HTMLElement>("[data-shot-csv]");
-  if (shot && csv && !reduced) {
+  // The header line, then the rows: the cursor follows line `n` while typing.
+  const lines = [...document.querySelectorAll<HTMLElement>("[data-csv-line]")];
+  if (shot && !reduced) {
     const paint = (n: number) => {
       rows.forEach((row, k) => {
         row.hidden = k >= n;
-        row.classList.toggle("typing", k === n - 1 && n < rows.length);
       });
-      csv.classList.toggle("typing", n === 0);
+      lines.forEach((line, k) => {
+        line.classList.toggle("typing", k === n && n < rows.length);
+      });
       dots.forEach((dot, i) => {
         const tone = shotDot(i, n);
         dot.style.background = tone ? `var(--color-${tone})` : "";

@@ -2,6 +2,7 @@
 // The hero: "vest." fills like a vesting position over dither waves, the app
 // shot tilted underneath. Without motion the word holds a 56% fill.
 import { APP_URL } from "../lib/links";
+import { fillClip } from "../lib/scenes";
 import DotMatrix from "./DotMatrix.astro";
 import ProductShot from "./ProductShot.astro";
 
@@ -44,7 +45,7 @@ const FLOATERS: [number, number, number, string, boolean, number][] = [
     >
       Airdrops that <span
         class="fill"
-        style={`--clip:${100 - (16 + LEVEL * 0.62)}%`}
+        style={`--clip:${fillClip(LEVEL)}%`}
         data-fill
         ><span class="text-surface-3">vest.</span><span
           class="wet"
@@ -122,6 +123,7 @@ const FLOATERS: [number, number, number, string, boolean, number][] = [
 </style>
 
 <script>
+  import { fillClip } from "../lib/scenes";
   import "../scripts/dither";
   import { every, reduced, setDots } from "../scripts/runtime";
 
@@ -131,7 +133,7 @@ const FLOATERS: [number, number, number, string, boolean, number][] = [
   if (fill && dots && !reduced) {
     let level = 0;
     const set = () => {
-      fill.style.setProperty("--clip", `${100 - (16 + level * 0.62)}%`);
+      fill.style.setProperty("--clip", `${fillClip(level)}%`);
       setDots(dots, `${Math.round(level)}%`);
     };
     set();

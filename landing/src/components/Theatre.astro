@@ -685,23 +685,12 @@ const campaign = `${SCRIPT_HASH.slice(0, 6)}…${SCRIPT_HASH.slice(-6)}`;
     justify-content: center;
     padding: 13px;
     border-radius: 9999px;
-    background: var(--color-fg);
+    /* Colour only, so the busy state's halftone-busy dots (global.css) show. */
+    background-color: var(--color-fg);
     font-size: 0.875rem;
     font-weight: 500;
     color: var(--color-bg);
     transition: scale 0.15s;
-  }
-  .fbtn.busy {
-    background-image: radial-gradient(
-      circle,
-      color-mix(in srgb, var(--color-bg) 55%, transparent) 0 1.3px,
-      transparent 1.8px
-    );
-    background-size: 7px 7px;
-    text-shadow:
-      0 0 3px var(--color-fg),
-      0 0 6px var(--color-fg);
-    animation: var(--animate-halftone);
   }
   .fbtn.done {
     background: rgb(61 255 160 / 0.14);

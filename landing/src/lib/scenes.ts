@@ -1,10 +1,21 @@
 // Pure layout helpers for the animated product pictures. The server renders
 // each picture's end state with them, and the client scripts reuse them to
 // animate, so both always agree.
-import type { Tone } from "./content";
+import { DEMO, type Tone } from "./content";
 
 /** The app's dot palette, in order along a row. */
 export const PALETTE: Tone[] = ["amber", "danger", "violet", "cyan"];
+
+// The hero's "vest." fills like a vesting position. Its glyphs' ink runs from
+// 16% to 78% of the line box (cap height to baseline), so the fill clips the
+// top of the gradient copy across that 62% band.
+const GLYPH_TOP = 16;
+const GLYPH_SPAN = 62;
+
+/** The clip-path top inset (in %) that shows `level`% (0..100) of "vest.". */
+export function fillClip(level: number): number {
+  return 100 - (GLYPH_TOP + (level * GLYPH_SPAN) / 100);
+}
 
 /** The hero shot's schedule preview (22 × 4 dots) after `rows` CSV rows. */
 export function shotDot(i: number, rows: number): Tone | null {
@@ -66,15 +77,31 @@ export function claimBits(count: number): boolean[] {
 }
 
 /**
- * The problem race: where coin `i` of a 30-coin lane sits on `day` (left in %
- * of the lane, top in px).
+ * The problem race: the demo's vesting days, one coin per day, replayed up to
+ * `lastDay` so the finished state holds a few beats before it starts over.
+ */
+export const RACE = {
+  coins: 30,
+  days: DEMO.vestDays,
+  lastDay: DEMO.vestDays + 4,
+} as const;
+
+/** The day shown for `day`: the race starts on day 1, never day 0. */
+export const raceDayLabel = (day: number): number => Math.max(1, day);
+
+/** How many vest-lane coins have been released by `day`. */
+const releasedCoins = (day: number) =>
+  Math.round((RACE.coins * Math.min(RACE.days, day)) / RACE.days);
+
+/**
+ * Where coin `i` of a lane sits on `day` (left in % of the lane, top in px).
  */
 export function raceCoin(
   lane: "dump" | "vest",
   i: number,
   day: number,
 ): { left: number; top: number } {
-  const out = lane === "dump" ? day >= 1 : i < Math.min(30, day);
+  const out = lane === "dump" ? day >= 1 : i < releasedCoins(day);
   if (!out)
     return { left: 4 + (i % 10) * 5, top: 20 + Math.floor(i / 10) * 22 };
   return {
@@ -87,6 +114,6 @@ export function raceCoin(
 export function raceShares(day: number): { dump: number; vest: number } {
   return {
     dump: day >= 1 ? 100 : 0,
-    vest: Math.round((Math.min(30, day) / 30) * 100),
+    vest: Math.round((Math.min(RACE.days, day) / RACE.days) * 100),
   };
 }

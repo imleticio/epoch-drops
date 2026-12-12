@@ -3,7 +3,7 @@
 // race), then the measured dump on stamps with their sources. Without motion
 // the race holds day 12.
 import { SOURCES, STATS } from "../lib/content";
-import { raceCoin, raceShares } from "../lib/scenes";
+import { RACE, raceCoin, raceDayLabel, raceShares } from "../lib/scenes";
 import DotMatrix from "./DotMatrix.astro";
 import SectionHead from "./SectionHead.astro";
 import Stamp from "./Stamp.astro";
@@ -27,7 +27,7 @@ const LANES = [
     lede: "Claims land in vesting, released linearly.",
     figure: `${shares.vest}%`,
     caption: "of the drop released, day",
-    days: " of 30",
+    days: ` of ${RACE.days}`,
     bin: "→ holder · vesting",
     tone: "violet",
   },
@@ -72,12 +72,12 @@ const DELAY = ["", "delay-90", "delay-180", "delay-270"];
               {lane.figure}
             </b>
             <span class="max-w-[20ch] text-right text-sm text-muted">
-              {lane.caption} <span data-day>{DAY}</span>
+              {lane.caption} <span data-day>{raceDayLabel(DAY)}</span>
               {lane.days}
             </span>
           </div>
           <div class="coins" data-coins={lane.lane} aria-hidden="true">
-            {Array.from({ length: 30 }, (_, i) => {
+            {Array.from({ length: RACE.coins }, (_, i) => {
               const { left, top } = raceCoin(lane.lane, i, DAY);
               return (
                 <i
@@ -173,10 +173,11 @@ const DELAY = ["", "delay-90", "delay-180", "delay-270"];
 </style>
 
 <script>
-  import { raceCoin, raceShares } from "../lib/scenes";
+  import { RACE, raceCoin, raceDayLabel, raceShares } from "../lib/scenes";
   import { every, reduced } from "../scripts/runtime";
 
-  // The race replays day 0 → 34: the dump empties on day one, vesting drips.
+  // The race replays day 0 → RACE.lastDay: the dump empties on day one,
+  // vesting drips one coin a day.
   const race = document.querySelector<HTMLElement>("[data-race]");
   if (race && !reduced) {
     const lanes = (["dump", "vest"] as const).map((lane) => ({
@@ -199,11 +200,11 @@ const DELAY = ["", "delay-90", "delay-180", "delay-270"];
         });
         if (share) share.textContent = `${shares[lane]}%`;
       }
-      for (const d of days) d.textContent = String(Math.max(1, day));
+      for (const d of days) d.textContent = String(raceDayLabel(day));
     };
     paint();
     every(race, 380, () => {
-      day = day >= 34 ? 0 : day + 1;
+      day = day >= RACE.lastDay ? 0 : day + 1;
       paint();
     });
   }
