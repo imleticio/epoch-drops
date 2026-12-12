@@ -1,0 +1,39 @@
+# Netlify site for the web app (https://app.epochdrop.arzium.com.ar).
+# Configure the site with base directory `frontend`; paths below are relative
+# to it. Netlify clones the whole repository, so the build first builds the
+# off-chain package (the `epoch-drops-off-chain` file: dependency resolves to
+# ../off-chain/dist). That build bundles the committed blueprint/plutus.json,
+# so no Aiken toolchain is needed.
+#
+# DEMETER_API_KEY is NOT set here: set it in the Netlify UI (Site
+# configuration > Environment variables). It ends up in the browser bundle,
+# so use a dedicated key with limits on the provider's side.
+
+[build]
+  command = "cd ../off-chain && npm ci && npm run build && cd ../frontend && npm ci && npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+  CARDANO_NETWORK = "preprod"
+  # Receives the 0.5% campaign fee. Public, not a secret.
+  PLATFORM_ADDRESS = "addr_test1qrsymkftlqnekwm9490kfge46hj72dv3efutfxsazr0tqcpn0h4t7qv6s6huge5dcm9yxhk4vgwvqg8k3uffk5uxyyaqalfpqu"
+
+# Single-page app: serve index.html for every route without a file.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Frame-Options = "DENY"
+
+# Vite emits content-hashed file names under /assets/, so they never change.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

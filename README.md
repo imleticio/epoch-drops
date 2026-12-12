@@ -174,10 +174,12 @@ dependencies and starts the dev server at <http://localhost:4321>;
 `just -f landing/Justfile build` writes the static site to `landing/dist/`.
 It needs Node.js 22.23.4 or later (Astro's minimum).
 
-The **Launch app** buttons link to `PUBLIC_APP_URL` (set it in the
-environment or in `landing/.env`). While it is blank they link to the local
-web app (<http://localhost:5173>) in dev, and to the [Frontend](#frontend)
-section of this README in a build, since the hosted URL is still TBD.
+The landing page is live at <https://epochdrop.arzium.com.ar>. Its **Launch
+app** buttons link to `PUBLIC_APP_URL` (set it in the environment or in
+`landing/.env`); the hosted build sets it to the web app,
+<https://app.epochdrop.arzium.com.ar>. While it is blank they link to the
+local web app (<http://localhost:5173>) in dev, and to the
+[Frontend](#frontend) section of this README in a build.
 
 ## Try it on preprod
 
@@ -280,7 +282,8 @@ just -f off-chain/Justfile deploy-info --platform <addr_test1…>   # or set PLA
 | Demo Withdraw tx (partial, 56 of 100) | [`ed69ddddafa59d3ce9ce245af28a3a6eae80075fc8061279be2929bcc9ddb655`](https://preprod.cardanoscan.io/transaction/ed69ddddafa59d3ce9ce245af28a3a6eae80075fc8061279be2929bcc9ddb655) |
 | Demo Withdraw tx (final, 44) | [`b65786ac701367f8c41648bf85d5fae461449c91d161a8988e7e498d8d34d1d8`](https://preprod.cardanoscan.io/transaction/b65786ac701367f8c41648bf85d5fae461449c91d161a8988e7e498d8d34d1d8) |
 | Demo Close tx | [`9173c82a901c0987114ed7895724206efcb588d117adee9cda2eba66f2da00c5`](https://preprod.cardanoscan.io/transaction/9173c82a901c0987114ed7895724206efcb588d117adee9cda2eba66f2da00c5) |
-| Hosted frontend URL | TBD |
+| Hosted web app | <https://app.epochdrop.arzium.com.ar> |
+| Landing page | <https://epochdrop.arzium.com.ar> |
 
 The demo mint created 1,000,000,000 EPOCHTEST, a test token, with
 `mint-test-token`. The demo Create locked 1,500 EPOCHTEST for 2 beneficiaries
@@ -306,6 +309,36 @@ a different campaign, created in
 (NFT `ae430575…`), whose 100 EPOCHTEST nobody claimed: after its claim deadline
 it burned that NFT (-1 under policy `e87a1ac5…`) and returned the 100 to the
 owner. All six transactions in the table were made from the web app with Lace.
+
+### Deploying to Netlify
+
+The landing page and the web app are two Netlify sites built from this same
+repository, each with its own base directory and its own `netlify.toml`:
+
+| Site | Base directory | Domain |
+|---|---|---|
+| Landing page | `landing/` | `epochdrop.arzium.com.ar` |
+| Web app | `frontend/` | `app.epochdrop.arzium.com.ar` |
+
+The build command, publish directory, Node.js version and public variables
+(`PUBLIC_APP_URL` for the landing page; `CARDANO_NETWORK` and
+`PLATFORM_ADDRESS` for the web app) come from those files. The web app build
+also builds `off-chain/` first, which bundles the committed
+`blueprint/plutus.json`, so no Aiken toolchain is needed.
+
+The only variable to set by hand is `DEMETER_API_KEY`, on the web app site
+(Site configuration → Environment variables). It ends up in the browser
+bundle, where anyone can read it, so use a dedicated key with limits set on
+the provider's side.
+
+DNS records for `arzium.com.ar`:
+
+```text
+epochdrop      CNAME  <landing site>.netlify.app
+app.epochdrop  CNAME  <app site>.netlify.app
+```
+
+Then add each domain as the custom domain of its site in Netlify.
 
 ## Limitations and roadmap
 

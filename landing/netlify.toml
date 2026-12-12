@@ -1,0 +1,26 @@
+# Netlify site for the landing page (https://epochdrop.arzium.com.ar).
+# Configure the site with base directory `landing`; paths below are relative
+# to it.
+
+[build]
+  command = "npm ci && npm run build"
+  publish = "dist"
+
+[build.environment]
+  # Astro needs Node.js 22.23.4 or later; "22" resolves to the latest 22.x.
+  NODE_VERSION = "22"
+  # Target of the "Launch app" buttons. Public, not a secret.
+  PUBLIC_APP_URL = "https://app.epochdrop.arzium.com.ar"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Frame-Options = "DENY"
+
+# Astro emits content-hashed file names under /_astro/, so they never change.
+[[headers]]
+  for = "/_astro/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
