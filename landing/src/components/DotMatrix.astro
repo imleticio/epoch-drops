@@ -1,0 +1,21 @@
+---
+// A figure set in ink dots (the app's DotMatrix), read out as its text.
+import { dotMatrixLayout } from "../lib/dotmatrix";
+
+interface Props {
+  text: string;
+  class?: string;
+}
+
+const { text, class: className } = Astro.props;
+const { width, height, dots } = dotMatrixLayout(text);
+---
+
+<svg
+  class:list={["block w-auto max-w-full self-start fill-ink", className]}
+  viewBox={`0 0 ${width} ${height}`}
+  role="img"
+  aria-label={text}
+>
+  {dots.map(({ x, y }) => <circle cx={x + 0.5} cy={y + 0.5} r="0.4" />)}
+</svg>

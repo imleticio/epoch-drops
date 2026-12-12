@@ -1,0 +1,61 @@
+---
+import { RECEIPTS, SETUP_TXS, type Tone } from "../lib/content";
+import { shortHash, txUrl } from "../lib/links";
+import SectionHead from "./SectionHead.astro";
+
+const DOT: Record<Tone, string> = {
+  amber: "bg-amber",
+  danger: "bg-danger",
+  violet: "bg-violet",
+  cyan: "bg-cyan",
+};
+---
+
+<section id="proof" class="scroll-mt-24 pt-32" aria-labelledby="proof-title">
+  <SectionHead
+    index="005"
+    eyebrow="Proof"
+    titleId="proof-title"
+    title="Every step, on preprod."
+  >
+    Made from the web app with a Lace wallet. Open any transaction on
+    Cardanoscan.
+  </SectionHead>
+
+  <ol
+    class="reveal m-0 list-none divide-y divide-line rounded-card bg-surface px-5 py-1 sm:px-7"
+  >
+    {
+      RECEIPTS.map((r) => (
+        <li class="grid grid-cols-[24px_1fr] items-center gap-x-5 gap-y-1 py-5 lg:grid-cols-[44px_140px_260px_1fr_auto]">
+          <span class:list={["size-3 rounded-full", DOT[r.tone]]} aria-hidden="true" />
+          <span class="text-[1.15rem] font-medium tracking-[-0.02em]">{r.step}</span>
+          <code class="col-start-2 lg:col-start-auto">{shortHash(r.hash)}</code>
+          <span class="col-start-2 text-[0.92rem] text-muted lg:col-start-auto">{r.what}</span>
+          <a class="col-start-2 lg:col-start-auto" href={txUrl(r.hash)}>
+            Cardanoscan ↗<span class="sr-only"> for {r.label}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ol>
+
+  <div class="reveal mt-6 px-1 text-[0.85rem] text-muted">
+    <p class="mt-0 mb-2">
+      The withdraw and close demos ran on two short test campaigns of 100
+      EPOCHTEST each. Their setup, on preprod too:
+    </p>
+    <ul class="m-0 flex list-none flex-wrap gap-x-6 gap-y-1 p-0">
+      {
+        SETUP_TXS.map((tx) => (
+          <li>
+            {tx.what}:{" "}
+            <a href={txUrl(tx.hash)}>
+              <code class="whitespace-nowrap text-cyan">{shortHash(tx.hash)}</code>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</section>

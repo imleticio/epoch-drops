@@ -1,0 +1,38 @@
+---
+// A nested panel of label/value rows, one tone step above its card (the app's
+// Rows in frontend/src/components/ui.tsx).
+export interface Row {
+  term: string;
+  value: string;
+  /** Show the value as a hash in mono. */
+  code?: boolean;
+  /** The value in the success accent, with a dot. */
+  live?: boolean;
+}
+
+interface Props {
+  rows: Row[];
+  class?: string;
+}
+
+const { rows, class: className } = Astro.props;
+---
+
+<dl
+  class:list={[
+    "my-3.5 divide-y divide-line rounded-panel bg-surface-2 px-5 py-0.5",
+    className,
+  ]}
+>
+  {
+    rows.map((row) => (
+      <div class="flex justify-between gap-4 py-3 text-[0.85rem]">
+        <dt class="text-muted">{row.term}</dt>
+        <dd class:list={["text-right font-semibold", row.live && "text-green"]}>
+          {row.live && <span aria-hidden="true">● </span>}
+          {row.code ? <code>{row.value}</code> : row.value}
+        </dd>
+      </div>
+    ))
+  }
+</dl>

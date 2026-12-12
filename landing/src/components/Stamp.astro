@@ -1,0 +1,51 @@
+---
+// A key-figure stamp: perforated paper around pastel art, labels top, a
+// figure (the slot) and tags at the foot.
+import type { StampTone } from "../lib/content";
+import StampArcs from "./StampArcs.astro";
+
+interface Props {
+  tone: StampTone;
+  left: string;
+  right: string;
+  foot: string[];
+  class?: string;
+  artClass?: string;
+}
+
+const { tone, left, right, foot, class: className, artClass } = Astro.props;
+const TONE: Record<StampTone, string> = {
+  lilac: "stamp-lilac",
+  violet: "stamp-violet",
+  lime: "stamp-lime",
+};
+---
+
+<div class:list={["stamp", className]}>
+  <div
+    class:list={[
+      "stamp-art grain relative flex h-full min-h-[250px] flex-col overflow-hidden rounded-[3px] px-4 pt-3.5 pb-3 text-ink",
+      TONE[tone],
+      artClass,
+    ]}
+  >
+    <StampArcs />
+    <span
+      class="flex justify-between font-mono text-[0.62rem] tracking-[0.12em] uppercase"
+      ><span>{left}</span><span>{right}</span></span
+    >
+    <slot />
+    <span
+      class="mt-auto flex flex-wrap gap-1 pt-3.5 font-mono text-[0.55rem] tracking-widest uppercase"
+      aria-hidden="true"
+    >
+      {
+        foot.map((tag) => (
+          <span class="border border-ink/30 bg-white/55 px-1.5 py-0.5">
+            {tag}
+          </span>
+        ))
+      }
+    </span>
+  </div>
+</div>

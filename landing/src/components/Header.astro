@@ -1,0 +1,52 @@
+---
+import { APP_URL } from "../lib/links";
+import Logo from "./Logo.astro";
+
+const NAV = [
+  ["problem", "Problem"],
+  ["how", "How it works"],
+  ["product", "Product"],
+  ["trust", "Security"],
+  ["proof", "Proof"],
+  ["team", "Team"],
+];
+---
+
+<header class="sticky top-0 z-30 bg-bg/88 backdrop-blur-md">
+  <div class="page flex h-18 items-center justify-between gap-4">
+    <a
+      href="#main"
+      class="flex items-center gap-2.5 font-semibold tracking-[-0.02em] text-fg no-underline"
+    >
+      <Logo />
+      Epoch Drops
+    </a>
+    <nav aria-label="Sections" class="hidden lg:block">
+      <ul class="flex gap-0.5 rounded-full bg-surface p-1">
+        {
+          NAV.map(([id, label]) => (
+            <li>
+              <a
+                href={`#${id}`}
+                class="block rounded-full px-4 py-2 text-[0.85rem] text-muted no-underline hover:bg-white/8 hover:text-fg"
+              >
+                {label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+    <a class="pill pill-primary pill-small" href={APP_URL}>Launch app</a>
+  </div>
+  <!-- The epoch edge: dots lit through the current preprod epoch (motion.ts). -->
+  <div class="pb-1.5" data-epoch-edge>
+    <svg
+      class="block h-[9px] w-full"
+      aria-hidden="true"
+      preserveAspectRatio="none"
+      data-dot-row
+      data-gap="7"
+      data-r="1.5"></svg>
+  </div>
+</header>

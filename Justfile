@@ -70,34 +70,59 @@ lint-frontend:
 frontend:
     @just -f frontend/Justfile dev
 
+# --- Landing (Astro + Tailwind CSS) ---
+# The product landing page; standalone, it reads nothing from the other
+# components.
+build-landing:
+    @echo '{{BOLD + CYAN}}▶ landing · building · Astro{{NORMAL}}'
+    @just -f landing/Justfile build
+
+test-landing:
+    @echo '{{BOLD + CYAN}}▶ landing · testing · astro check + Vitest{{NORMAL}}'
+    @just -f landing/Justfile test
+
+fmt-landing:
+    @echo '{{BOLD + CYAN}}▶ landing · formatting · Biome{{NORMAL}}'
+    @just -f landing/Justfile fmt
+
+lint-landing:
+    @echo '{{BOLD + CYAN}}▶ landing · linting · Biome{{NORMAL}}'
+    @just -f landing/Justfile lint
+
+# Start the landing page dev server (http://localhost:4321). Long-running, so
+# not part of the aggregates.
+landing:
+    @just -f landing/Justfile dev
+
 # --- Devnet (Yaci DevKit) ---
 test-integration:
     @echo '{{BOLD + CYAN}}▶ devnet · integration test · Yaci DevKit{{NORMAL}}'
     @just -f devnet/Justfile test
 
 # --- Aggregate tasks ---
-build: build-on-chain build-off-chain build-frontend
+build: build-on-chain build-off-chain build-frontend build-landing
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'
 
 # Build the blueprint first (consumers read ../blueprint/plutus.json), then run
 # each component's tests in role order. A fullstack `protocol` component is the
 # blueprint producer, so it builds and tests first.
-test: build-on-chain test-on-chain test-off-chain test-frontend test-integration
+test: build-on-chain test-on-chain test-off-chain test-frontend test-landing test-integration
     @echo '{{BOLD + BLACK + BG_GREEN}}  ✓  All tests passed  {{NORMAL}}'
 
-# Format every component in place: Aiken sources with `aiken fmt`, off-chain
-# and frontend TypeScript/JSON with Biome.
-fmt: fmt-on-chain fmt-off-chain fmt-frontend
+# Format every component in place: Aiken sources with `aiken fmt`, off-chain,
+# frontend and landing TypeScript/JSON with Biome.
+fmt: fmt-on-chain fmt-off-chain fmt-frontend fmt-landing
     @echo '{{BOLD + GREEN}}✓ Format complete{{NORMAL}}'
 
 # Check formatting and lint without writing (what CI runs).
-lint: lint-on-chain lint-off-chain lint-frontend
+lint: lint-on-chain lint-off-chain lint-frontend lint-landing
     @echo '{{BOLD + GREEN}}✓ Lint clean{{NORMAL}}'
 
 clean:
     just -f on-chain/Justfile clean
     just -f off-chain/Justfile clean
     just -f frontend/Justfile clean
+    just -f landing/Justfile clean
     just -f devnet/Justfile clean
     rm -f blueprint/plutus.json
     @echo '{{BOLD + GREEN}}✓ Clean complete{{NORMAL}}'

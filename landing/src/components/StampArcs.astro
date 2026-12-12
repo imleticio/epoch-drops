@@ -1,0 +1,36 @@
+---
+// Stamp art: halftone arcs from the bottom-right corner and a thin light
+// streak, clear of the text (drawn with the #halftone-dot pattern in Base).
+const ARCS = [
+  [70, 22],
+  [125, 16],
+  [175, 10],
+];
+const STREAKS: [string, number, number][] = [
+  ["var(--color-cyan)", 0.5, 0],
+  ["var(--color-danger)", 0.5, 3],
+  ["#ffffff", 1, 1.5],
+];
+---
+
+<svg
+  class="stamp-arcs absolute inset-0 z-0 size-full"
+  viewBox="0 0 320 260"
+  preserveAspectRatio="xMidYMid slice"
+  aria-hidden="true"
+>
+  <g fill="none" stroke="url(#halftone-dot)" opacity="0.7">
+    {ARCS.map(([r, w]) => <circle cx="330" cy="290" r={r} stroke-width={w} />)}
+  </g>
+  {
+    STREAKS.map(([color, opacity, d]) => (
+      <path
+        d={`M ${110 + d} 272 Q ${220 + d} ${196 + d} 334 ${172 + d}`}
+        fill="none"
+        style={`stroke: ${color}`}
+        stroke-opacity={opacity}
+        stroke-width="0.9"
+      />
+    ))
+  }
+</svg>

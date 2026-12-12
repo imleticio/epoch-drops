@@ -1,0 +1,67 @@
+---
+import DotMatrix from "./DotMatrix.astro";
+import SectionHead from "./SectionHead.astro";
+import Stamp from "./Stamp.astro";
+
+const GUARANTEES = [
+  [
+    "Fee in the contract",
+    "A campaign cannot exist unless creation pays at least ceil(total × 0.5%). One payment can’t back two campaigns.",
+  ],
+  [
+    "Bounded state",
+    "A fixed 512-byte bitmap records claims, so a campaign never grows too large to spend.",
+  ],
+  [
+    "Shared vectors",
+    "On-chain and off-chain code are checked byte for byte against the same golden test vectors.",
+  ],
+];
+---
+
+<section id="trust" class="scroll-mt-24 pt-32" aria-labelledby="trust-title">
+  <SectionHead
+    index="004"
+    eyebrow="Security"
+    titleId="trust-title"
+    title="No operator to trust."
+  >
+    The rules live in one Aiken validator. Nobody, including us, can move funds
+    anywhere but a beneficiary’s vesting position, or back to the creator after
+    the deadline.
+  </SectionHead>
+
+  <div class="grid gap-4 lg:grid-cols-[1.3fr_1fr]">
+    <div class="reveal rounded-card bg-surface p-6 sm:p-8">
+      <div class="grid gap-7 md:grid-cols-3">
+        {
+          GUARANTEES.map(([title, body]) => (
+            <div>
+              <h3 class="m-0 mb-1.5 text-[1.05rem] tracking-[-0.02em]">{title}</h3>
+              <p class="m-0 text-[0.9rem] text-muted">{body}</p>
+            </div>
+          ))
+        }
+      </div>
+      <p
+        class="mt-6 mb-0 rounded-panel bg-amber/10 px-5 py-4 text-[0.9rem] text-amber"
+      >
+        Honest caveat: the IOG contracts-library is pre-release and not yet
+        audited. Its version is pinned (v0.2.0).
+      </p>
+    </div>
+    <Stamp
+      tone="lime"
+      left="Threats"
+      right="Spec/ 016"
+      foot={["Aiken", "T1–T16"]}
+      class="reveal stamp-shadow"
+    >
+      <DotMatrix text="16" class="mt-7 mb-3 h-[72px]" />
+      <span class="text-[0.95rem] leading-[1.35] font-medium tracking-[-0.01em]">
+        threats in the spec, each covered by a test that must fail — forged
+        proofs, double claims, early close, stake-key capture…
+      </span>
+    </Stamp>
+  </div>
+</section>

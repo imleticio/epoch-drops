@@ -1,0 +1,52 @@
+---
+import { APP_URL, DOCS_URL } from "../lib/links";
+import ClaimPreview from "./ClaimPreview.astro";
+---
+
+<section
+  class="grain relative mt-3 flex flex-col overflow-hidden rounded-card p-6 lg:min-h-[680px] lg:justify-between lg:px-10 lg:pt-8 lg:pb-10"
+  aria-labelledby="hero-title"
+>
+  <div class="mesh-blue absolute inset-0 rotate-180" aria-hidden="true"></div>
+  <div class="halftone-fade absolute inset-0" aria-hidden="true"></div>
+  <div
+    class="absolute inset-0 bg-linear-to-t from-scrim to-transparent to-60%"
+    aria-hidden="true"
+  >
+  </div>
+  <p class="relative z-1 m-0">
+    <span
+      class="inline-flex items-center gap-2.5 rounded-full bg-stamp-paper px-3 py-[7px] font-mono text-[0.72rem] tracking-[0.12em] text-ink uppercase"
+    >
+      <i class="size-[7px] rounded-full bg-mesh-emerald" aria-hidden="true"></i>
+      Live on Cardano preprod
+    </span>
+  </p>
+
+  <div
+    class="relative z-1 mt-40 grid items-end gap-8 lg:mt-0 lg:grid-cols-[1.35fr_1fr] lg:gap-14"
+  >
+    <h1
+      id="hero-title"
+      class="m-0 max-w-[11ch] text-[3.25rem] leading-[0.95] lg:text-7xl xl:text-8xl"
+    >
+      Rewards that arrive over time.
+    </h1>
+    <div>
+      <p class="mt-0 mb-6 max-w-md text-lg leading-normal">
+        Reward campaigns for Cardano with linear vesting built in. Upload <code
+          class="whitespace-nowrap">address,amount</code
+        >, deposit the tokens, and every claim lands in a vesting position. No
+        operator holds the funds.
+      </p>
+      <div class="flex flex-wrap gap-2.5">
+        <a class="pill pill-primary" href={APP_URL}>Launch app</a>
+        <a class="pill" href={DOCS_URL}>Read the docs</a>
+      </div>
+    </div>
+  </div>
+
+  <ClaimPreview
+    class="relative z-2 mt-8 lg:absolute lg:top-8 lg:right-10 lg:mt-0 lg:w-[380px]"
+  />
+</section>

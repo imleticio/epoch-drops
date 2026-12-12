@@ -1,0 +1,53 @@
+---
+import "../styles/global.css";
+
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#0a0a0a" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Scroll reveals hide content only when this script can show it again. -->
+    <script is:inline>
+      document.documentElement.classList.add("js");
+    </script>
+  </head>
+  <body>
+    <a
+      href="#main"
+      class="pill pill-primary fixed top-3 left-4 z-60 -translate-y-24 focus:translate-y-0"
+      >Skip to content</a
+    >
+    <!-- The halftone dot every stamp's arcs are drawn with. -->
+    <svg width="0" height="0" class="absolute" aria-hidden="true" focusable="false">
+      <defs>
+        <pattern
+          id="halftone-dot"
+          width="4.5"
+          height="4.5"
+          patternUnits="userSpaceOnUse"
+        >
+          <circle cx="2.25" cy="2.25" r="0.95" fill="#ffffff"></circle>
+        </pattern>
+      </defs>
+    </svg>
+    <slot />
+    <script>
+      import "../scripts/motion";
+    </script>
+  </body>
+</html>

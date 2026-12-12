@@ -1,0 +1,80 @@
+---
+import { SOURCES, STATS } from "../lib/content";
+import DotMatrix from "./DotMatrix.astro";
+import SectionHead from "./SectionHead.astro";
+import Stamp from "./Stamp.astro";
+
+// The sheet's stamps sit slightly askew, as if laid by hand.
+const TILT = [
+  "-rotate-2",
+  "rotate-[1.5deg] md:translate-y-[18px]",
+  "-rotate-1",
+  "rotate-2 md:translate-y-3",
+];
+// Each stamp lands a beat after the one before it.
+const DELAY = ["", "delay-90", "delay-180", "delay-270"];
+---
+
+<section id="problem" class="scroll-mt-24 pt-32" aria-labelledby="problem-title">
+  <SectionHead
+    index="001"
+    eyebrow="The problem"
+    titleId="problem-title"
+    title="The day-one dump, measured."
+  >
+    When a whole allocation lands in wallets at once, much of it is sold
+    straight away. The community you meant to reward watches the reward lose
+    value.
+  </SectionHead>
+
+  <ul class="m-0 grid list-none gap-7 p-0 sm:grid-cols-2 lg:grid-cols-4">
+    {
+      STATS.map((stat, i) => (
+        <li class:list={["land stamp-shadow", TILT[i], DELAY[i]]}>
+          <Stamp
+            tone={stat.tone}
+            left={stat.left}
+            right={stat.right}
+            foot={stat.foot}
+          >
+            <DotMatrix text={stat.figure} class="mt-7 mb-3 h-[52px]" />
+            <span class="text-[0.95rem] leading-[1.35] font-medium tracking-[-0.01em]">
+              {stat.caption}
+            </span>
+          </Stamp>
+        </li>
+      ))
+    }
+  </ul>
+
+  <ol
+    class="reveal m-0 mt-14 grid list-none gap-4 p-0 text-[0.78rem] text-muted sm:grid-cols-2 lg:grid-cols-4 lg:gap-7"
+    aria-label="Sources"
+  >
+    {
+      SOURCES.map((source) => (
+        <li>
+          {source.href ? (
+            <a href={source.href} class="text-muted decoration-muted/40 hover:decoration-muted">
+              {source.text}
+            </a>
+          ) : (
+            source.text
+          )}
+        </li>
+      ))
+    }
+  </ol>
+
+  <div
+    class="reveal mt-10 flex flex-col items-start gap-6 rounded-panel bg-surface px-7 py-6 lg:flex-row lg:items-center lg:justify-between lg:gap-8"
+  >
+    <p class="m-0 max-w-[52rem] text-[1.1rem]">
+      Vesting today means writing and auditing your own contracts, or trusting
+      an operator to release on time. <strong class="font-medium"
+        >Epoch Drops makes it the default.</strong
+      >
+    </p>
+    <a class="pill shrink-0" href="#how">See how it works</a>
+  </div>
+</section>

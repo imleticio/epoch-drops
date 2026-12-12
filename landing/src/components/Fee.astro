@@ -1,0 +1,45 @@
+---
+import Rows from "./Rows.astro";
+import Stamp from "./Stamp.astro";
+---
+
+<section id="fee" class="scroll-mt-24 pt-32" aria-labelledby="fee-title">
+  <div class="grid items-center gap-14 lg:grid-cols-[360px_1fr]">
+    <Stamp
+      tone="violet"
+      left="Platform fee"
+      right="Bps/ 050"
+      foot={["On-chain", "Create"]}
+      class="reveal stamp-shadow mx-auto w-full max-w-[360px] -rotate-2"
+      artClass="min-h-[300px]"
+    >
+      <span
+        class="mt-9 mb-2 text-[5.5rem] leading-none font-medium tracking-[-0.05em]"
+        >0.5%</span
+      >
+      <span class="text-[0.95rem] leading-[1.35] font-medium tracking-[-0.01em]">
+        per campaign, in the reward token
+      </span>
+    </Stamp>
+    <div class="reveal">
+      <span class="mb-4 block font-mono text-[0.8rem] text-muted"
+        >006 — Pricing</span
+      >
+      <h2 id="fee-title" class="m-0 text-[2.4rem] leading-none lg:text-[3.5rem]">
+        One fee. Checked by the contract.
+      </h2>
+      <p class="mt-4 max-w-xl text-[1.1rem] text-muted">
+        Paid on top of the deposit, so every recipient gets the full amount on
+        the list. There is no off-chain invoice to skip.
+      </p>
+      <Rows
+        class="mt-6 max-w-xl"
+        rows={[
+          { term: "Campaign total (illustrative)", value: "10,000,000" },
+          { term: "Platform fee (0.5%)", value: "50,000" },
+          { term: "Creator deposits in total", value: "10,050,000" },
+        ]}
+      />
+    </div>
+  </div>
+</section>

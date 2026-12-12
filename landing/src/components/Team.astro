@@ -1,0 +1,34 @@
+---
+import { TEAM } from "../lib/content";
+import Identicon from "./Identicon.astro";
+import SectionHead from "./SectionHead.astro";
+---
+
+<section id="team" class="scroll-mt-24 pt-32" aria-labelledby="team-title">
+  <SectionHead
+    index="007"
+    eyebrow="Team"
+    titleId="team-title"
+    title="Two builders."
+  >
+    One on each side of the transaction.
+  </SectionHead>
+
+  <div class="grid gap-4 lg:grid-cols-2">
+    {
+      TEAM.map((member) => (
+        <article class="reveal flex flex-wrap items-center gap-5.5 rounded-panel bg-surface p-6">
+          <Identicon seed={member.github} />
+          <div>
+            <h3 class="m-0 text-[1.75rem]">{member.name}</h3>
+            <p class="mt-0.5 mb-0 text-muted">{member.role}</p>
+          </div>
+          <a class="pill pill-small sm:ml-auto" href={`https://github.com/${member.github}`}>
+            @{member.github}
+            <span class="sr-only"> on GitHub</span>
+          </a>
+        </article>
+      ))
+    }
+  </div>
+</section>
