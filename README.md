@@ -258,17 +258,38 @@ just -f off-chain/Justfile deploy-info --platform <addr_test1…>   # or set PLA
 | Vesting script address | [`addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq`](https://preprod.cardanoscan.io/address/addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq) |
 | Platform fee address | [`addr_test1qrsymkftlqnekwm9490kfge46hj72dv3efutfxsazr0tqcpn0h4t7qv6s6huge5dcm9yxhk4vgwvqg8k3uffk5uxyyaqalfpqu`](https://preprod.cardanoscan.io/address/addr_test1qrsymkftlqnekwm9490kfge46hj72dv3efutfxsazr0tqcpn0h4t7qv6s6huge5dcm9yxhk4vgwvqg8k3uffk5uxyyaqalfpqu) |
 | Platform fee | 0.5% (`fee_bps = 50`), paid in the reward token at Create |
+| Demo test-token mint tx | [`9d08affeeb1faeffb49b800b9dfcfab87243b2cadad668ad3727024391b3c939`](https://preprod.cardanoscan.io/transaction/9d08affeeb1faeffb49b800b9dfcfab87243b2cadad668ad3727024391b3c939) |
 | Demo Create tx | [`7055a67e5a80c658d7f06de7cb1cb5d9d31b9f64d5126d6939d921e6ee416043`](https://preprod.cardanoscan.io/transaction/7055a67e5a80c658d7f06de7cb1cb5d9d31b9f64d5126d6939d921e6ee416043) |
 | Demo Claim tx | [`193576791fa8fa230fa1f367880e08cc8ee912df00b19c414ddc48c2d9d6c812`](https://preprod.cardanoscan.io/transaction/193576791fa8fa230fa1f367880e08cc8ee912df00b19c414ddc48c2d9d6c812) |
+| Demo Withdraw tx (partial, 56 of 100) | [`ed69ddddafa59d3ce9ce245af28a3a6eae80075fc8061279be2929bcc9ddb655`](https://preprod.cardanoscan.io/transaction/ed69ddddafa59d3ce9ce245af28a3a6eae80075fc8061279be2929bcc9ddb655) |
+| Demo Withdraw tx (final, 44) | [`b65786ac701367f8c41648bf85d5fae461449c91d161a8988e7e498d8d34d1d8`](https://preprod.cardanoscan.io/transaction/b65786ac701367f8c41648bf85d5fae461449c91d161a8988e7e498d8d34d1d8) |
+| Demo Close tx | [`9173c82a901c0987114ed7895724206efcb588d117adee9cda2eba66f2da00c5`](https://preprod.cardanoscan.io/transaction/9173c82a901c0987114ed7895724206efcb588d117adee9cda2eba66f2da00c5) |
 | Hosted frontend URL | TBD |
 
-The demo Create locked 1,500 EPOCHTEST (a test token minted with
-`mint-test-token`) for 2 beneficiaries at the campaign address, minted the
-campaign NFT under policy `e87a1ac5…`, and paid the 0.5% fee (8 EPOCHTEST,
+The demo mint created 1,000,000,000 EPOCHTEST, a test token, with
+`mint-test-token`. The demo Create locked 1,500 EPOCHTEST for 2 beneficiaries
+at the campaign address, minted the campaign NFT under policy `e87a1ac5…`, and paid the 0.5% fee (8 EPOCHTEST,
 `ceil(7.5)`) to the platform address. The demo Claim moved one beneficiary's
 500 EPOCHTEST into a vesting UTxO at the vesting script address (no stake
 credential, inline `VestingDatum`) and left 1,000 EPOCHTEST plus the NFT in
 the campaign continuation at the same campaign address.
+
+The demo Withdraw and Close come from two separate short test campaigns of 100
+EPOCHTEST each, not the Create above. For the Withdraw, a Claim
+([`bbd0153a…`](https://preprod.cardanoscan.io/transaction/bbd0153a8a887ab602647d78fe49b26143cbd32809a172ab58d94841fed7d752))
+on campaign NFT `e0d843bf…` moved its 100 EPOCHTEST into vesting with a
+10-minute window; the partial Withdraw then took the 56 EPOCHTEST released so
+far to the beneficiary's wallet and left the remaining 44 locked in a vesting
+continuation at the same vesting script address (no stake credential, inline
+datum), accepted by the contracts-library vesting validator. The final Withdraw
+then spent that vesting continuation (`ed69dddd…#0`) and sent the last 44
+EPOCHTEST to the beneficiary, with no new continuation since nothing remained
+locked. The Close targeted
+a different campaign, created in
+[`fe7905b6…`](https://preprod.cardanoscan.io/transaction/fe7905b6fa76943d321c4ba1c19ab255084098ecdb845088c0106591cdf0ead6)
+(NFT `ae430575…`), whose 100 EPOCHTEST nobody claimed: after its claim deadline
+it burned that NFT (-1 under policy `e87a1ac5…`) and returned the 100 to the
+owner. All six transactions in the table were made from the web app with Lace.
 
 ## Limitations and roadmap
 
