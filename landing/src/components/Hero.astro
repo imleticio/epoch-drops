@@ -1,0 +1,159 @@
+---
+// The hero: "vest." fills like a vesting position over dither waves, the app
+// shot tilted underneath. Without motion the word holds a 56% fill.
+import { APP_URL } from "../lib/links";
+import { fillClip } from "../lib/scenes";
+import DotMatrix from "./DotMatrix.astro";
+import ProductShot from "./ProductShot.astro";
+
+const LEVEL = 56;
+// Decorative rings drifting around the title: [left %, top px, size px, tone,
+// filled, delay s].
+const FLOATERS: [number, number, number, string, boolean, number][] = [
+  [12, 160, 16, "amber", true, 0],
+  [84, 120, 12, "stamp-pink", false, -4],
+  [22, 520, 8, "cyan", false, -7],
+  [76, 470, 18, "green", true, -2],
+  [6, 400, 6, "violet", false, -9],
+  [92, 330, 8, "fg", false, -11],
+];
+---
+
+<section
+  class="relative overflow-hidden pt-20 text-center lg:pt-30"
+  aria-labelledby="hero-title"
+>
+  <div class="pointer-events-none absolute inset-0" aria-hidden="true">
+    {
+      FLOATERS.map(([left, top, size, tone, filled, delay]) => (
+        <i
+          class="floater"
+          style={`left:${left}%;top:${top}px;width:${size}px;height:${size}px;color:var(--color-${tone});animation-delay:${delay}s;${filled ? "background:color-mix(in srgb,currentColor 22%,transparent)" : ""}`}
+        />
+      ))
+    }
+  </div>
+  <div class="hero-copy page relative" data-scrub="page">
+    <p class="mt-0 mb-6.5 text-[1.3rem] leading-[1.3]">
+      Reward campaigns for Cardano.<br /><span class="text-muted"
+        >Vesting built in, so nobody dumps day one.</span
+      >
+    </p>
+    <h1
+      id="hero-title"
+      class="m-0 text-[clamp(4rem,12vw,9.375rem)] leading-[0.9] font-semibold tracking-[-0.06em]"
+    >
+      Airdrops that <span
+        class="fill"
+        style={`--clip:${fillClip(LEVEL)}%`}
+        data-fill
+        ><span class="text-surface-3">vest.</span><span
+          class="wet"
+          aria-hidden="true">vest.</span
+        ><span class="lvl" aria-hidden="true"
+          ><span data-lvl><DotMatrix text={`${LEVEL}%`} tone="fg" class="h-7.5" /></span
+          >released</span
+        ></span
+      >
+    </h1>
+    <p class="mx-auto mt-7.5 mb-8.5 max-w-[35rem] text-[1.2rem] text-muted">
+      Upload <code class="text-base whitespace-nowrap">address,amount</code>,
+      deposit the tokens, and every claim lands in a linear vesting position in
+      the holder’s name. No operator holds the funds.
+    </p>
+    <div class="flex flex-wrap justify-center gap-2.5">
+      <a class="pill pill-primary" href={APP_URL}
+        >Launch app<span class="tokens" aria-hidden="true"
+          ><i class="bg-amber"></i><i class="bg-stamp-pink"></i><i
+            class="bg-cyan"></i></span
+        ></a
+      >
+      <a class="pill bg-surface-2 hover:bg-surface-3" href="#theatre"
+        >Watch it work ↓</a
+      >
+    </div>
+  </div>
+  <canvas
+    class="waves -mt-10 block h-55 w-full [image-rendering:pixelated]"
+    data-dither
+    data-scrub="page"
+    aria-hidden="true"></canvas>
+</section>
+<ProductShot />
+
+<style>
+  /* As the first viewport scrolls by (--exit, global.css), the copy drifts up
+     and fades a little, and the waves sink at their own, slower pace. */
+  .hero-copy {
+    /* Above the waves, which their translate lifts into their own layer. */
+    z-index: 1;
+    opacity: calc(1 - 0.5 * var(--exit));
+    translate: 0 calc(-60px * var(--exit));
+  }
+  .waves {
+    translate: 0 calc(48px * var(--exit));
+  }
+  .floater {
+    position: absolute;
+    border: 1.5px solid currentColor;
+    border-radius: 9999px;
+    animation: var(--animate-float);
+  }
+  .fill {
+    position: relative;
+    display: inline-block;
+  }
+  .wet {
+    position: absolute;
+    inset: 0;
+    color: transparent;
+    background: linear-gradient(
+      180deg,
+      var(--color-cyan),
+      var(--color-violet) 55%,
+      var(--color-magenta)
+    );
+    background-clip: text;
+    -webkit-background-clip: text;
+    clip-path: inset(var(--clip, 100%) 0 0 0);
+  }
+  .lvl {
+    position: absolute;
+    top: 16px;
+    right: -118px;
+    display: none;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    font: 0.75rem var(--font-mono);
+    letter-spacing: 0;
+    color: var(--color-muted);
+  }
+  @media (min-width: 64rem) {
+    .lvl {
+      display: flex;
+    }
+  }
+</style>
+
+<script>
+  import { fillClip } from "../lib/scenes";
+  import "../scripts/dither";
+  import { every, reduced, setDots } from "../scripts/runtime";
+
+  // "vest." fills from 0 to 100% and starts over, like a position vesting.
+  const fill = document.querySelector<HTMLElement>("[data-fill]");
+  const dots = document.querySelector<SVGSVGElement>("[data-lvl] svg");
+  if (fill && dots && !reduced) {
+    let level = 0;
+    const set = () => {
+      fill.style.setProperty("--clip", `${fillClip(level)}%`);
+      setDots(dots, `${Math.round(level)}%`);
+    };
+    set();
+    every(fill, 120, () => {
+      level = level >= 100 ? 0 : level + 0.5;
+      set();
+    });
+  }
+</script>

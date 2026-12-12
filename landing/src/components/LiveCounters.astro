@@ -1,0 +1,82 @@
+---
+// A simulated campaign streaming to its holders, labelled as simulated.
+import { DEMO } from "../lib/content";
+
+const SECONDS = DEMO.vestDays * 86_400;
+const rate = DEMO.total / SECONDS;
+const total = DEMO.total.toLocaleString("en-US");
+---
+
+<section
+  id="live"
+  class="page scroll-mt-24 pt-section"
+  aria-labelledby="live-title"
+>
+  <div
+    class="mesh-blue grain relative grid items-end gap-7 overflow-hidden rounded-[2.5rem] p-8 text-white md:grid-cols-[1.2fr_1fr_1fr] lg:p-14"
+    data-live
+    data-rate={rate}
+    data-reveal="rise"
+    style="--i:0"
+  >
+    <h2 id="live-title" class="sr-only">A campaign, streaming</h2>
+    <div class="relative z-1">
+      <div class="lbl">Released to holders · this page</div>
+      <div class="num"><span data-released>0.000000</span> <small>{DEMO.token}</small></div>
+    </div>
+    <div class="relative z-1">
+      <div class="lbl">Still locked</div>
+      <div class="num"><span data-locked>{total}.00</span></div>
+    </div>
+    <div class="relative z-1">
+      <div class="lbl">Per second</div>
+      <div class="num">{rate.toFixed(4)} <small>/ s</small></div>
+    </div>
+    <p class="relative z-1 m-0 font-mono text-xs opacity-85 md:col-span-3">
+      Simulated: a {total}-token campaign vesting linearly over {DEMO.vestDays} days
+      releases {total} ÷ {SECONDS.toLocaleString("en-US")} s ≈ {rate.toFixed(4)} tokens
+      every second.
+    </p>
+  </div>
+</section>
+
+<style>
+  .lbl {
+    font: 0.75rem var(--font-mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    opacity: 0.9;
+  }
+  .num {
+    margin-top: 10px;
+    font-size: clamp(2.25rem, 4.5vw, 3.625rem);
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+  }
+  .num small {
+    font-size: 1.25rem;
+    letter-spacing: 0;
+    opacity: 0.85;
+  }
+</style>
+
+<script>
+  import { DEMO } from "../lib/content";
+  import { every, fmt, reduced } from "../scripts/runtime";
+
+  // Counts up from when the page opened (not chain data: labelled simulated).
+  const live = document.querySelector<HTMLElement>("[data-live]");
+  const released = live?.querySelector("[data-released]");
+  const locked = live?.querySelector("[data-locked]");
+  if (live && released && locked && !reduced) {
+    const rate = Number(live.dataset.rate);
+    const start = Date.now();
+    every(live, 50, () => {
+      const r = ((Date.now() - start) / 1000) * rate;
+      released.textContent = fmt(r, 6);
+      locked.textContent = fmt(DEMO.total - r, 2);
+    });
+  }
+</script>

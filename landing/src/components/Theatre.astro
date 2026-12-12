@@ -1,0 +1,917 @@
+---
+// The product theatre: one simulated campaign in five chapters (upload, root,
+// claim, vest, close), auto-playing in an app window. The server renders each
+// scene's end state; the script replays it. Without the script every scene is
+// listed in order; under reduced motion the tabs switch between end states.
+import {
+  APP_TABS,
+  CHAPTERS,
+  DEMO,
+  DEMO_ROOT,
+  DEMO_ROWS,
+  type Mesh,
+  SCRIPT_HASH,
+} from "../lib/content";
+import { claimBits, merkleTree, vestDot } from "../lib/scenes";
+import DotMatrix from "./DotMatrix.astro";
+import Identicon from "./Identicon.astro";
+import Rows from "./Rows.astro";
+import SectionHead from "./SectionHead.astro";
+import Stamp from "./Stamp.astro";
+import TrafficLights from "./TrafficLights.astro";
+
+const MESH: Record<Mesh, string> = {
+  teal: "mesh-teal",
+  peach: "mesh-peach",
+  blue: "mesh-blue",
+};
+const BACKDROPS: Mesh[] = ["teal", "blue", "peach"];
+const fmt = (n: number, digits = 0) =>
+  n.toLocaleString("en-US", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+const pad = (i: number) => String(i + 1).padStart(2, "0");
+
+const tree = merkleTree();
+const bits = claimBits(256);
+const recovered = Math.round(
+  (bits.filter((claimed) => !claimed).length / bits.length) * DEMO.total,
+);
+const share = DEMO.released / DEMO.allocation;
+const campaign = `${SCRIPT_HASH.slice(0, 6)}…${SCRIPT_HASH.slice(-6)}`;
+---
+
+<section
+  id="theatre"
+  class="page scroll-mt-24 pt-section"
+  aria-labelledby="theatre-title"
+>
+  <SectionHead
+    eyebrow="The product, playing"
+    titleId="theatre-title"
+    title="From a spreadsheet to"
+    accent="a vesting position."
+  >
+    Five chapters, one campaign. Pick a chapter or let it play.
+  </SectionHead>
+
+  <div class="grid items-start gap-10 lg:grid-cols-[380px_1fr]" data-theatre>
+    <div>
+      <div class="mb-4 ml-5.5 flex items-center gap-5">
+        <p class="counter" aria-hidden="true">
+          <b data-count>01</b>/ {pad(CHAPTERS.length - 1)}
+        </p>
+        <!-- Pauses every animation on the page; hidden when nothing moves. -->
+        <button
+          type="button"
+          class="pill size-11 p-0"
+          aria-pressed="false"
+          aria-label="Pause animations"
+          data-pause
+          hidden
+        >
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 14 14"
+            class="fill-fg"
+            aria-hidden="true"
+          >
+            <g data-icon="pause">
+              <rect x="2" y="1" width="3.5" height="12" rx="1"></rect>
+              <rect x="8.5" y="1" width="3.5" height="12" rx="1"></rect>
+            </g>
+            <path data-icon="play" d="M3 1.5v11l9-5.5z" display="none"></path>
+          </svg>
+        </button>
+      </div>
+      <div
+        role="tablist"
+        aria-label="Chapters"
+        aria-orientation="vertical"
+        class="chap"
+      >
+        {
+          CHAPTERS.map((chapter, i) => (
+            <button
+              type="button"
+              role="tab"
+              id={`tab-${i}`}
+              aria-controls={`scene-${i}`}
+              aria-selected={i === 0 ? "true" : "false"}
+              tabindex={i === 0 ? 0 : -1}
+            >
+              <span class="num">{pad(i)}</span>
+              <b>{chapter.title}</b>
+              <span class="t">{chapter.body}</span>
+              <span class="prog" aria-hidden="true">
+                <i />
+              </span>
+            </button>
+          ))
+        }
+      </div>
+    </div>
+
+    <div class="stage">
+      {
+        BACKDROPS.map((mesh, k) => (
+          <div
+            class:list={["bgm grain", MESH[mesh]]}
+            data-bg={mesh}
+            style={k === 0 ? undefined : "opacity:0"}
+          />
+        ))
+      }
+      <div class="win">
+        <div class="wbar" aria-hidden="true">
+          <TrafficLights />
+          <span class="ml-1">Epoch Drops · Preprod · simulated</span>
+          <span class="apptabs" data-wtabs>
+            {APP_TABS.map((tab, i) => <span class:list={[i === 0 && "on"]}>{tab}</span>)}
+          </span>
+        </div>
+
+        <div
+          class="scene on"
+          id="scene-0"
+          role="tabpanel"
+          aria-labelledby="tab-0"
+          tabindex="0"
+        >
+          <h3>Who gets the drop</h3>
+          <p class="s">Drop a CSV of address,amount rows.</p>
+          <div class="drop" data-drop aria-hidden="true">
+            <span class="file" data-file
+              >rewards.csv · {fmt(DEMO.beneficiaries)} rows</span
+            >
+            <span data-drop-text>rewards.csv · parsed</span>
+          </div>
+          <div class="tbl" data-tbl>
+            {
+              DEMO_ROWS.map(([address, amount]) => (
+                <div class="r in">
+                  <span class="id">
+                    <Identicon seed={address} size={22} />
+                  </span>
+                  <code>{address}</code>
+                  <span>{fmt(amount)}</span>
+                </div>
+              ))
+            }
+            <div class="r in">
+              <span></span>
+              <code class="text-muted"
+                >+ {fmt(DEMO.beneficiaries - DEMO_ROWS.length)} more rows</code
+              >
+              <span class="text-muted">…</span>
+            </div>
+          </div>
+          <div class="tot">
+            <span><b data-rcount>{fmt(DEMO.beneficiaries)}</b> beneficiaries</span>
+            <span><b data-rsum>{fmt(DEMO.total)}</b> {DEMO.token}</span>
+            <span><b>0</b> issues</span>
+          </div>
+        </div>
+
+        <div
+          class="scene"
+          id="scene-1"
+          role="tabpanel"
+          aria-labelledby="tab-1"
+          tabindex="0"
+        >
+          <h3>One root, on-chain</h3>
+          <p class="s">
+            {fmt(DEMO.beneficiaries)} leaves hash up {DEMO.levels} levels into 32
+            bytes.
+          </p>
+          <svg class="mtree" viewBox="0 0 720 230" aria-hidden="true" data-tree>
+            {
+              tree.edges.map((e) => (
+                <line x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} />
+              ))
+            }
+            {
+              tree.nodes.map((n) => (
+                <circle
+                  cx={n.x}
+                  cy={n.y}
+                  r={n.level === 4 ? 10 : 6}
+                  class={n.level === 4 ? "top" : "lit"}
+                  data-level={n.level}
+                />
+              ))
+            }
+            <text x="8" y="226">
+              leaf(index, beneficiary, amount) × {fmt(DEMO.beneficiaries)}
+            </text>
+          </svg>
+          <div class="rootbox">
+            <div class="rootcode">
+              <span class="text-[0.8rem] text-muted">Merkle root · 32 bytes</span>
+              <code data-root>{DEMO_ROOT}</code>
+            </div>
+            <div class="pop in" data-pop>
+              <Stamp
+                tone="violet"
+                left="0.5% fee"
+                right="Needed/ 001"
+                foot={["Create", "Preprod"]}
+                artClass="min-h-0"
+              >
+                <DotMatrix text={fmt(DEMO.total + DEMO.fee)} class="mt-2 mb-1 h-8.5" />
+                <span class="text-xs">
+                  {fmt(DEMO.total)} + {fmt(DEMO.fee)} fee
+                </span>
+              </Stamp>
+            </div>
+          </div>
+        </div>
+
+        <div
+          class="scene"
+          id="scene-2"
+          role="tabpanel"
+          aria-labelledby="tab-2"
+          tabindex="0"
+        >
+          <div class="claimwrap">
+            <div class="ccard">
+              <span class="absolute top-5.5 right-5.5 font-mono text-xs text-muted"
+                >002</span
+              >
+              <h3 class="text-[1.4rem]">Claim your share</h3>
+              <p class="s mb-0">Campaign <code>{campaign}</code></p>
+              <Rows
+                rows={[
+                  { term: "Allocation", value: `${DEMO.allocation} ${DEMO.token}` },
+                  { term: "Lands in", value: "Linear vesting, your name" },
+                  {
+                    term: "Status",
+                    value: "In vesting",
+                    live: true,
+                    id: "claim-status",
+                  },
+                ]}
+              />
+              <div class="fbtn done" data-cbtn>✓ Claimed</div>
+              <p class="s mt-3 mb-0 text-xs">
+                Proof · <span data-sibn>{DEMO.levels}</span>/{DEMO.levels} siblings
+              </p>
+              <div class="sibs" data-sibs aria-hidden="true">
+                {Array.from({ length: DEMO.levels }, () => <i class="ok" />)}
+              </div>
+            </div>
+            <div class="vault mesh-blue grain">
+              <div class="mesh-scrim absolute inset-0 z-0"></div>
+              <span class="lock">Vesting UTxO · your name</span>
+              <h4 data-vault>
+                {`${DEMO.allocation} ${DEMO.token}, vesting to ${DEMO.vestTo}`}
+              </h4>
+              <span class="coin" data-coin aria-hidden="true">{DEMO.allocation}</span>
+            </div>
+          </div>
+        </div>
+
+        <div
+          class="scene"
+          id="scene-3"
+          role="tabpanel"
+          aria-labelledby="tab-3"
+          tabindex="0"
+        >
+          <h3>Your position</h3>
+          <p class="s">
+            {`${DEMO.allocation} ${DEMO.token} · ${DEMO.vestFrom} → ${DEMO.vestTo} · linear`}
+          </p>
+          <div class="big">
+            <span data-vdm
+              ><DotMatrix text={DEMO.released.toFixed(4)} tone="fg" class="h-18.5" /></span
+            >
+            <span>{DEMO.token} withdrawable</span>
+          </div>
+          <div class="vsched" data-vsched aria-hidden="true">
+            {
+              Array.from({ length: 160 }, (_, i) => {
+                const tone = vestDot(i % 40, 40, share);
+                return (
+                  <i style={tone ? `background:var(--color-${tone})` : undefined} />
+                );
+              })
+            }
+          </div>
+          <div class="vlegend">
+            <span>Start <b>{DEMO.vestFrom}</b></span>
+            <span>Now <b data-vpct>{(share * 100).toFixed(1)}%</b></span>
+            <span>Fully vested <b>{DEMO.vestTo}</b></span>
+          </div>
+          <div class="splits">
+            <div><span>Released</span><b data-vrel>{fmt(DEMO.released, 2)}</b></div>
+            <div><span>Withdrawn</span><b>0</b></div>
+            <div>
+              <span>Still locked</span><b data-vlock
+                >{fmt(DEMO.allocation - DEMO.released, 2)}</b
+              >
+            </div>
+          </div>
+        </div>
+
+        <div
+          class="scene"
+          id="scene-4"
+          role="tabpanel"
+          aria-labelledby="tab-4"
+          tabindex="0"
+        >
+          <h3>Close after the deadline</h3>
+          <p class="s">
+            Unclaimed allocations return to the creator. The campaign NFT is
+            burned.
+          </p>
+          <div class="closegrid">
+            <div class="bm" data-bm aria-hidden="true">
+              {bits.map((claimed) => <i class={claimed ? "c" : "gone"} />)}
+            </div>
+            <div>
+              <span class="text-[0.8rem] text-muted">Claim deadline in</span>
+              <div class="cd" data-cd>00:00</div>
+              <div class="burn burned" data-burn>
+                <span class="nft mesh-peach grain"></span>
+                <div>
+                  <b class="font-medium">Campaign NFT</b>
+                  <div class="text-[0.8rem] text-muted" data-burn-text>
+                    Burned · campaign closed
+                  </div>
+                </div>
+              </div>
+              <div class="burn">
+                <div>
+                  <span class="text-[0.8rem] text-muted">Recovered by the creator</span>
+                  <div class="rec" data-rec>{fmt(recovered)} {DEMO.token}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<style>
+  .counter {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0;
+    font: 500 0.95rem var(--font-mono);
+    color: var(--color-muted);
+  }
+  .counter b {
+    font: 500 3.375rem var(--font-sans);
+    letter-spacing: -0.05em;
+    color: var(--color-fg);
+  }
+  .chap {
+    display: grid;
+    gap: 8px;
+  }
+  .chap button {
+    display: grid;
+    grid-template-columns: 52px 1fr;
+    gap: 4px 14px;
+    width: 100%;
+    padding: 20px 22px;
+    border-radius: var(--radius-panel);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.2s;
+  }
+  .chap button:hover,
+  .chap button[aria-selected="true"] {
+    background: var(--color-surface);
+  }
+  .num {
+    grid-row: span 2;
+    padding-top: 4px;
+    font: 500 0.95rem var(--font-mono);
+    color: var(--color-muted);
+  }
+  [aria-selected="true"] .num {
+    color: var(--color-fg);
+  }
+  .chap b {
+    font-size: 1.375rem;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+  }
+  .t,
+  .prog {
+    display: none;
+  }
+  .t {
+    font-size: 0.95rem;
+    color: var(--color-muted);
+  }
+  [aria-selected="true"] .t {
+    display: block;
+  }
+  .prog {
+    grid-column: 2;
+    height: 3px;
+    margin-top: 10px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--color-surface-3);
+  }
+  [aria-selected="true"] .prog {
+    display: block;
+  }
+  .prog i {
+    display: block;
+    width: 0;
+    height: 100%;
+    background: linear-gradient(90deg, var(--color-violet), var(--color-cyan));
+  }
+
+  /* The stage: a mesh backdrop behind the app window. */
+  .stage {
+    position: relative;
+    padding: 1.25rem;
+    overflow: hidden;
+    border-radius: 2.25rem;
+  }
+  .bgm {
+    position: absolute;
+    inset: 0;
+    transition: opacity 0.8s;
+  }
+  .win {
+    position: relative;
+    z-index: 1;
+    overflow: hidden;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-card);
+    background: var(--color-bg);
+  }
+  .wbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--color-line);
+    font: 0.75rem var(--font-mono);
+    color: var(--color-muted);
+  }
+  .apptabs {
+    display: none;
+    gap: 2px;
+    margin-left: auto;
+    padding: 4px;
+    border-radius: 9999px;
+    background: var(--color-surface);
+    font: 0.8rem var(--font-sans);
+  }
+  .apptabs span {
+    padding: 6px 14px;
+    border-radius: 9999px;
+  }
+  .apptabs .on {
+    background: var(--color-fg);
+    color: var(--color-bg);
+  }
+  .scene {
+    padding: 26px 30px;
+  }
+  .scene + .scene {
+    border-top: 1px solid var(--color-line);
+  }
+  .scene h3 {
+    margin: 0;
+    font-size: 1.75rem;
+  }
+  .s {
+    margin: 6px 0 18px;
+    font-size: 0.875rem;
+    color: var(--color-muted);
+  }
+  @media (min-width: 48rem) {
+    .apptabs {
+      display: flex;
+    }
+  }
+  /* With the script: one scene at a time, crossfading in a fixed window. */
+  :global(.js) .stage {
+    height: 860px;
+  }
+  :global(.js) .win {
+    height: 100%;
+  }
+  :global(.js) .scene {
+    position: absolute;
+    inset: 52px 0 0;
+    border: 0;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(18px) scale(0.98);
+    transition:
+      opacity 0.45s ease-out,
+      transform 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.1),
+      visibility 0s 0.45s;
+  }
+  :global(.js) .scene.on {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition:
+      opacity 0.45s ease-out,
+      transform 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.1),
+      visibility 0s;
+  }
+  @media (min-width: 64rem) {
+    .stage {
+      padding: 2.25rem;
+    }
+    :global(.js) .stage {
+      height: 700px;
+    }
+  }
+
+  /* 1 · upload */
+  .drop {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 96px;
+    border: 1.5px dashed var(--color-line-strong);
+    border-radius: var(--radius-field);
+    font-size: 0.875rem;
+    color: var(--color-muted);
+    transition:
+      border-color 0.2s,
+      background-color 0.2s;
+  }
+  .drop.hot {
+    border-color: var(--color-violet);
+    background: rgb(154 108 255 / 0.08);
+    color: var(--color-fg);
+  }
+  .file {
+    position: absolute;
+    top: 30px;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    border-radius: 14px;
+    background: var(--color-surface-2);
+    font: 0.8rem var(--font-mono);
+    color: var(--color-fg);
+    opacity: 0;
+    translate: -50% 0;
+    transition:
+      top 0.8s cubic-bezier(0.5, 0, 0.3, 1.3),
+      opacity 0.3s;
+  }
+  .file::before {
+    content: "CSV";
+    padding: 3px 5px;
+    border-radius: 4px;
+    background: var(--color-green);
+    font: 700 0.625rem var(--font-mono);
+    color: var(--color-bg);
+  }
+  .tbl {
+    margin-top: 14px;
+    padding: 6px 18px;
+    border-radius: var(--radius-panel);
+    background: var(--color-surface);
+    font-size: 0.8rem;
+  }
+  .r {
+    display: grid;
+    grid-template-columns: 26px 1fr auto;
+    gap: 12px;
+    align-items: center;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--color-line);
+    opacity: 0;
+    transform: translateX(-10px);
+    transition:
+      opacity 0.3s,
+      transform 0.3s;
+  }
+  .r:last-child {
+    border: 0;
+  }
+  .r.in {
+    opacity: 1;
+    transform: none;
+  }
+  .r .id {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: var(--color-surface-2);
+  }
+  .r span:last-child {
+    font-weight: 600;
+    text-align: right;
+  }
+  .tot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .tot span {
+    padding: 6px 12px;
+    border-radius: 9999px;
+    background: var(--color-surface-2);
+    font: 0.75rem var(--font-mono);
+    color: var(--color-muted);
+  }
+  .tot b {
+    font-weight: 400;
+    color: var(--color-fg);
+  }
+
+  /* 2 · root */
+  .mtree {
+    display: block;
+    width: 100%;
+    height: 230px;
+  }
+  .mtree line {
+    stroke: var(--color-line-strong);
+  }
+  .mtree circle {
+    fill: var(--color-surface-3);
+    transition: fill 0.25s;
+  }
+  .mtree circle.lit {
+    fill: var(--color-violet);
+  }
+  .mtree circle.top {
+    fill: var(--color-fg);
+  }
+  .mtree text {
+    fill: var(--color-muted);
+    font: 11px var(--font-mono);
+  }
+  .rootbox {
+    display: grid;
+    gap: 16px;
+    align-items: center;
+  }
+  .rootcode {
+    padding: 16px 20px;
+    border-radius: var(--radius-panel);
+    background: var(--color-surface);
+  }
+  .rootcode code {
+    display: block;
+    margin-top: 6px;
+    font-size: 0.95rem;
+  }
+  .pop {
+    max-width: 250px;
+    transform: rotate(-3deg) scale(0);
+    transition: transform 0.5s cubic-bezier(0.2, 1.4, 0.4, 1);
+  }
+  .pop.in {
+    transform: rotate(-3deg) scale(1);
+  }
+
+  /* 3 · claim */
+  .claimwrap {
+    display: grid;
+    gap: 20px;
+    align-items: center;
+  }
+  .ccard {
+    position: relative;
+    padding: 24px;
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+  }
+  .fbtn {
+    display: flex;
+    justify-content: center;
+    padding: 13px;
+    border-radius: 9999px;
+    /* Colour only, so the busy state's halftone-busy dots (global.css) show. */
+    background-color: var(--color-fg);
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--color-bg);
+    transition: scale 0.15s;
+  }
+  .fbtn.done {
+    background: rgb(61 255 160 / 0.14);
+    color: var(--color-green);
+  }
+  .sibs {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 4px;
+    margin-top: 12px;
+  }
+  .sibs i {
+    height: 8px;
+    border-radius: 2px;
+    background: var(--color-surface-3);
+    transition: background-color 0.15s;
+  }
+  .sibs i.ok {
+    background: var(--color-violet);
+  }
+  .vault {
+    position: relative;
+    height: 180px;
+    padding: 22px;
+    overflow: hidden;
+    border-radius: var(--radius-card);
+    color: #fff;
+  }
+  .vault > :not(.mesh-scrim) {
+    position: relative;
+    z-index: 1;
+  }
+  .lock {
+    font: 0.75rem var(--font-mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .vault h4 {
+    margin: 6px 0 0;
+    font-size: 1.5rem;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+  }
+  .vault .coin {
+    position: absolute;
+    top: 110px;
+    left: 40%;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 9999px;
+    background: var(--color-fg);
+    font: 700 0.7rem var(--font-mono);
+    color: var(--color-bg);
+    transition:
+      left 1s cubic-bezier(0.5, 0, 0.2, 1),
+      top 1s cubic-bezier(0.5, 0, 0.2, 1),
+      opacity 0.2s;
+  }
+
+  /* 4 · vest */
+  .big {
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+  }
+  .big > span:last-child {
+    padding-bottom: 6px;
+    font-size: 0.875rem;
+    color: var(--color-muted);
+  }
+  .vsched {
+    display: grid;
+    grid-template-columns: repeat(40, 1fr);
+    gap: 5px;
+    margin: 22px 0 10px;
+  }
+  .vsched i {
+    aspect-ratio: 1;
+    border-radius: 9999px;
+    background: rgb(255 255 255 / 0.1);
+  }
+  .vlegend {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: var(--color-muted);
+  }
+  .vlegend b {
+    color: var(--color-fg);
+  }
+  .splits {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 20px;
+  }
+  .splits div {
+    padding: 12px 14px;
+    border-radius: var(--radius-panel);
+    background: var(--color-surface);
+  }
+  .splits span {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--color-muted);
+  }
+  .splits b {
+    font-size: clamp(1rem, 4vw, 1.375rem);
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 5 · close */
+  .closegrid {
+    display: grid;
+    gap: 20px;
+  }
+  .bm {
+    display: grid;
+    grid-template-columns: repeat(32, 1fr);
+    gap: 3px;
+    align-self: start;
+    padding: 18px;
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+  }
+  .bm i {
+    aspect-ratio: 1;
+    border-radius: 9999px;
+    background: var(--color-surface-3);
+    transition:
+      background-color 0.25s,
+      transform 0.6s cubic-bezier(0.5, 0, 0.3, 1),
+      opacity 0.6s;
+  }
+  .bm i.c {
+    background: var(--color-violet);
+  }
+  .bm i.gone {
+    opacity: 0;
+    transform: translate(160px, 40px) scale(0.2);
+  }
+  .cd {
+    font-size: 4rem;
+    font-weight: 500;
+    letter-spacing: -0.05em;
+    font-variant-numeric: tabular-nums;
+  }
+  .burn {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 16px;
+    padding: 14px 18px;
+    border-radius: var(--radius-panel);
+    background: var(--color-surface);
+  }
+  .nft {
+    position: relative;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    transition:
+      filter 0.6s,
+      opacity 0.6s,
+      transform 0.6s;
+  }
+  .burn.burned .nft {
+    opacity: 0.15;
+    filter: blur(2px);
+    transform: scale(0.6) rotate(20deg);
+  }
+  .rec {
+    font-size: 1.5rem;
+    font-weight: 500;
+    letter-spacing: -0.04em;
+  }
+
+  @media (min-width: 48rem) {
+    .rootbox {
+      grid-template-columns: 1fr 250px;
+    }
+    .claimwrap,
+    .closegrid {
+      grid-template-columns: 1fr 1fr;
+    }
+    .vault {
+      height: 300px;
+    }
+    .vault .coin {
+      top: 150px;
+    }
+  }
+</style>
+
+<script>
+  import "../scripts/theatre";
+</script>

@@ -73,7 +73,7 @@ flowchart LR
 
 ```
 epoch-drops/
-├── Justfile              # build, test, clean, fmt, lint, frontend
+├── Justfile              # build, test, clean, fmt, lint, frontend, landing
 ├── on-chain/             # Aiken: campaign validator (validators/campaign.ak, lib/epoch_drops/)
 ├── off-chain/            # MeshJS / TypeScript: core in src/core/ (encoding, CSV, Merkle),
 │                         #   Create/Claim/Close and vesting withdraw in src/tx/,
@@ -82,6 +82,7 @@ epoch-drops/
 ├── blueprint/            # plutus.json, written by the on-chain build
 ├── spec/                 # Protocol spec and shared golden vectors (test-vectors.json)
 ├── frontend/             # Vite + React web app: Create, Claim, Vesting (preprod)
+├── landing/              # Astro + Tailwind CSS product landing page (static)
 ├── docs/                 # Pitch and demo script
 └── .github/workflows/    # CI: format, lint, typecheck, unit tests, build
 ```
@@ -100,11 +101,12 @@ Requirements:
 
 ```bash
 cp .env.example .env   # set CARDANO_NETWORK=preprod, DEMETER_API_KEY and PLATFORM_ADDRESS
-just build             # build the blueprint, the off-chain library and the frontend
-just test              # Aiken tests, off-chain and frontend typecheck and unit tests, devnet integration test
-just lint              # check formatting and lint: aiken fmt --check, Biome on off-chain and frontend
-just fmt               # format the Aiken, off-chain and frontend sources in place
+just build             # build the blueprint, the off-chain library, the frontend and the landing page
+just test              # Aiken tests, off-chain, frontend and landing typecheck and tests, devnet integration test
+just lint              # check formatting and lint: aiken fmt --check, Biome on off-chain, frontend and landing
+just fmt               # format the Aiken, off-chain, frontend and landing sources in place
 just frontend          # start the web app against preprod at http://localhost:5173
+just landing           # start the landing page at http://localhost:4321
 ```
 
 Each component also has its own `Justfile`; list its targets with
@@ -163,6 +165,19 @@ Only these four variables reach the browser bundle; anything else in `.env`
 (for example a wallet mnemonic) never does. A provider key inside a browser
 app is visible to anyone who opens it, so use a key you are willing to
 expose, with limits set on the provider's side.
+
+## Landing page
+
+`landing/` is the product landing page: a static Astro + Tailwind CSS site
+that uses the web app's design tokens. `just landing` installs its
+dependencies and starts the dev server at <http://localhost:4321>;
+`just -f landing/Justfile build` writes the static site to `landing/dist/`.
+It needs Node.js 22.23.4 or later (Astro's minimum).
+
+The **Launch app** buttons link to `PUBLIC_APP_URL` (set it in the
+environment or in `landing/.env`). While it is blank they link to the local
+web app (<http://localhost:5173>) in dev, and to the [Frontend](#frontend)
+section of this README in a build, since the hosted URL is still TBD.
 
 ## Try it on preprod
 
@@ -233,7 +248,8 @@ a first run may not be enough for. Either way, the devnet node needs port
 3001 to be free.
 
 CI runs `aiken fmt --check` and `aiken check`, Biome, the typecheck and the
-unit tests of both the off-chain package and the frontend, and `just build`.
+unit tests of the off-chain package, the frontend and the landing page, and
+`just build`.
 It does not run the devnet end-to-end test.
 
 ## Deployment (preprod)

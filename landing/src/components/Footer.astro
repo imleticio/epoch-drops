@@ -1,0 +1,18 @@
+---
+import { SCRIPT_HASH } from "../lib/content";
+import { CONTRACTS_LIBRARY_URL, GITHUB_URL, SPEC_URL } from "../lib/links";
+---
+
+<footer
+  class="page flex flex-col gap-4 pt-8 pb-12 font-mono text-xs text-muted lg:flex-row lg:justify-between lg:gap-6"
+>
+  <span>Epoch Drops · Cardano Preprod</span>
+  <span class="break-all">Validator {SCRIPT_HASH}</span>
+  <ul class="m-0 flex list-none flex-wrap gap-x-6 gap-y-2 p-0">
+    <li>
+      Vesting by <a href={CONTRACTS_LIBRARY_URL}>IOG contracts-library</a>
+    </li>
+    <li><a href={SPEC_URL}>Spec</a></li>
+    <li><a href={GITHUB_URL}>GitHub</a></li>
+  </ul>
+</footer>

@@ -1,0 +1,259 @@
+---
+// The hero's product shot: the app's Create campaign screen rebuilt in HTML,
+// tilted back at the top of the page and laid flat as the first viewport
+// scrolls by (scrubbed, --enter in global.css). The CSV types itself in; without
+// motion all rows are shown.
+import { DEMO, DEMO_ROWS, type Mesh } from "../lib/content";
+import { shotDot } from "../lib/scenes";
+import DotMatrix from "./DotMatrix.astro";
+import Stamp from "./Stamp.astro";
+import TrafficLights from "./TrafficLights.astro";
+
+const CARDS: [string, string, Mesh][] = [
+  ["Upload beneficiaries", "A CSV of addresses and amounts.", "teal"],
+  ["Lock with vesting", "Unlocks linearly between two dates.", "peach"],
+  ["Holders claim each epoch", "Claim, then withdraw as it vests.", "blue"],
+];
+const MESH: Record<Mesh, string> = {
+  teal: "mesh-teal",
+  peach: "mesh-peach",
+  blue: "mesh-blue",
+};
+const needed = (DEMO.total + DEMO.fee).toLocaleString("en-US");
+---
+
+<figure
+  class="shot relative z-2 mx-auto -mt-30 mb-0"
+  data-shot
+  data-scrub="page"
+>
+  <figcaption class="sr-only">
+    Product screenshot: the Create campaign screen of the Epoch Drops app,
+    filling in a CSV of beneficiaries, with the vesting schedule preview. It
+    shows window chrome only, without the app’s own navigation.
+  </figcaption>
+  <div class="tilt" aria-hidden="true">
+    <!-- Window chrome only: the page keeps a single header. -->
+    <div class="chrome">
+      <TrafficLights /><span>Create campaign · Preprod</span>
+    </div>
+    <div class="grid gap-4 px-6.5 lg:grid-cols-[1fr_380px]">
+      <div>
+        <div class="card">
+          <span class="idx">001</span>
+          <h3 class="m-0 text-3xl leading-[1.05]">Who gets<br />the drop</h3>
+          <p class="mt-2 mb-4.5 text-sm text-muted">
+            The beneficiaries and their amounts, as CSV.
+          </p>
+          <div class="csv">
+            <span data-csv-line>address,amount</span>
+            {
+              DEMO_ROWS.map(([address, amount]) => (
+                <b data-row data-csv-line>
+                  {address},{amount}
+                </b>
+              ))
+            }
+          </div>
+        </div>
+        <div class="mt-4 hidden grid-cols-3 gap-3 md:grid">
+          {
+            CARDS.map(([title, body, mesh], i) => (
+              <div class:list={["pcard grain relative", MESH[mesh]]}>
+                <div class="mesh-scrim absolute inset-0 z-0" />
+                <span class="relative z-1 block pr-7">
+                  {title}
+                  <small>{body}</small>
+                </span>
+                <span class="absolute top-4.5 right-4.5 z-1 font-mono text-xs">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+              </div>
+            ))
+          }
+        </div>
+      </div>
+      <div class="card hidden p-6 lg:block">
+        <span class="idx">002</span>
+        <h3 class="m-0 text-xl">Set the terms and create</h3>
+        <p class="mt-2 mb-1.5 text-xs text-muted">
+          Reward token, vesting dates and claim deadline.
+        </p>
+        <div class="field">Reward token</div>
+        <div class="input"><span>{DEMO.token}</span><span class="text-muted">▾</span></div>
+        <div class="field">Vesting start → end</div>
+        <div class="input"><span>12/12/2026 → 11/01/2027</span></div>
+        <Stamp
+          tone="lilac"
+          left=""
+          right="Needed/ 001"
+          foot={["Preprod", "Create"]}
+          class="mt-3.5"
+          artClass="min-h-0"
+        >
+          <DotMatrix text={needed} class="mt-2 mb-1 h-8.5" />
+          <span class="text-[0.8rem]">tokens needed</span>
+        </Stamp>
+        <div
+          class="mt-3.5 flex justify-center rounded-full bg-fg p-3 text-sm font-medium text-bg"
+        >
+          Create campaign
+        </div>
+        <div class="sched" data-shot-sched>
+          {
+            Array.from({ length: 88 }, (_, i) => {
+              const tone = shotDot(i, DEMO_ROWS.length);
+              return (
+                <i style={tone ? `background:var(--color-${tone})` : undefined} />
+              );
+            })
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<style>
+  .shot {
+    width: min(100% - 2rem, 73.75rem);
+    perspective: 1600px;
+  }
+  .tilt {
+    overflow: hidden;
+    padding-bottom: 26px;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 28px;
+    background: var(--color-bg);
+    box-shadow: 0 60px 120px -40px rgb(154 108 255 / 0.45);
+    transform-origin: 50% 0;
+    /* 18° back and 92% at the top of the page, flat and full size once the
+       first viewport has scrolled by (and at rest). */
+    transform: rotateX(calc((1 - var(--enter)) * 18deg))
+      scale(calc(0.92 + 0.08 * var(--enter)));
+  }
+  .chrome {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 44px;
+    padding-inline: 26px;
+    font: 0.75rem var(--font-mono);
+    color: var(--color-faint);
+  }
+  .chrome span {
+    margin-left: 12px;
+  }
+  .card {
+    position: relative;
+    padding: 28px;
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+  }
+  .idx {
+    position: absolute;
+    top: 26px;
+    right: 28px;
+    font: 0.8rem var(--font-mono);
+    color: var(--color-muted);
+  }
+  .csv {
+    display: flex;
+    flex-direction: column;
+    min-height: 150px;
+    padding: 14px;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-field);
+    background: var(--color-well);
+    font: 0.78rem/1.75 var(--font-mono);
+    color: var(--color-muted);
+  }
+  .csv b {
+    font-weight: 400;
+    color: var(--color-fg);
+  }
+  /* The typing cursor, after the last line typed so far. */
+  .csv .typing::after {
+    content: "_";
+    background: var(--color-cyan);
+    color: var(--color-cyan);
+  }
+  .pcard {
+    height: 150px;
+    padding: 18px;
+    overflow: hidden;
+    border-radius: var(--radius-card);
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: #fff;
+  }
+  .pcard small {
+    display: block;
+    max-width: 20ch;
+    margin-top: 4px;
+    font-size: 0.75rem;
+    font-weight: 400;
+    opacity: 0.9;
+  }
+  .field {
+    margin: 14px 0 6px;
+    font-size: 0.8rem;
+    color: var(--color-muted);
+  }
+  .input {
+    display: flex;
+    justify-content: space-between;
+    padding: 11px 14px;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-field);
+    background: var(--color-well);
+    font-size: 0.875rem;
+  }
+  .sched {
+    display: grid;
+    grid-template-columns: repeat(22, 1fr);
+    gap: 5px;
+    margin-top: 12px;
+  }
+  .sched i {
+    aspect-ratio: 1;
+    border-radius: 9999px;
+    background: rgb(255 255 255 / 0.1);
+    transition: background-color 0.3s;
+  }
+</style>
+
+<script>
+  import { DEMO_ROWS } from "../lib/content";
+  import { shotDot } from "../lib/scenes";
+  import { every, reduced } from "../scripts/runtime";
+
+  // The CSV types itself in, row by row, and the schedule preview follows.
+  const shot = document.querySelector<HTMLElement>("[data-shot]");
+  const rows = [...document.querySelectorAll<HTMLElement>("[data-row]")];
+  const dots = [
+    ...document.querySelectorAll<HTMLElement>("[data-shot-sched] i"),
+  ];
+  // The header line, then the rows: the cursor follows line `n` while typing.
+  const lines = [...document.querySelectorAll<HTMLElement>("[data-csv-line]")];
+  if (shot && !reduced) {
+    const paint = (n: number) => {
+      rows.forEach((row, k) => {
+        row.hidden = k >= n;
+      });
+      lines.forEach((line, k) => {
+        line.classList.toggle("typing", k === n && n < rows.length);
+      });
+      dots.forEach((dot, i) => {
+        const tone = shotDot(i, n);
+        dot.style.background = tone ? `var(--color-${tone})` : "";
+      });
+    };
+    let step = 0;
+    paint(0);
+    every(shot, 700, () => {
+      step = step > DEMO_ROWS.length + 3 ? 0 : step + 1;
+      paint(Math.min(step, DEMO_ROWS.length));
+    });
+  }
+</script>

@@ -1,0 +1,27 @@
+---
+// A figure set in dots (the app's DotMatrix), read out as its text. Ink on
+// stamps, foreground on the dark page.
+import { dotMatrixLayout } from "../lib/dotmatrix";
+
+interface Props {
+  text: string;
+  class?: string;
+  tone?: "ink" | "fg";
+}
+
+const { text, class: className, tone = "ink" } = Astro.props;
+const { width, height, dots } = dotMatrixLayout(text);
+---
+
+<svg
+  class:list={[
+    "block w-auto max-w-full self-start",
+    tone === "ink" ? "fill-ink" : "fill-fg",
+    className,
+  ]}
+  viewBox={`0 0 ${width} ${height}`}
+  role="img"
+  aria-label={text}
+>
+  {dots.map(({ x, y }) => <circle cx={x + 0.5} cy={y + 0.5} r="0.4" />)}
+</svg>

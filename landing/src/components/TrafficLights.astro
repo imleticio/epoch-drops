@@ -1,0 +1,31 @@
+---
+// A window's close / minimize / zoom dots in the macOS traffic-light colours
+// (global.css --traffic-*). Decorative.
+---
+
+<span class="traffic" data-traffic aria-hidden="true"
+  ><i class="close"></i><i class="min"></i><i class="zoom"></i></span
+>
+
+<style>
+  .traffic {
+    display: inline-flex;
+    flex: none;
+    gap: 6px;
+  }
+  .traffic i {
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    box-shadow: inset 0 0 0 0.5px var(--traffic-edge);
+  }
+  .close {
+    background: var(--traffic-close);
+  }
+  .min {
+    background: var(--traffic-min);
+  }
+  .zoom {
+    background: var(--traffic-zoom);
+  }
+</style>

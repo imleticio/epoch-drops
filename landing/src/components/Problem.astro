@@ -1,0 +1,208 @@
+---
+// The problem: the same drop, sellable all at once versus vesting (two
+// illustrative charts on the same axes, a day cursor sweeping both), then the
+// measured dump on stamps with their sources. Without motion the charts hold
+// day 12.
+import { SOURCES, STATS } from "../lib/content";
+import { cardShare, dayLabel, SELLABLE } from "../lib/scenes";
+import DotMatrix from "./DotMatrix.astro";
+import SectionHead from "./SectionHead.astro";
+import SellableChart from "./SellableChart.astro";
+import Stamp from "./Stamp.astro";
+
+const DAY = 12;
+// The cited dump figure under the all-at-once chart (STATS, sourced below).
+const dumpStat = STATS[0];
+const CARDS = [
+  {
+    mode: "dump",
+    title: "All at once",
+    lede: "Every token is liquid on day one.",
+    caption: "of the drop still held by recipients,",
+    days: "",
+    tone: "danger",
+    axis: "Share of the drop",
+    annotation: "65.8% sent to an exchange on day 1",
+    alt: "All tokens sellable from day 1; about two thirds leave recipients’ wallets on day 1.",
+  },
+  {
+    mode: "vest",
+    title: "With Epoch Drops",
+    lede: "Claims land in vesting, released linearly.",
+    caption: "of the drop sellable,",
+    days: ` of ${SELLABLE.days}`,
+    tone: "violet",
+    axis: "Sellable share of the drop",
+    annotation: "Unlocks a little every day",
+    alt: `Tokens unlock linearly over ${SELLABLE.days} days.`,
+  },
+] as const;
+
+// The sheet's stamps sit slightly askew, as if laid by hand.
+const TILT = [
+  "-rotate-2",
+  "rotate-[1.5deg] md:translate-y-[18px]",
+  "-rotate-1",
+  "rotate-2 md:translate-y-3",
+];
+---
+
+<section id="problem" class="page scroll-mt-24 pt-section" aria-labelledby="problem-title">
+  <SectionHead
+    titleId="problem-title"
+    title="Airdrop, then"
+    accent="dump."
+  >
+    When a whole allocation lands in wallets at once, much of it is sold
+    straight away. Same drop, two outcomes:
+  </SectionHead>
+
+  <div class="grid gap-4 md:grid-cols-2" data-charts>
+    {
+      CARDS.map((card, i) => (
+        <div
+          class="relative rounded-card bg-surface p-7.5"
+          data-reveal="rise"
+          style={`--i:${i}`}
+        >
+          <span class="absolute top-7.5 right-7.5 font-mono text-xs text-muted">
+            Illustrative
+          </span>
+          <h3 class="m-0 pr-24 text-[1.75rem] leading-[1.1]">{card.title}</h3>
+          <p class="mt-1 mb-0 text-muted">{card.lede}</p>
+          <div class="mt-5 flex items-end justify-between gap-4">
+            <b
+              class="text-[4rem] leading-none font-medium tracking-[-0.05em] tabular-nums"
+              data-share={card.mode}
+            >
+              {Math.round(cardShare(card.mode, DAY))}%
+            </b>
+            <span class="max-w-[20ch] text-right text-sm text-muted">
+              {card.caption}
+              <br />
+              day <span data-day>{dayLabel(DAY)}</span>
+              {card.days}
+            </span>
+          </div>
+          <SellableChart
+            mode={card.mode}
+            day={DAY}
+            tone={card.tone}
+            axis={card.axis}
+            annotation={card.annotation}
+          />
+          <p class="sr-only">{card.alt}</p>
+          {card.mode === "dump" && (
+            <p class="m-0 border-t border-line pt-4 text-sm text-muted">
+              <span class="text-fg">
+                {dumpStat.figure} {dumpStat.caption}
+              </span>{" "}
+              {dumpStat.left} airdrop · {dumpStat.foot.join(" ")}
+            </p>
+          )}
+        </div>
+      ))
+    }
+  </div>
+
+  <!-- Tilted stamps (and their landing scale) stay inside the screen. -->
+  <ul
+    class="stamps m-0 mt-14 grid list-none gap-6.5 p-0 sm:grid-cols-2 lg:grid-cols-4"
+  >
+    {
+      STATS.map((stat, i) => (
+        <li
+          class:list={["stamp-shadow", TILT[i]]}
+          data-reveal="stamp"
+          style={`--i:${i}`}
+        >
+          <Stamp
+            tone={stat.tone}
+            left={stat.left}
+            right={stat.right}
+            foot={stat.foot}
+            artClass="min-h-[210px]"
+          >
+            <DotMatrix text={stat.figure} class="mt-4 mb-3 h-11" />
+            <span class="text-[0.95rem] leading-[1.35] font-medium tracking-[-0.01em]">
+              {stat.caption}
+            </span>
+          </Stamp>
+        </li>
+      ))
+    }
+  </ul>
+
+  <ol
+    data-reveal="rise"
+    class="m-0 mt-9 grid list-none gap-4 p-0 text-xs text-muted sm:grid-cols-2 lg:grid-cols-4 lg:gap-6.5"
+    aria-label="Sources"
+  >
+    {
+      SOURCES.map((source) => (
+        <li>
+          {source.href ? (
+            <a href={source.href} class="text-muted decoration-muted/40 hover:decoration-muted">
+              {source.text}
+            </a>
+          ) : (
+            source.text
+          )}
+        </li>
+      ))
+    }
+  </ol>
+</section>
+
+<style>
+  /* Clip sideways only, out to the page gutter: tilted corners and shadows
+     still show, but never widen the page. */
+  .stamps {
+    overflow-x: clip;
+    overflow-clip-margin: 1.5rem;
+  }
+</style>
+
+<script>
+  import { cardShare, chartPos, cursorDay, dayLabel } from "../lib/scenes";
+  import { every, reduced } from "../scripts/runtime";
+
+  // The day cursor sweeps day 1 → 30 across both charts, holds, and starts
+  // over; the readouts and dots follow (still held on the all-at-once card,
+  // sellable on the vesting one). From the server-rendered day 12.
+  const charts = document.querySelector<HTMLElement>("[data-charts]");
+  if (charts && !reduced) {
+    const modes = (["dump", "vest"] as const).map((mode) => ({
+      mode,
+      chart: charts.querySelector<HTMLElement>(`[data-chart=${mode}]`),
+      share: charts.querySelector<HTMLElement>(`[data-share=${mode}]`),
+    }));
+    const days = charts.querySelectorAll<HTMLElement>("[data-day]");
+    /** How long the curves take to draw in (SellableChart's transition). */
+    const DRAW_MS = 1200;
+    const first = modes[0].chart;
+    let drawnAt = 0;
+    let t = 11;
+    let day = cursorDay(t);
+    every(charts, 250, () => {
+      // Start sweeping once the curves have drawn in.
+      if (!first?.classList.contains("in")) return;
+      drawnAt ||= performance.now() + DRAW_MS;
+      if (performance.now() < drawnAt) return;
+      t += 1;
+      const next = cursorDay(t);
+      const jump = next < day;
+      day = next;
+      for (const { mode, chart, share } of modes) {
+        const s = cardShare(mode, day);
+        const { x, y } = chartPos(day, s);
+        // Snap back to day 1 instead of sliding across.
+        chart?.toggleAttribute("data-jump", jump);
+        chart?.style.setProperty("--x", String(x));
+        chart?.style.setProperty("--y", String(y));
+        if (share) share.textContent = `${Math.round(s)}%`;
+      }
+      for (const d of days) d.textContent = String(dayLabel(day));
+    });
+  }
+</script>

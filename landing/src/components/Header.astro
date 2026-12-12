@@ -1,0 +1,373 @@
+---
+// The epoch-rail header: one glass bar (logo · section nav · quiet epoch ·
+// Launch app) with the app's Epoch edge look along its bottom: a dot rail
+// that fills as the page scrolls, all lit at the bottom. It condenses once the
+// page scrolls; on narrow screens the nav and the epoch move into a menu
+// sheet, whose epoch card keeps a rail of the current epoch.
+import { APP_URL, DOCS_URL } from "../lib/links";
+import Logo from "./Logo.astro";
+
+const SECTIONS = [
+  ["theatre", "Product"],
+  ["problem", "Problem"],
+  ["security", "Security"],
+  ["proof", "Proof"],
+  ["team", "Team"],
+];
+const DOCS_NOTE = " (GitHub README, opens in a new tab)";
+const rail = (n: number) => Array.from({ length: n }, () => null);
+---
+
+<header class="site-header sticky top-0 z-30" data-header>
+  <div class="bar page">
+    <a
+      href="#main"
+      class="flex items-center gap-2.5 text-base font-semibold tracking-[-0.02em] text-fg no-underline lg:text-[1.0625rem]"
+    >
+      <Logo class="size-5.5 lg:size-6" />
+      Epoch Drops
+    </a>
+    <nav aria-label="Main" class="hidden lg:block">
+      <ul class="links">
+        {
+          SECTIONS.map(([id, label]) => (
+            <li>
+              <a href={`#${id}`} data-section-link={id}>
+                {label}
+              </a>
+            </li>
+          ))
+        }
+        <li>
+          <a href={DOCS_URL} target="_blank" rel="noopener">
+            Docs
+            <svg
+              width="10"
+              height="10"
+              viewBox="0 0 10 10"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.4"
+              aria-hidden="true"
+              ><path d="M3 1.5h5.5V7M8.5 1.5 1.5 8.5"></path></svg
+            >
+            <span class="sr-only">{DOCS_NOTE}</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+    <div class="flex items-center justify-end gap-2 lg:gap-4">
+      <span
+        class="ep hidden lg:inline-flex"
+        role="img"
+        data-epoch-chip
+        aria-label="Cardano Preprod"
+      >
+        <i class="live" aria-hidden="true"></i>
+        <span aria-hidden="true" data-epoch-fallback>Preprod</span>
+        <span aria-hidden="true" data-epoch-live hidden
+          >Epoch <b data-epoch></b> · <b data-left-short></b><span class="long"
+            >{" "}left</span
+          ></span
+        >
+      </span>
+      <span class="hidden h-5 w-px bg-line-strong lg:block" aria-hidden="true"
+      ></span>
+      <a class="pill pill-primary pill-small" href={APP_URL}>Launch app</a>
+      <button
+        type="button"
+        class="menu"
+        aria-expanded="false"
+        aria-controls="site-menu"
+        data-menu
+      >
+        <span class="sr-only">Menu</span>
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 18 18"
+          stroke="currentColor"
+          stroke-width="1.6"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path data-menu-icon="open" d="M2 6h14M2 12h14"></path>
+          <path data-menu-icon="close" d="M4 4l10 10M14 4 4 14" display="none"
+          ></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+  <div class="rail rail-wide page" data-scroll-rail="160" aria-hidden="true">
+    {rail(160).map(() => <i />)}
+  </div>
+  <div
+    class="rail rail-narrow px-4.5"
+    data-scroll-rail="48"
+    aria-hidden="true"
+  >
+    {rail(48).map(() => <i />)}
+  </div>
+
+  <div id="site-menu" class="sheet" hidden>
+    <nav aria-label="Menu">
+      <ol class="m-0 list-none p-0">
+        {
+          SECTIONS.map(([id, label], i) => (
+            <li>
+              <a href={`#${id}`} data-section-link={id}>
+                <span class="ix">{String(i + 1).padStart(2, "0")}</span>
+                {label}
+                <span class="chev" aria-hidden="true">
+                  →
+                </span>
+              </a>
+            </li>
+          ))
+        }
+        <li>
+          <a href={DOCS_URL} target="_blank" rel="noopener">
+            <span class="ix"
+              >{String(SECTIONS.length + 1).padStart(2, "0")}</span
+            >
+            Docs
+            <span class="chev" aria-hidden="true">
+              <svg
+                width="10"
+                height="10"
+                viewBox="0 0 10 10"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                ><path d="M3 1.5h5.5V7M8.5 1.5 1.5 8.5"></path></svg
+              >
+            </span>
+            <span class="sr-only">{DOCS_NOTE}</span>
+          </a>
+        </li>
+      </ol>
+    </nav>
+    <div class="epc">
+      <p class="m-0 flex items-center justify-between gap-2">
+        <span class="stat"><i class="live" aria-hidden="true"></i>Preprod</span>
+        <span data-epoch-live hidden
+          >Epoch <b data-epoch></b> · <b data-left></b> left</span
+        >
+      </p>
+      <div class="rail flat my-3.5" data-rail="40" aria-hidden="true">
+        {rail(40).map(() => <i />)}
+      </div>
+      <p class="m-0 font-sans text-[0.8rem]" data-epoch-live hidden>
+        Vesting releases as epochs pass. This one is <b data-pct></b> through.
+      </p>
+    </div>
+    <a class="pill pill-primary w-full" href={APP_URL}>Launch app</a>
+  </div>
+</header>
+
+<style>
+  .site-header {
+    border-bottom: 1px solid var(--color-line);
+    background: color-mix(in srgb, var(--color-bg) 82%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    transition: background-color 0.2s ease-out;
+  }
+  .bar {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    align-items: center;
+    height: 60px;
+    transition: height 0.2s ease-out;
+  }
+  .links {
+    display: flex;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .links a {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 12px;
+    border-radius: 9999px;
+    font-size: 0.875rem;
+    color: var(--color-muted);
+    text-decoration: none;
+    transition: color 0.15s;
+  }
+  .links a:hover,
+  .links a[aria-current] {
+    color: var(--color-fg);
+  }
+  /* The current section: a dot under its name. */
+  .links a[aria-current]::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    width: 4px;
+    height: 4px;
+    margin-left: -2px;
+    border-radius: 9999px;
+    background: var(--color-fg);
+  }
+  .ep {
+    align-items: center;
+    gap: 8px;
+    font: 0.75rem var(--font-mono);
+    white-space: nowrap;
+    color: var(--color-muted);
+  }
+  .ep b,
+  .epc b {
+    font-weight: 400;
+    color: var(--color-fg);
+  }
+  .live {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: var(--color-green);
+  }
+  /* Dot rails (script): the bar's fills with scroll, the menu card's with
+     the epoch. Unlit without the script. */
+  .rail {
+    display: grid;
+    grid-template-columns: repeat(var(--n, 48), minmax(0, 1fr));
+    height: 3px;
+    transform: translateY(2px);
+  }
+  .rail[data-scroll-rail="160"] {
+    --n: 160;
+  }
+  .rail[data-rail="40"] {
+    --n: 40;
+  }
+  .rail.flat {
+    transform: none;
+  }
+  .rail i {
+    justify-self: center;
+    width: 3px;
+    height: 3px;
+    border-radius: 9999px;
+    background: var(--color-surface-3);
+  }
+  .rail i.now {
+    box-shadow: 0 0 0 2px
+      color-mix(in srgb, var(--color-violet) 35%, transparent);
+    animation: var(--animate-glow);
+  }
+  .menu {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 9999px;
+    cursor: pointer;
+    transition: background-color 0.15s;
+  }
+  .menu:hover {
+    background: rgb(255 255 255 / 0.1);
+  }
+  .sheet {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    height: calc(100dvh - 64px);
+    padding: 8px 20px 24px;
+    overflow-y: auto;
+    background: var(--color-bg);
+  }
+  .sheet a:not(.pill) {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 13px 0;
+    border-bottom: 1px solid var(--color-line);
+    font-size: 1.375rem;
+    letter-spacing: -0.02em;
+    color: var(--color-fg);
+    text-decoration: none;
+  }
+  .ix {
+    width: 20px;
+    font: 0.75rem var(--font-mono);
+    color: var(--color-faint);
+  }
+  .chev {
+    margin-left: auto;
+    font-size: 1rem;
+    color: var(--color-faint);
+  }
+  .epc {
+    padding: 16px 18px;
+    border-radius: var(--radius-panel);
+    background: var(--color-surface);
+    font: 0.75rem var(--font-mono);
+    color: var(--color-muted);
+  }
+  .stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    background: rgb(61 255 160 / 0.12);
+    color: var(--color-green);
+  }
+  /* Wide screens: the 160-dot rail, no menu button or sheet. Set here, not with
+     Tailwind's display utilities, which these scoped rules would outrank. */
+  .rail-wide {
+    display: none;
+  }
+  @media (min-width: 64rem) {
+    .rail-wide {
+      display: grid;
+    }
+    .rail-narrow,
+    .menu,
+    .sheet {
+      display: none;
+    }
+    .site-header {
+      background: color-mix(in srgb, var(--color-bg) 70%, transparent);
+    }
+    .bar {
+      grid-template-columns: auto 1fr auto;
+      gap: 44px;
+      height: 72px;
+    }
+    /* Condensed once the page scrolls: 56px, more opaque, shorter chip. */
+    .is-scrolled .bar {
+      height: 56px;
+    }
+    .is-scrolled .long {
+      display: none;
+    }
+  }
+  /* Scrolled, or with the menu open: near-opaque glass over a hairline, so
+     the content passing underneath never reads through the nav. */
+  .site-header.is-scrolled,
+  .site-header.menu-open {
+    border-bottom-color: var(--color-line-strong);
+    background: color-mix(in srgb, var(--color-bg) 92%, transparent);
+    /* Prefixed first: the CSS minifier keeps only the last of the pair. */
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    backdrop-filter: blur(16px) saturate(140%);
+  }
+</style>
+
+<script>
+  import "../scripts/header";
+</script>

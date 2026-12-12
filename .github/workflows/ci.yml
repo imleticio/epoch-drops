@@ -28,6 +28,7 @@ jobs:
           cache-dependency-path: |
             off-chain/package-lock.json
             frontend/package-lock.json
+            landing/package-lock.json
 
       - uses: extractions/setup-just@v2
         with:
@@ -84,7 +85,25 @@ jobs:
         working-directory: frontend
         run: npm test
 
-      # Builds on-chain, off-chain and the frontend (tsc + vite build).
+      - name: Install landing dependencies
+        working-directory: landing
+        run: npm ci --no-fund --no-audit
+
+      - name: Landing Biome check
+        working-directory: landing
+        run: npm run lint
+
+      - name: Landing typecheck
+        working-directory: landing
+        run: npm run typecheck
+
+      # Unit tests plus a static build checked for every section and link.
+      - name: Landing tests
+        working-directory: landing
+        run: npm test
+
+      # Builds on-chain, off-chain, the frontend (tsc + vite build) and the
+      # landing page (astro check + astro build).
 
       - name: just build
         run: just build

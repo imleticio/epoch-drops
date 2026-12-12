@@ -1,0 +1,532 @@
+@import "tailwindcss";
+
+/* Tokens and utilities copied from the web app's frontend/src/styles.css (the
+   design system source, see design/system.md). Copied, not imported:
+   components do not import each other (AGENTS.md, golden rule 5). Only the
+   tokens this page uses. */
+@theme {
+  /* Tone steps: page < card < nested panel < control. No heavy borders. */
+  --color-bg: #0a0a0a;
+  --color-well: #121212;
+  --color-surface: #1c1c1c;
+  --color-surface-2: #262626;
+  --color-surface-3: #333333;
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-line-strong: rgb(255 255 255 / 0.18);
+  --color-fg: #f5f5f5;
+  --color-muted: #a3a3a3;
+  --color-faint: #8f8f8f;
+  --color-cyan: #38e8ff;
+  --color-green: #3dffa0;
+  --color-violet: #9a6cff;
+  --color-amber: #ffb84d;
+  --color-danger: #ff6b86;
+  --color-magenta: #e0359f;
+
+  /* Mesh gradients: the painted step cards and panels. */
+  --color-mesh-emerald: #0f6f62;
+  --color-mesh-teal: #0b3f3d;
+  --color-mesh-wine: #5a1630;
+  --color-mesh-maroon: #2c0b18;
+  --color-mesh-ember: #f08a3c;
+  --color-mesh-peach: #f3a98c;
+  --color-mesh-coral: #e0705d;
+  --color-mesh-flare: #ff5f1a;
+  --color-mesh-lavender: #cdb8ee;
+  --color-mesh-blush: #f2bfd2;
+  --color-mesh-electric: #1f3dff;
+  --color-mesh-indigo: #2a1a9e;
+  --color-mesh-orchid: #8d5cf6;
+  --color-mesh-ice: #c9e4ff;
+  --color-mesh-haze: #efe6ff;
+  /* Key-figure stamps: off-white perforated paper around soft pastel
+     iridescent art, with dark ink. */
+  --color-stamp-paper: #f3f0e8;
+  --color-ink: #15132b;
+  --color-stamp-lilac: #dcc3f7;
+  --color-stamp-pink: #f8bfdc;
+  --color-stamp-periwinkle: #9eaaf7;
+  --color-stamp-haze: #eee8ff;
+  --color-stamp-violet: #c3b0f8;
+  --color-stamp-cornflower: #6f8cf8;
+  --color-stamp-chartreuse: #dcf07a;
+  --color-stamp-electric: #5a83ff;
+  /* Dark washes that keep white text readable on the mesh. */
+  --color-scrim-strong: color-mix(in srgb, var(--color-bg) 80%, transparent);
+  --color-scrim: color-mix(in srgb, var(--color-bg) 55%, transparent);
+
+  --radius-card: 2rem;
+  --radius-panel: 1.5rem;
+  --radius-field: 1rem;
+
+  /* Landing rhythm: the space above every section and section transition
+     (pt-section / mt-section). */
+  --spacing-section: clamp(2.5rem, 4vw, 3.5rem);
+
+  --font-sans:
+    "Helvetica Neue", Helvetica, "Inter", "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono:
+    ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+
+  --animate-glow: glow 2.4s ease-in-out infinite;
+  --animate-march: march 0.6s linear infinite;
+  --animate-halftone: halftone 0.9s linear infinite;
+  --animate-float: float 14s ease-in-out infinite;
+  --animate-wipe: wipe 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  --animate-stamp-land: stamp-land 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+
+  @keyframes glow {
+    50% {
+      opacity: 0.7;
+    }
+  }
+
+  @keyframes march {
+    to {
+      stroke-dashoffset: -14;
+    }
+  }
+
+  @keyframes halftone {
+    to {
+      background-position: 7px 7px;
+    }
+  }
+
+  /* A stamp placed on the sheet: down from slightly larger, a tiny settle. */
+  @keyframes stamp-land {
+    0% {
+      opacity: 0;
+      scale: 1.12;
+    }
+    65% {
+      opacity: 1;
+      scale: 0.985;
+    }
+    100% {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+
+  /* A sign revealed left to right as it comes into view. */
+  @keyframes wipe {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+  }
+
+  /* The hero's floating rings drift and come back. */
+  @keyframes float {
+    50% {
+      transform: translate(18px, -26px);
+    }
+  }
+}
+
+/* Grainy mesh gradients: layered radial blobs over a base. */
+@utility mesh-teal {
+  background:
+    radial-gradient(
+      90% 60% at 15% 0%,
+      var(--color-mesh-emerald),
+      transparent 70%
+    ),
+    radial-gradient(
+      120% 70% at 50% 108%,
+      var(--color-mesh-ember),
+      transparent 60%
+    ),
+    radial-gradient(80% 60% at 90% 55%, var(--color-mesh-wine), transparent 75%),
+    linear-gradient(
+      var(--color-mesh-teal),
+      var(--color-mesh-maroon) 55%,
+      var(--color-mesh-wine)
+    );
+}
+
+@utility mesh-peach {
+  background:
+    radial-gradient(
+      55% 45% at 100% 45%,
+      var(--color-mesh-flare),
+      transparent 75%
+    ),
+    radial-gradient(
+      70% 55% at 0% 100%,
+      var(--color-mesh-lavender),
+      transparent 75%
+    ),
+    radial-gradient(
+      60% 50% at 100% 100%,
+      var(--color-mesh-blush),
+      transparent 75%
+    ),
+    linear-gradient(160deg, var(--color-mesh-coral), var(--color-mesh-peach));
+}
+
+@utility mesh-blue {
+  background:
+    radial-gradient(70% 50% at 90% 85%, var(--color-mesh-haze), transparent 65%),
+    radial-gradient(80% 60% at 10% 90%, var(--color-mesh-ice), transparent 70%),
+    radial-gradient(
+      90% 70% at 70% 80%,
+      var(--color-mesh-orchid),
+      transparent 75%
+    ),
+    linear-gradient(
+      170deg,
+      var(--color-mesh-indigo),
+      var(--color-mesh-electric)
+    );
+}
+
+/* Film grain over a mesh surface (static SVG fractal noise). */
+@utility grain {
+  isolation: isolate;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0.2;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+}
+
+/* A postage stamp: off-white paper whose edge is perforated (half holes cut
+   along every side), framing the art in its content box. */
+@utility stamp {
+  padding: 0.4375rem;
+  background: var(--color-stamp-paper);
+  -webkit-mask:
+    linear-gradient(black 0 0) content-box,
+    radial-gradient(circle 0.21875rem, transparent 96%, black) -0.3125rem
+    -0.3125rem / 0.625rem 0.625rem round;
+  mask:
+    linear-gradient(black 0 0) content-box,
+    radial-gradient(circle 0.21875rem, transparent 96%, black) -0.3125rem
+    -0.3125rem / 0.625rem 0.625rem round;
+}
+
+/* Stamp art: soft pastel iridescent gradients, the deeper hue kept to the
+   bottom-right (the text sits top and left). */
+@utility stamp-lilac {
+  background:
+    radial-gradient(70% 90% at 0% 0%, var(--color-stamp-pink), transparent 70%),
+    radial-gradient(
+      55% 75% at 100% 100%,
+      var(--color-stamp-periwinkle),
+      transparent 75%
+    ),
+    linear-gradient(135deg, var(--color-stamp-lilac), var(--color-stamp-haze));
+}
+
+@utility stamp-violet {
+  background:
+    radial-gradient(70% 90% at 0% 0%, var(--color-stamp-haze), transparent 70%),
+    radial-gradient(
+      55% 75% at 100% 100%,
+      var(--color-stamp-cornflower),
+      transparent 75%
+    ),
+    linear-gradient(135deg, var(--color-stamp-violet), var(--color-stamp-lilac));
+}
+
+@utility stamp-lime {
+  background:
+    radial-gradient(
+      80% 70% at 15% 0%,
+      var(--color-stamp-chartreuse),
+      transparent 70%
+    ),
+    radial-gradient(
+      50% 70% at 100% 100%,
+      var(--color-stamp-electric),
+      transparent 75%
+    ),
+    radial-gradient(
+      50% 60% at 0% 100%,
+      var(--color-stamp-lilac),
+      transparent 75%
+    ),
+    linear-gradient(
+      160deg,
+      var(--color-stamp-haze),
+      var(--color-stamp-periwinkle)
+    );
+}
+
+/* The dark wash behind a painted card's top-left title. */
+@utility mesh-scrim {
+  background: radial-gradient(
+    170% 90% at 0% 0%,
+    var(--color-scrim-strong) 0%,
+    var(--color-scrim-strong) 28%,
+    var(--color-scrim) 55%,
+    transparent 85%
+  );
+}
+
+/* Landing-only helpers. */
+
+/* The page column (header, sections, footer). */
+@utility page {
+  width: min(100% - 3rem, 73.5rem);
+  margin-inline: auto;
+}
+
+/* The app's busy primary button: halftone dots drifting over the white pill. */
+@utility halftone-busy {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--color-bg) 55%, transparent) 0 1.3px,
+    transparent 1.8px
+  );
+  background-size: 7px 7px;
+  text-shadow:
+    0 0 3px var(--color-fg),
+    0 0 6px var(--color-fg);
+  animation: var(--animate-halftone);
+}
+
+/* Three token dots overlapping, in front of a Launch app label. */
+@utility tokens {
+  display: inline-flex;
+  order: -1;
+  & > i {
+    width: 22px;
+    height: 22px;
+    margin-left: -8px;
+    border: 2px solid var(--color-bg);
+    border-radius: 9999px;
+  }
+  & > i:first-child {
+    margin-left: 0;
+  }
+}
+
+/* The drop shadow that lifts a stamp off the sheet. */
+@utility stamp-shadow {
+  filter: drop-shadow(
+    0 6px 14px color-mix(in srgb, var(--color-bg) 35%, transparent)
+  );
+}
+
+/* The hero's halftone dots, fading in toward the bottom. */
+@utility halftone-fade {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--color-bg) 55%, transparent) 0 1.3px,
+    transparent 1.8px
+  );
+  background-size: 7px 7px;
+  opacity: 0.55;
+  -webkit-mask: linear-gradient(to bottom, transparent 10%, black 70%);
+  mask: linear-gradient(to bottom, transparent 10%, black 70%);
+}
+
+/* Native elements: the web app's defaults (Preflight resets them). */
+@layer base {
+  :root {
+    color-scheme: dark;
+    line-height: 1.5;
+
+    /* macOS traffic lights for the window chrome of the app pictures
+       (TrafficLights.astro). A deliberate exception to design/system.md: the
+       page's only colours not taken from the app's tokens. */
+    --traffic-close: #ff5f57;
+    --traffic-min: #febc2e;
+    --traffic-zoom: #28c840;
+    --traffic-edge: rgb(0 0 0 / 0.2);
+
+    /* Scroll reveals: the design system's 650ms reveal, a strong ease-out,
+       80ms between staggered items. */
+    --reveal-duration: 650ms;
+    --reveal-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --stagger-step: 80ms;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  body {
+    @apply min-h-screen overflow-x-clip bg-bg font-sans text-fg antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-medium tracking-[-0.035em] text-balance;
+  }
+
+  p {
+    @apply my-2;
+  }
+
+  a {
+    @apply rounded-sm text-cyan underline decoration-cyan/40 underline-offset-4 transition-[text-decoration-color] hover:decoration-cyan;
+  }
+
+  code {
+    @apply font-mono text-[0.8em] font-normal break-all text-fg;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-cyan;
+  }
+
+  /* The header's pause button holds every CSS loop. */
+  .paused *,
+  .paused *::before,
+  .paused *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: must beat every component's own animation rules. */
+    animation-play-state: paused !important;
+  }
+  /* …but scroll scrubs are not autoplay: they keep following the scroll. */
+  .paused [data-scrub] {
+    /* biome-ignore lint/complexity/noImportantStyles: must beat the pause rule above. */
+    animation-play-state: running !important;
+  }
+
+  /* Reduced motion: every transition snaps to its end state, loops stop. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      /* biome-ignore lint/complexity/noImportantStyles: reduced motion must beat every component's own motion rules. */
+      animation: none !important;
+      /* biome-ignore lint/complexity/noImportantStyles: as above. */
+      transition: none !important;
+    }
+  }
+}
+
+@layer components {
+  /* Pills: the app's buttons. Secondary is a translucent grey pill, primary
+     the white one. */
+  .pill {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full whitespace-nowrap bg-white/10 px-[1.4rem] py-3 text-[0.95rem] font-medium text-fg no-underline transition-[background-color,scale] duration-150 hover:bg-white/16 active:scale-[0.98] motion-reduce:transition-none;
+  }
+
+  .pill-primary {
+    @apply bg-fg font-semibold text-bg hover:halftone-busy;
+  }
+
+  .pill-small {
+    @apply min-h-10 px-4 py-2 text-[0.85rem];
+  }
+
+  /* Stamp art: its parts sit above the grain and the halftone arcs. */
+  .stamp-art > :not(.stamp-arcs) {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ── Scroll choreography (scripts/motion.ts) ──
+     Entrance reveals: [data-reveal] elements get .in once they enter view.
+     Their hidden states apply only under html.js and when motion is allowed,
+     so without the script or under reduced motion everything is shown.
+     Staggers come from --i, set in the markup. Timing from the design system
+     (650ms reveal, strong ease-out). */
+  @media (prefers-reduced-motion: no-preference) {
+    .js [data-reveal="rise"] {
+      transition:
+        opacity var(--reveal-duration) var(--reveal-ease),
+        translate var(--reveal-duration) var(--reveal-ease),
+        filter var(--reveal-duration) var(--reveal-ease);
+      transition-delay: calc(var(--i, 0) * var(--stagger-step));
+    }
+    .js [data-reveal="rise"]:not(.in) {
+      opacity: 0;
+      filter: blur(6px);
+      translate: 0 24px;
+    }
+
+    /* A stamp is placed on the sheet: in from slightly larger, a tiny
+       settle. Scale only: the stamps' tilt and offsets use rotate/translate. */
+    .js [data-reveal="stamp"]:not(.in) {
+      opacity: 0;
+    }
+    .js [data-reveal="stamp"].in {
+      animation: var(--animate-stamp-land);
+      animation-delay: calc(var(--i, 0) * 90ms);
+    }
+  }
+}
+
+/* ── Scroll scrubs ──
+   [data-scrub] elements (page, view, entry) expose their scroll progress as
+   --enter (0 → 1 as they come in; 1 at rest) and, on the page scrub, --exit (0 → 1 as the page
+   leaves the top; 0 at rest). Effects are written against these, so the
+   resting values are the final, no-motion state. CSS scroll timelines drive
+   them where supported; motion.ts sets them otherwise. */
+@property --enter {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --exit {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@keyframes scrub-page {
+  from {
+    --enter: 0;
+    --exit: 0;
+  }
+  to {
+    --enter: 1;
+    --exit: 1;
+  }
+}
+
+/* view and entry scrubs set --enter only. */
+@keyframes scrub-view {
+  from {
+    --enter: 0;
+  }
+  to {
+    --enter: 1;
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* Over the first viewport of scroll. */
+    /* Longhands only: a minified `animation` shorthand carrying the
+       timeline is dropped by browsers that parse timelines as longhands. */
+    .js [data-scrub="page"] {
+      animation-name: scrub-page;
+      animation-fill-mode: both;
+      animation-timing-function: linear;
+      animation-timeline: scroll(root);
+      animation-range: 0 100vh;
+    }
+    /* Keep in step with VIEW_RANGE in lib/scrollfx.ts. */
+    .js [data-scrub="view"] {
+      animation-name: scrub-view;
+      animation-fill-mode: both;
+      animation-timing-function: linear;
+      animation-timeline: view();
+      animation-range: entry 10% cover 45%;
+    }
+    /* Done once fully in view (entryProgress in lib/scrollfx.ts). */
+    .js [data-scrub="entry"] {
+      animation-name: scrub-view;
+      animation-fill-mode: both;
+      animation-timing-function: linear;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
+    }
+  }
+}

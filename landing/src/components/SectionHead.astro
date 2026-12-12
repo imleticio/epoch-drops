@@ -1,0 +1,94 @@
+---
+// A section's eyebrow, title (its last words in violet italics) and lede,
+// centered above the content. Sections whose transition already names them
+// leave the eyebrow out. On first entry the title's words rise from behind a
+// mask one by one, the accent last; eyebrow and lede rise with them.
+import { headingWords } from "../lib/scrollfx";
+
+interface Props {
+  eyebrow?: string;
+  titleId: string;
+  title: string;
+  accent?: string;
+}
+
+const { eyebrow, titleId, title, accent } = Astro.props;
+const words = headingWords(title, accent);
+const plain = words.filter((w) => !w.accent);
+const accented = words.filter((w) => w.accent);
+---
+
+<div class="mx-auto mb-16 max-w-[51rem] text-center">
+  {
+    eyebrow && (
+      <span
+        class="mb-4.5 inline-block font-mono text-xs tracking-[0.14em] text-muted uppercase"
+        data-eyebrow
+        data-reveal="rise"
+        style="--i:0"
+      >
+        {eyebrow}
+      </span>
+    )
+  }
+  <h2
+    id={titleId}
+    class="m-0 text-[clamp(2.75rem,7vw,5.25rem)] leading-[0.92] tracking-[-0.055em]"
+    data-reveal="words"
+  >
+    {
+      plain.map((w) => (
+        <Fragment>
+          <span class="word">
+            <span style={`--i:${w.i}`}>{w.text}</span>
+          </span>{" "}
+        </Fragment>
+      ))
+    }
+    {
+      accented.length > 0 && (
+        <em class="font-normal text-violet">
+          {accented.map((w, k) => (
+            <Fragment>
+              {k > 0 && " "}
+              <span class="word">
+                <span style={`--i:${w.i}`}>{w.text}</span>
+              </span>
+            </Fragment>
+          ))}
+        </em>
+      )
+    }
+  </h2>
+  {
+    Astro.slots.has("default") && (
+      <p class="mt-5 mb-0 text-[1.2rem] text-muted" data-reveal="rise" style="--i:3">
+        <slot />
+      </p>
+    )
+  }
+</div>
+
+<style>
+  .word {
+    display: inline-block;
+  }
+  /* Each word rises from behind its own mask, 40ms apart (--i). */
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.js) .word {
+      overflow: clip;
+      /* Room for descenders and the italic overhang inside the mask. */
+      padding: 0 0.06em 0.12em;
+      margin: 0 -0.06em -0.12em;
+      vertical-align: top;
+    }
+    :global(.js) .word > span {
+      display: inline-block;
+      transition: translate var(--reveal-duration) var(--reveal-ease);
+      transition-delay: calc(var(--i) * 40ms);
+    }
+    :global(.js) [data-reveal="words"]:not(.in) .word > span {
+      translate: 0 110%;
+    }
+  }
+</style>

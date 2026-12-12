@@ -1,0 +1,372 @@
+---
+// What sits between two sections, by kind (content.ts TRANSITIONS), each
+// kind once:
+//   sign  — oversized display words drifting past
+//   code  — the flow sketched as code beside "( 02 )" and the section name
+//   tapes — two tapes crossing in an X: the on-chain facts on a violet tape
+//           over a dark brand tape running the other way
+//   stat  — one giant outlined figure with its caption
+// The sign and the tapes drift faster while the page scrolls
+// (scripts/marquee.ts); their loop copies are hidden, the words read once
+// (the tapes' facts as a list). Signs reveal as they enter view (motion.ts);
+// without the script or under reduced motion all of it stands still. The
+// theatre's pause holds it all.
+import {
+  CODE_SIGN,
+  CODE_SIGN_LABEL,
+  FACTS,
+  SIGN_PHRASES,
+  STAT_SIGN,
+  TAPE_WORDS,
+  TRANSITIONS,
+} from "../lib/content";
+
+interface Props {
+  /** The id of the section this transition leads into. */
+  to: string;
+}
+
+const t = TRANSITIONS.find((x) => x.to === Astro.props.to);
+if (!t) throw new Error(`No section transition for "${Astro.props.to}"`);
+/** Brand words repeated so one loop copy outruns the widest screen. */
+const tapeWords = Array.from({ length: 4 }, () => TAPE_WORDS).flat();
+---
+
+<div class="pt-section" data-transition={t.to} data-kind={t.kind}>
+  {
+    t.kind === "sign" && (
+      <div class="marquee sign" data-marquee>
+        <div class="track" data-drift="1">
+          {[false, true].map((copy) => (
+            <p
+              class="group"
+              data-copy={copy ? "" : undefined}
+              aria-hidden={copy ? "true" : undefined}
+            >
+              {SIGN_PHRASES.map((parts) => (
+                <span class="phrase">
+                  {parts.map(([text, accent]) =>
+                    accent ? <em>{text}</em> : text,
+                  )}
+                  <span class="glyph" aria-hidden="true">
+                    ✦
+                  </span>
+                </span>
+              ))}
+            </p>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  {
+    t.kind === "code" && (
+      <div class="page grid items-end gap-8 lg:grid-cols-[1fr_auto] lg:gap-16">
+        <pre class="code" data-reveal="sign" aria-hidden="true">
+          {CODE_SIGN.map((line, i) => (
+            <span class="line" style={`--i:${i}`}>
+              {line.map(([kind, text]) => (
+                <span class={kind}>{text}</span>
+              ))}
+            </span>
+          ))}
+        </pre>
+        <div class="lg:text-right">
+          <p class="paren">( {CODE_SIGN_LABEL.index} )</p>
+          <p class="name">{CODE_SIGN_LABEL.label}</p>
+          <p class="meta">{CODE_SIGN_LABEL.meta}</p>
+        </div>
+      </div>
+    )
+  }
+
+  {
+    t.kind === "tapes" && (
+      <div class="tapes">
+        <ul class="sr-only">
+          {FACTS.map((fact) => (
+            <li>
+              <b>{fact.value}</b> {fact.label}
+            </li>
+          ))}
+        </ul>
+        <div class="tape back" data-tape="back" aria-hidden="true">
+          <div class="track" data-drift="-1">
+            {[0, 1].map(() => (
+              <p class="group">
+                {tapeWords.map((word) => (
+                  <span>
+                    {word}
+                    <i>✦</i>
+                  </span>
+                ))}
+              </p>
+            ))}
+          </div>
+        </div>
+        <div class="tape front grain" data-tape="front" aria-hidden="true">
+          <div class="track" data-drift="1">
+            {[0, 1].map(() => (
+              <p class="group">
+                {FACTS.map((fact) => (
+                  <span>
+                    <b>{fact.value}</b> {fact.label}
+                    <i>✦</i>
+                  </span>
+                ))}
+              </p>
+            ))}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  {
+    t.kind === "stat" && (
+      <div class="page stat" data-reveal="sign">
+        <div class="flex justify-between gap-4 font-mono text-xs tracking-[0.14em] text-muted uppercase">
+          <span>{STAT_SIGN.left}</span>
+          <span class="text-right">{STAT_SIGN.right}</span>
+        </div>
+        <p class="stat-line">
+          <span class="figure">{STAT_SIGN.figure}</span>
+          <span class="caption">{STAT_SIGN.caption}</span>
+        </p>
+      </div>
+    )
+  }
+</div>
+
+<style>
+  /* ── Marquees ── */
+  .marquee {
+    overflow: hidden;
+    mask-image: linear-gradient(
+      90deg,
+      transparent,
+      black 8%,
+      black 92%,
+      transparent
+    );
+  }
+  .track {
+    display: flex;
+    width: max-content;
+  }
+  .group {
+    display: flex;
+    flex: none;
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  /* sign: solid display words and italic violet accents, a small glyph
+     between phrases. */
+  .sign .group {
+    font-size: clamp(4rem, 10vw, 10rem);
+    font-weight: 600;
+    line-height: 1.05;
+    letter-spacing: -0.055em;
+    color: var(--color-fg);
+  }
+  .sign em {
+    padding-right: 0.06em;
+    font-weight: 400;
+    color: var(--color-violet);
+  }
+  .sign .glyph {
+    display: inline-block;
+    margin: 0 0.45em;
+    font-size: 0.3em;
+    vertical-align: middle;
+    color: var(--color-faint);
+  }
+
+  /* ── Crossed tapes ── */
+  /* The tapes' tilt. A narrow screen needs more for the X to read. */
+  .tapes {
+    --tilt: 5deg;
+    position: relative;
+    height: clamp(10.5rem, 17vw, 15rem);
+    overflow: hidden;
+  }
+  .tape {
+    position: absolute;
+    top: 50%;
+    left: -10%;
+    display: flex;
+    align-items: center;
+    width: 120%;
+    overflow: hidden;
+  }
+  .tape .track {
+    position: relative;
+    z-index: 1;
+  }
+  .tape i {
+    display: inline-block;
+    margin: 0 0.9em;
+    font-style: normal;
+  }
+  /* Back: a dark brand tape, mono, running the other way. */
+  .back {
+    height: 2.75rem;
+    border-block: 1px solid var(--color-line-strong);
+    background: var(--color-surface);
+    opacity: 0.85;
+    transform: translateY(-50%) rotate(var(--tilt));
+  }
+  .back .group {
+    font: 0.72rem var(--font-mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+  .back i {
+    color: var(--color-faint);
+  }
+  /* Front: the facts on a violet tape. Only the indigo and electric mesh
+     stops, so the text keeps AA contrast all along it (≥ 4.5:1). */
+  .front {
+    height: clamp(3.5rem, 5vw, 4.5rem);
+    border-block: 1px solid var(--color-line-strong);
+    background: linear-gradient(
+      100deg,
+      var(--color-mesh-indigo),
+      var(--color-mesh-electric) 50%,
+      var(--color-mesh-indigo)
+    );
+    transform: translateY(-50%) rotate(calc(-1 * var(--tilt)));
+  }
+  .front .group {
+    font-size: clamp(1.125rem, 2.2vw, 1.875rem);
+    letter-spacing: -0.02em;
+    color: rgb(245 245 245 / 0.9);
+  }
+  .front b {
+    font-weight: 600;
+    color: var(--color-fg);
+  }
+  .front i {
+    font-size: 0.55em;
+    vertical-align: middle;
+    color: var(--color-fg);
+  }
+
+  /* ── Code sign ── */
+  .code {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    overflow: hidden;
+    white-space: normal;
+    font: clamp(0.66rem, 1.7vw, 0.95rem) / 1.85 var(--font-mono);
+    color: var(--color-fg);
+  }
+  /* Markup whitespace collapses; each token keeps its own spaces. */
+  .line > span {
+    white-space: pre-wrap;
+  }
+  .com {
+    color: var(--color-faint);
+  }
+  .kw {
+    color: var(--color-violet);
+  }
+  .fn {
+    color: var(--color-cyan);
+  }
+  .num {
+    color: var(--color-amber);
+  }
+  .str {
+    color: var(--color-green);
+  }
+  .pun {
+    color: var(--color-muted);
+  }
+  .paren {
+    margin: 0;
+    font-size: clamp(3.5rem, 8vw, 7rem);
+    font-weight: 300;
+    line-height: 0.9;
+    letter-spacing: -0.04em;
+    white-space: nowrap;
+    color: var(--color-fg);
+  }
+  .name {
+    margin: 10px 0 0;
+    font-size: clamp(1.5rem, 3vw, 2.25rem);
+    font-style: italic;
+    letter-spacing: -0.03em;
+    color: var(--color-violet);
+  }
+
+  /* ── Stat sign ── */
+  .stat-line {
+    display: grid;
+    gap: 12px 40px;
+    align-items: end;
+    margin: 14px 0 0;
+  }
+  .figure {
+    font-size: clamp(7rem, 22vw, 20rem);
+    font-weight: 600;
+    line-height: 0.82;
+    letter-spacing: -0.065em;
+    white-space: nowrap;
+    color: transparent;
+    -webkit-text-stroke: 1.5px
+      color-mix(in srgb, var(--color-fg) 60%, transparent);
+  }
+  .caption {
+    max-width: 22ch;
+    padding-bottom: 0.4em;
+    font-size: clamp(1.15rem, 2vw, 1.5rem);
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    color: var(--color-muted);
+  }
+  @media (min-width: 48rem) {
+    .tapes {
+      --tilt: 2.5deg;
+    }
+  }
+  @media (min-width: 64rem) {
+    .stat-line {
+      grid-template-columns: auto 1fr;
+    }
+  }
+
+  .meta {
+    margin: 0;
+    font: 0.75rem var(--font-mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+  .code + div .meta {
+    margin-top: 12px;
+  }
+
+  /* ── Reveals (motion.ts adds .in) ── */
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.js) [data-reveal="sign"]:not(.in) :is(.line, .figure) {
+      clip-path: inset(0 100% 0 0);
+    }
+    :global(.js) [data-reveal="sign"].in .line {
+      animation: var(--animate-wipe);
+      animation-delay: calc(var(--i) * 110ms);
+    }
+    :global(.js) [data-reveal="sign"].in .figure {
+      animation: var(--animate-wipe);
+      animation-duration: 1.4s;
+    }
+  }
+</style>
+
+<script>
+  import "../scripts/marquee";
+</script>
