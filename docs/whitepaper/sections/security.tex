@@ -1,3 +1,345 @@
+% Extra stretch for paragraphs with long identifiers (local to this file).
+\begingroup
+\setlength{\emergencystretch}{3em}
 \section{Security Analysis}
 \label{sec:security}
-% TODO(T3): threats T1--T16, invariants and residual risks.
+
+This section states what Epoch Drops protects, against whom, and where each
+protection is implemented. The analysis follows the threat list of the
+specification (\filepath{spec/epoch-drop.md}, \emph{Threats and tests}),
+which names sixteen attacks, T1 to T16, and requires a failing test for each.
+For every threat it identifies the rule that defeats it on-chain, with a
+reference to Section~\ref{sec:onchain}, and the off-chain guard that refuses
+the same transaction before it is signed. It then covers the threats that
+lie outside the validator, in the web application, the configuration and
+the chain provider, and closes with the limitations and residual risks.
+
+\subsection{Assets, actors and trust boundaries}
+\label{sec:security-model}
+
+The protected assets are the reward tokens deposited by the creator, which
+must reach only the listed beneficiaries' vesting positions or return to the
+creator after the deadline; the platform fee, which must be paid once per
+campaign; and the integrity of the campaign state (its NFT, Merkle root,
+claim bitmap and schedule), on which every later claim depends.
+
+The adversaries considered are those of the specification: a claimant who
+tries to take more than the allocation, to claim twice or to claim another
+beneficiary's share; a submitter, who may build any transaction and, since
+a Claim needs no signature, may claim on behalf of others; a creator who
+tries to avoid the fee or to recover tokens early; and any third party who
+sends outputs to the campaign or vesting addresses. To these, the
+application adds a malicious or wrong campaign file, a misconfigured
+platform address, and observers of the public web bundle.
+
+Figure~\ref{fig:security-trust} shows where the checks live. The off-chain
+package and the web application perform many checks, but they run on the
+user's machine and can be bypassed by anyone who builds a transaction by
+other means. Their role is to prevent honest users from signing failing or
+unintended transactions and to explain refusals. The only checks that bind
+are those of the ledger: the \code{campaign} validator for Create, Claim,
+Close and Burn, and the contracts-library linear vesting validator for the
+withdrawal and cancellation of vesting positions.
+
+\begin{figure}[ht]
+  \centering
+  \input{figures/security-trust}
+  \caption{Trust boundaries. The browser holds public code, public
+    configuration and untrusted input files; the wallet holds the keys; the
+    provider only reads. Accent boxes are Epoch Drops code. Only the
+    validators on the ledger enforce rules on every transaction. Schematic;
+    derived from \filepath{README.md}, \filepath{frontend/src/lib/env.ts} and
+    the off-chain use cases.}
+  \label{fig:security-trust}
+\end{figure}
+
+\subsection{Protocol threats and their mitigations}
+\label{sec:security-threats}
+
+Table~\ref{tab:security-threats} lists the sixteen threats with the rule that
+defeats each on-chain and the off-chain function that refuses the same
+transaction earlier. The number of Aiken tests named after each threat is
+given in Table~\ref{tab:testing-threats}. The paragraphs that follow detail
+the threats that matter most to the users of a campaign.
+
+\begin{table}[ht]
+  \centering
+  \caption{Threats T1--T16 of \filepath{spec/epoch-drop.md}, the on-chain
+    rule that defeats each, and the off-chain function that refuses the same
+    transaction before signing.}
+  \label{tab:security-threats}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.12}
+  \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.45cm}@{}}
+    \toprule
+    \# & Attack & On-chain defence & Off-chain guard \\
+    \midrule
+    T1  & Create without the fee, or underpaid & Output to \code{platform} with at least $\lceil \mathit{total}\cdot\mathit{fee\_bps}/10^4 \rceil$ (\S\ref{sec:onchain-fee}) & \code{campaignFee}, \code{createTxParts} \\
+    T2  & Two campaigns for one fee & Exactly one token minted under the policy (\S\ref{sec:onchain-nft}) & \code{createTxParts} \\
+    T3  & Invalid initial datum & Datum checks in Create (\S\ref{sec:onchain-create}) & \code{initialCampaignDatum} \\
+    T4  & Forged proof or wrong length & $\lceil\log_2 N\rceil$ siblings, folded to \code{merkle_root} (\S\ref{sec:onchain-merkle}) & \code{claimTxParts} (\code{verifyProof}) \\
+    T5  & Same leaf twice, alias or negative index & Bit must be 0; $0 \le \mathit{index} < N$; leaf commits to index (\S\ref{sec:onchain-bitmap}) & \code{claimedDatum} \\
+    T6  & More than allocated, or zero & \code{amount} in the leaf, $> 0$; campaign decreases by exactly \code{amount} & \code{parseCsv}, \code{claimTxParts} \\
+    T7  & Tokens not vested, or vested for someone else & Vesting output with the exact \code{VestingDatum} (\S\ref{sec:onchain-vesting}) & \code{vestingDatumFor} \\
+    T8  & Two claims sharing one vesting output & Exactly one campaign input per transaction (\S\ref{sec:onchain-claim}) & one campaign input per Claim built \\
+    T9  & Claim after the deadline & Upper bound $\le$ \code{claim_deadline} (\S\ref{sec:onchain-time}) & \code{claimTxParts} \\
+    T10 & Early Close, or Close by another key & Owner signature and lower bound $>$ \code{claim_deadline} (\S\ref{sec:onchain-close}) & \code{closeTxParts}, \code{closeWithWallet} \\
+    T11 & Steal the NFT or change the datum & Continuation with the same NFT and a datum equal except one bit (\S\ref{sec:onchain-continuity}) & \code{claimedDatum} \\
+    T12 & State growing without bound & Fixed-size bitmap, $N \le 4096$ & \code{parseCsv}, \code{buildCampaign} \\
+    T13 & Foreign tokens or reference scripts & Exact values; no reference script on any protocol output & builders set exact values \\
+    T14 & Open (infinite) validity bound & \code{Finite} upper bound (Create, Claim) and lower bound (Close) & builders always set the bound \\
+    T15 & Submitter's stake key on locked ADA & Vesting output without stake credential; continuation at the same full address & \code{vestingAddress}, \code{claimTxParts} \\
+    T16 & Malformed schedule or wrong locker & \code{start_time}, \code{end_time}, \code{recovery_time} and \code{locker} fixed exactly & \code{vestingDatumFor} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Double claim (T5).} A leaf is paid at most once because its bit in
+the claim bitmap must be clear before the Claim and set in the
+continuation, and the continuation datum must equal the input datum except
+for that bit (Section~\ref{sec:onchain-bitmap}). Two variants of the same
+attack are closed explicitly. A negative index has no bit and is refused by
+$\mathit{index} \ge 0$. An alias index created by the duplication of the last
+node on odd levels (index 5 when $N = 5$, which pairs with leaf 4) is refused
+by $\mathit{index} < N$ and, independently, because the leaf hash commits to
+its index (Listing~\ref{lst:offchain-leaf}). Off-chain, \code{claimedDatum}
+refuses an index out of range or already set before a transaction is built
+(Listing~\ref{lst:offchain-claimeddatum}). The devnet end-to-end test shows
+that the on-chain rule holds even when the off-chain check is bypassed: a
+replay built on a forged view of the datum is rejected by the node
+(Listing~\ref{lst:testing-replay}).
+
+\paragraph{Wrong beneficiary or redirected tokens (T6, T7, T15, T16).} The
+leaf commits to the beneficiary's payment key hash and amount, and the
+validator requires a vesting output whose datum is exactly the one derived
+from them and from the campaign schedule (Section~\ref{sec:onchain-vesting}).
+A submitter can therefore build and pay for a claim, but cannot choose where
+the tokens go, how many there are, or the vesting terms. The same datum is
+produced off-chain by \code{vestingDatumFor}
+(Listing~\ref{lst:security-vestingdatum}); the beneficiary is also the locker,
+so the contracts-library's \code{Cancel} path, which opens 30 days after the
+vesting end, gives no one else access to the tokens. The vesting output has
+no stake credential, so no submitter can attach a stake key and collect the
+staking rewards of the locked ADA; the vesting validator's own continuations
+compare the full address and keep it that way.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={The \code{VestingDatum} of a Claim (\filepath{off-chain/src/core/encoding.ts}).},
+  label={lst:security-vestingdatum}]
+export function vestingDatumFor(input: VestingDatumInput): VestingDatum {
+  const key = { kind: "key", hash: input.beneficiaryPkh } as const;
+  return {
+    beneficiary: key,
+    locker: key,
+    vesting: [
+      {
+        policyId: input.policyId,
+        assetName: input.assetName,
+        total: input.amount,
+      },
+    ],
+    startTime: input.startTime,
+    endTime: input.endTime,
+    recoveryTime: input.endTime + RECOVERY_DELAY_MS,
+  };
+}
+\end{lstlisting}
+
+\paragraph{Fee bypass (T1, T2).} The fee is enforced by the same mint that
+creates the campaign: a Create is valid only if some output pays at least
+$\lceil \mathit{total} \cdot \mathit{fee\_bps} / 10000 \rceil$ reward tokens
+to the \code{platform} address, which is a parameter of the script
+(Section~\ref{sec:onchain-fee}). Because exactly one campaign NFT may be
+minted per transaction, a single fee output cannot back two campaigns, which
+would otherwise be a double-satisfaction attack. The off-chain fee rule uses
+the same ceiling division (Listing~\ref{lst:offchain-fee}), and a unit test
+shows that the compiled validator rejects a Create paying one token less
+(Listing~\ref{lst:testing-evaluator}). The platform address cannot be swapped
+in a transaction either: changing it changes the script hash, and therefore
+the policy ID and the campaign address, so a campaign created with another
+address is not a campaign of this deployment. The web application checks
+this explicitly before a claim or close (Listing~\ref{lst:security-policy}).
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Refusal of a campaign created with other parameters, in \code{readClaim} (\filepath{off-chain/src/tx/claimWithWallet.ts}).},
+  label={lst:security-policy}]
+  const { policyId, address } = campaignScript(input.params, input.network);
+  if (input.policyId !== undefined && input.policyId !== policyId) {
+    throw new ClaimError(
+      "wrong-campaign",
+      `Campaign policy ${input.policyId} was not created with this platform's parameters (they give policy ${policyId}).`,
+    );
+  }
+\end{lstlisting}
+
+\paragraph{NFT forgery and duplicate campaigns (T2, T11).} The campaign NFT
+authenticates the campaign UTxO, so it must be impossible to mint a second
+copy. The Create rule requires the seed UTxO to be spent and the NFT to be
+named after it (Section~\ref{sec:onchain-nft}); since a UTxO can be spent only
+once, the name can be minted only once. The name is computed off-chain with
+the same encoding (Listing~\ref{lst:security-nftname}) and fixed by the golden
+vectors. A Claim must return the NFT in the continuation, and a Burn is only
+possible together with a Close that the owner signs after the deadline.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Campaign NFT name derived from the seed (\filepath{off-chain/src/core/encoding.ts}).},
+  label={lst:security-nftname}]
+export function nftName(
+  txId: Uint8Array | string,
+  outputIndex: number,
+): Uint8Array {
+  if (
+    !Number.isInteger(outputIndex) ||
+    outputIndex < 0 ||
+    outputIndex > 0xffff
+  ) {
+    throw new Error(
+      `Seed output index must be in 0..65535, got ${outputIndex}`,
+    );
+  }
+  return blake2b256(
+    concat(
+      bytesOfLength(txId, 32, "Seed transaction id"),
+      intBE(outputIndex, 2),
+    ),
+  );
+}
+\end{lstlisting}
+
+\paragraph{Early close (T10).} The owner may recover the unclaimed tokens,
+but only after the claim deadline: the Close requires the owner's signature
+and a finite lower validity bound strictly after \code{claim_deadline}, while
+a Claim requires an upper bound at or before it
+(Section~\ref{sec:onchain-time}). A transaction cannot satisfy both at once,
+so a claim that is valid cannot be pre-empted by a Close. Off-chain,
+\code{closeTxParts} declares the owner as a required signer and sets the
+lower bound (Listing~\ref{lst:offchain-close}), and \code{closeWithWallet}
+refuses a wallet that is not the owner, or a chain time before the
+deadline, without asking for a signature.
+
+\paragraph{Datum tampering and value inflation (T3, T11, T12, T13, T14).} The
+terms of a campaign never change after Create: the Claim continuation must
+be at the same full address, hold the same tokens minus exactly
+\code{amount}, carry no reference script, and have a datum identical to the
+input except for one bit (Section~\ref{sec:onchain-continuity}). Its ADA may
+grow but not shrink. The bitmap has a fixed size and $N \le 4096$, so
+neither the datum nor the value of the campaign UTxO can be grown until it
+exceeds a size or execution limit and locks the tokens. Every protocol
+transaction has a finite bound on the relevant side of its validity range,
+so the comparisons with \code{claim_deadline} always have a meaning.
+
+\subsection{Threats outside the validator}
+\label{sec:security-offchain}
+
+\paragraph{Fake campaign UTxOs.} Any address can receive outputs, so anyone
+can send UTxOs to the campaign address, even with a copy of a campaign
+datum. These steal nothing, since they hold no NFT and spending them as a
+campaign fails the validator, but a client that read them as the campaign
+would show wrong data or build failing transactions. Every off-chain
+function selects the campaign UTxO with \code{findCampaignUtxo}, which only
+accepts the single UTxO holding the NFT at a \code{Script(policyId)} address
+(Listing~\ref{lst:offchain-findcampaign}). The vesting listing applies the
+same caution: a UTxO at the vesting address whose datum does not decode, or
+names another beneficiary, is ignored.
+
+\paragraph{Malicious or wrong campaign file.} The campaign JSON is supplied by
+the creator and loaded from a file or a URL, so it is untrusted input. It
+cannot cause a wrong payment, because a proof that does not reach the
+on-chain root fails the validator, but it could mislead a beneficiary about
+eligibility or amount. The file is therefore checked twice before it is
+used: \code{parseCampaignJson} rebuilds the tree from the leaves and rejects
+a file whose root, leaf count or total differ from its contents
+(Listing~\ref{lst:offchain-parsejson}), and the claim lookup compares the
+rebuilt root with the root stored in the on-chain datum
+(Listing~\ref{lst:security-root}).
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Comparison of the file's root with the on-chain root, in \code{readClaim} (\filepath{off-chain/src/tx/claimWithWallet.ts}).},
+  label={lst:security-root}]
+  const utxos = await input.fetchAddressUtxos(address);
+  const utxo = findCampaignUtxo(utxos, policyId, input.nftName);
+  const datum = campaignDatumOf(utxo);
+  if (datum.merkleRoot !== input.campaign.root) {
+    throw new ClaimError(
+      "wrong-campaign",
+      "The campaign JSON does not match the on-chain campaign (different Merkle root).",
+    );
+  }
+\end{lstlisting}
+
+\paragraph{Secrets and the provider key in the browser.} The repository's
+\filepath{.env} may contain a wallet mnemonic for the command-line tools.
+Two mechanisms keep it out of the web bundle: the Node-only helpers that read
+it are exported from a separate subpath, \code{epoch-drops-off-chain/node},
+that the frontend does not import, and the build copies only four
+allowlisted variables into the bundle (Listing~\ref{lst:frontend-env}). One
+of those, the Demeter or Blockfrost API key, is necessarily public: a key
+inside a browser application is visible to anyone who opens it. The README
+accordingly recommends using a key that can be exposed, with limits set on
+the provider's side. The key authenticates requests to the provider; it
+does not control any funds.
+
+\paragraph{Chain provider.} The off-chain checks run on data read from the
+provider. A wrong or stale view, for example an indexer that has not yet
+caught up, can make the application show a wrong status or build a
+transaction that the node then rejects; the retry on a spent campaign input
+handles the most common case (Section~\ref{sec:offchain-wallet}). A provider
+cannot make an invalid transaction valid, because the validator runs on the
+ledger's state, not on the provider's view. The wallet's UTxOs are read from
+the wallet itself through CIP-30, and the wallet displays the transaction
+before it is signed.
+
+\paragraph{Wrong network.} The application runs only on preprod. It refuses a
+wallet whose network id is not that of a test network, refuses mainnet
+addresses in the CSV, and repeats the wallet check on focus and before every
+signature (Section~\ref{sec:frontend-wallet}). Because CIP-30 exposes only
+the network id, preprod cannot be distinguished from preview this way; a
+campaign file of version 2 also records its network, and a file for another
+network is refused.
+
+\subsection{Limitations and residual risks}
+\label{sec:security-limitations}
+
+The following risks are not eliminated by the current implementation.
+
+\begin{itemize}
+  \item \textbf{Unaudited dependency.} The linear vesting validator comes
+    from the contracts-library, a pre-release (v0.x) that has not been
+    audited. Its version is pinned (v0.2.0) and its script hash is a
+    parameter of the \code{campaign} validator, so the dependency cannot
+    change silently, but its correctness is assumed.
+  \item \textbf{No recorded audit of the campaign validator.} The repository
+    documents the threats, the tests named after them and the golden
+    vectors, but it does not record an independent audit of the
+    \code{campaign} validator.
+  \item \textbf{Contention.} A campaign is a single UTxO, so concurrent claims
+    contend for it and at most one claim per block succeeds. The
+    specification estimates about 180 claims per hour, or about 23 hours for
+    4096 beneficiaries, assuming perfect ordering. Contention affects
+    liveness, not safety: a losing claim fails and is retried, up to three
+    times in the application.
+  \item \textbf{Trust in the creator for distribution.} The validator sees
+    only the Merkle root. A beneficiary depends on the creator to publish the
+    campaign file; without it, the proof cannot be built, and after the
+    deadline the owner recovers what was not claimed. The application lets a
+    beneficiary check that the published file matches the on-chain root, but
+    not that the list is the one that was promised.
+  \item \textbf{Deadline.} Unclaimed tokens return to the owner after
+    \code{claim_deadline} by design. Tokens that were claimed but not
+    withdrawn are not affected: they stay in the beneficiary's vesting
+    position, and only the beneficiary, as locker, can cancel it after the
+    recovery time.
+  \item \textbf{Public provider key.} As discussed above, the provider key
+    of a deployed web application is public and may be used by others
+    within the limits set on the provider's side.
+  \item \textbf{Open item in the library.} The specification records a
+    reported, unverified issue in the library's \code{cancelParts} builder,
+    which may accept a validity start equal to the recovery time while the
+    chain requires it to be strictly later. Epoch Drops does not call
+    \code{cancelParts}.
+  \item \textbf{Scope.} The implementation has been exercised on preprod and
+    on a local devnet only. Mainnet deployment, and the capacity limits of
+    4096 beneficiaries per campaign and one claim per block, are addressed
+    in Section~\ref{sec:roadmap}.
+\end{itemize}
+\endgroup

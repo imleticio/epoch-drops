@@ -1,0 +1,41 @@
+% Configuration path of the web application, from the .env layers to the
+% values the views use. Sources: frontend/vite.config.ts (readEnvFiles,
+% resolvePublicEnv, define __APP_ENV__), frontend/src/lib/env.ts
+% (PUBLIC_KEYS), frontend/src/lib/config.ts (resolveConfig),
+% frontend/src/lib/create.ts (resolvePlatformAddress), frontend/src/App.tsx.
+\begin{tikzpicture}[x=1cm,y=1cm,
+    layer/.style={ed/box=2.6cm,minimum height=0.75cm},
+    fn/.style={ed/label,font=\scriptsize\ttfamily}]
+
+  % Build time: the three layers and the allowlist.
+  \node[layer] (proc) at (0,1.15) {process environment};
+  \node[layer] (fenv) at (0,0) {\texttt{frontend/.env}};
+  \node[layer] (renv) at (0,-1.15) {root \texttt{.env}};
+  \node[ed/accentbox=3.2cm] (allow) at (4.35,0)
+    {\textbf{\texttt{resolvePublicEnv}}\\allowlist of 4 keys\\(\texttt{PUBLIC\_KEYS})};
+  \node[ed/box=3.2cm,dashed] (other) at (4.35,-2.35)
+    {other keys, e.g.\\\texttt{MNEMONIC}};
+
+  % Browser: the injected constant and what the app derives from it.
+  \node[ed/accentbox=2.5cm] (bundle) at (8.2,0)
+    {\textbf{\texttt{\_\_APP\_ENV\_\_}}\\in the bundle};
+  \node[ed/box=3.3cm] (provider) at (12.25,0.95)
+    {{\scriptsize\texttt{resolveConfig}}\\provider: Demeter, else\\Blockfrost, else none};
+  \node[ed/box=3.3cm] (platform) at (12.25,-0.95)
+    {{\scriptsize\texttt{resolvePlatformAddress}}\\preprod address, else\\Create, Claim, Close off};
+
+  \begin{scope}[on background layer]
+    \node[ed/region,fit=(proc)(renv)(allow)(other)] (build) {};
+    \node[ed/region,fit=(bundle)(provider)(platform)] (browser) {};
+  \end{scope}
+  \node[ed/regionlabel,anchor=south west] at (build.north west) {build time (\texttt{vite.config.ts})};
+  \node[ed/regionlabel,anchor=south west] at (browser.north west) {browser};
+
+  \draw[ed/flow] (proc.east) -- (allow.west);
+  \draw[ed/flow] (fenv.east) -- (allow.west);
+  \draw[ed/flow] (renv.east) -- (allow.west);
+  \draw[ed/dashed] (other.north) -- node[ed/label,right=2pt]{not copied} ([yshift=-0.5mm]allow.south);
+  \draw[ed/flow] (allow) -- node[fn,above=2pt]{define} (bundle);
+  \draw[ed/flow] (bundle.east) -- (provider.west);
+  \draw[ed/flow] (bundle.east) -- (platform.west);
+\end{tikzpicture}

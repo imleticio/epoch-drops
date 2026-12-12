@@ -1,3 +1,799 @@
+% Extra stretch for paragraphs with long identifiers (local to this file).
+\begingroup
+\setlength{\emergencystretch}{3em}
 \section{Off-Chain Package}
 \label{sec:offchain}
-% TODO(T3): core encodings, CSV and Merkle tree, transaction builders, wallet use cases.
+
+The off-chain package, \code{epoch-drops-off-chain}, turns the creator's list
+of beneficiaries into a Merkle campaign and builds every transaction of the
+protocol. Section~\ref{sec:arch-offchain} introduced its three layers; this
+section follows the data through them, from the CSV to a submitted
+transaction, and shows the code that implements each step. The rules that the
+transactions must satisfy on-chain are given in Section~\ref{sec:onchain};
+here the focus is on how the off-chain code produces transactions that
+satisfy them, and on the checks it performs before anything is signed.
+
+\subsection{Package layout}
+\label{sec:offchain-layout}
+
+The package entry point, \filepath{off-chain/src/index.ts}, re-exports the
+pure core, the transaction builders and the wallet use cases, so that the
+same import serves a backend and a browser. Helpers that need Node.js live in
+\filepath{src/node.ts} and are exported only through the
+\code{epoch-drops-off-chain/node} subpath declared in
+\filepath{package.json}. Table~\ref{tab:offchain-modules} lists the modules.
+
+\begin{table}[H]
+  \centering
+  \caption{Modules of the off-chain package (\filepath{off-chain/src/}).}
+  \label{tab:offchain-modules}
+  \small
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Module & Responsibility \\
+    \midrule
+    \filepath{core/csv.ts}      & Parsing and validation of the \code{address,amount} CSV. \\
+    \filepath{core/encoding.ts} & Byte encodings shared with the validator: \code{blake2b_256}, leaf and node hashes, Merkle tree and proofs, claim bitmap, NFT name, \code{VestingDatum}. \\
+    \filepath{core/merkle.ts}   & The campaign tree built from the CSV rows, and the campaign JSON (proofs file). \\
+    \filepath{core/datums.ts}   & Plutus Data encoders and decoders of \code{CampaignDatum}, \code{MintAction} and \code{SpendAction}. \\
+    \filepath{tx/campaign.ts}   & Applied \code{campaign} script, fee rule, vesting address and lookup of the campaign UTxO. \\
+    \filepath{tx/create.ts}, \filepath{tx/claim.ts}, \filepath{tx/close.ts} & Offline transaction builders: data in, unsigned transaction out. \\
+    \filepath{tx/vesting.ts}    & Vesting positions of a beneficiary and their withdrawal with \code{claimParts}. \\
+    \filepath{tx/*WithWallet.ts} & Wallet use cases: read, build, sign with a CIP-30 wallet, submit. \\
+    \filepath{tx/chain.ts}      & Protocol parameters, cost models and chain time through any Mesh provider. \\
+    \filepath{tx/deploy.ts}, \filepath{tx/test-token.ts} & Deployment identifiers and a test reward token. \\
+    \filepath{contract.ts}, \filepath{blueprint.ts} & Access to the blueprint bundled at build time. \\
+    \filepath{node.ts}, \filepath{cli.ts} & Environment, provider and wallet wiring for Node.js, and the command-line entry point. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Two conventions recur across the package. First, the core and the builders
+never read the chain: every input, including the wallet's UTxOs and the
+protocol parameters, is passed as data, and transactions are built with a
+Mesh \code{TxBuilder} that has no provider. Second, every builder performs the
+checks the validator would perform before building, and then builds with
+Mesh's local evaluator, which runs the compiled \code{campaign} validator. A
+transaction that the validator would reject therefore fails on the user's
+machine, before the wallet is asked to sign it.
+
+\subsection{From CSV to Merkle campaign}
+\label{sec:offchain-csv}
+
+Figure~\ref{fig:offchain-pipeline} shows the path of the beneficiary list
+through the package: the creator's CSV becomes validated rows, then a Merkle
+campaign, which the Create transaction anchors on-chain and the campaign JSON
+distributes to the beneficiaries. On the beneficiary side the same core
+rebuilds the tree from the file and extracts the proof of the connected
+wallet.
+
+\begin{figure}[ht]
+  \centering
+  \input{figures/offchain-pipeline}
+  \caption{Data flow of the beneficiary list through the off-chain core. Plain
+    boxes are values, accent boxes are transactions; arrow labels are the
+    functions that perform each step. The proofs file is written as version 2
+    once the campaign id is known after Create. Derived from
+    \filepath{off-chain/src/core/merkle.ts},
+    \filepath{off-chain/src/core/csv.ts} and the wallet use cases in
+    \filepath{off-chain/src/tx/}.}
+  \label{fig:offchain-pipeline}
+\end{figure}
+
+\paragraph{Parsing the CSV.} The CSV has one \code{address,amount} row per
+beneficiary, an optional header and blank lines that are ignored. The order
+of the rows is the leaf order of the tree. The parser does not stop at the
+first problem: every offending line is collected and reported in a single
+\code{CsvError}, so the creator can fix the whole file at once.
+Listing~\ref{lst:offchain-parsecsv} shows the checks applied to each row: the
+address must be a key (not script) payment address, the amount must be an
+integer that fits in the 16 bytes a leaf commits to, and no two rows may
+share a payment key hash.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Amount parsing and per-row checks of \code{parseCsv}; two excerpts, separated by \texttt{...} (\filepath{off-chain/src/core/csv.ts}).},
+  label={lst:offchain-parsecsv}]
+/** Parses a decimal amount; returns an error message when it is not a valid leaf amount. */
+function parseAmount(text: string): bigint | string {
+  if (!/^[+-]?\d+$/.test(text))
+    return `amount ${JSON.stringify(text)} is not an integer`;
+  const amount = BigInt(text);
+  if (amount <= 0n) return `amount ${text} must be > 0`;
+  if (amount > MAX_AMOUNT) return `amount ${text} does not fit in 16 bytes`;
+  return amount;
+}
+...
+    const [address, amountText] = cells;
+    let pkh: string;
+    try {
+      pkh = paymentKeyHash(address);
+    } catch (err) {
+      issues.push({ line, message: (err as Error).message });
+      continue;
+    }
+    const amount = parseAmount(amountText);
+    if (typeof amount === "string") {
+      issues.push({ line, message: amount });
+      continue;
+    }
+    const first = firstLineOf.get(pkh);
+    if (first !== undefined) {
+      issues.push({
+        line,
+        message: `duplicate beneficiary: same wallet (payment key) as line ${first}`,
+      });
+      continue;
+    }
+    firstLineOf.set(pkh, line);
+    rows.push({ line, address, pkh, amount });
+\end{lstlisting}
+
+The leaf commits to the payment key hash, not to the full address. Two
+addresses with the same payment key and different stake keys are therefore
+the same beneficiary, which is why duplicates are detected by key hash.
+\code{MAX_AMOUNT} is $2^{128}-1$ and the row limit \code{MAX_ROWS} is 4096,
+the cap of the claim bitmap. Amounts are \code{bigint} throughout, so values
+beyond $2^{53}$ stay exact.
+
+\paragraph{Hashing leaves and nodes.} The tree uses domain-separated
+\code{blake2b_256} hashes: a leaf is prefixed with \code{0x00} and an inner
+node with \code{0x01}, so a leaf can never be presented as a node. The leaf
+commits to its index, the beneficiary's key hash and the amount, each with a
+fixed width (Listing~\ref{lst:offchain-leaf}). Committing to the index is what
+makes the alias of a duplicated last node a different leaf (threat T5, see
+Section~\ref{sec:security}).
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Leaf and node hashes (\filepath{off-chain/src/core/encoding.ts}).},
+  label={lst:offchain-leaf}]
+/** `blake2b_256(0x00 ++ int_be(index, 4) ++ pkh(28) ++ int_be(amount, 16))`. */
+export function leafHash(
+  index: number,
+  pkh: Uint8Array | string,
+  amount: bigint,
+): Uint8Array {
+  return blake2b256(
+    concat(
+      Uint8Array.of(0x00),
+      intBE(index, 4),
+      bytesOfLength(pkh, 28, "Beneficiary key hash"),
+      intBE(amount, 16),
+    ),
+  );
+}
+
+/** `blake2b_256(0x01 ++ left ++ right)`. */
+export function nodeHash(left: Uint8Array, right: Uint8Array): Uint8Array {
+  return blake2b256(concat(Uint8Array.of(0x01), left, right));
+}
+\end{lstlisting}
+
+\paragraph{Building the tree and the proofs.} The tree is built level by
+level; on a level with an odd number of nodes, the last node is paired with
+itself. A proof lists the sibling of the node on the path at each level, from
+the leaf up, so every proof has exactly $\lceil \log_2 N \rceil$ hashes for
+$N$ leaves (Listing~\ref{lst:offchain-tree}). The bits of the leaf index tell
+the verifier, level by level, whether the current node is a left or a right
+child; the on-chain fold that consumes these proofs is described in
+Section~\ref{sec:onchain}.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Tree construction and proof extraction (\filepath{off-chain/src/core/encoding.ts}).},
+  label={lst:offchain-tree}]
+/** Builds the tree level by level, duplicating the last node of odd levels. */
+export function buildMerkleTree(leaves: Uint8Array[]): MerkleTree {
+  if (leaves.length === 0)
+    throw new Error("A Merkle tree needs at least one leaf");
+  const levels = [leaves];
+  for (let cur = leaves; cur.length > 1; ) {
+    const next: Uint8Array[] = [];
+    for (let j = 0; j < cur.length; j += 2) {
+      next.push(nodeHash(cur[j], cur[j + 1] ?? cur[j]));
+    }
+    levels.push(next);
+    cur = next;
+  }
+  return { levels, root: levels[levels.length - 1][0] };
+}
+
+/** Siblings of leaf `index` from the leaf level up: `ceil(log2(N))` hashes. */
+export function merkleProof(
+  levels: Uint8Array[][],
+  index: number,
+): Uint8Array[] {
+  if (!Number.isInteger(index) || index < 0 || index >= levels[0].length) {
+    throw new Error(
+      `Leaf index ${index} is out of range 0..${levels[0].length - 1}`,
+    );
+  }
+  const proof: Uint8Array[] = [];
+  let pos = index;
+  for (const level of levels.slice(0, -1)) {
+    proof.push(level[pos ^ 1] ?? level[pos]);
+    pos >>= 1;
+  }
+  return proof;
+}
+\end{lstlisting}
+
+For $N = 1$ the tree has a single level, the root is the leaf hash and the
+proof is empty; for $N = 4096$ every proof has 12 siblings. Both cases, and
+the odd case $N = 5$ (levels of 5, 3, 2 and 1 nodes), are fixed by the golden
+vectors described in Section~\ref{sec:testing}.
+
+\paragraph{The campaign object.} \code{buildCampaign} combines the two steps
+above. It re-applies the CSV rules (1 to 4096 entries, amounts in range,
+key addresses, unique key hashes), so that a tree can never be built from
+rows the parser would have rejected, and returns a \code{MerkleCampaign}
+with the root, the depth, the total and two lookups
+(Listing~\ref{lst:offchain-buildcampaign}). The lookup by address is the one
+the Claim view uses: it resolves the connected wallet's payment key hash to
+its leaf index.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Result of \code{buildCampaign} (\filepath{off-chain/src/core/merkle.ts}).},
+  label={lst:offchain-buildcampaign}]
+  const { levels, root } = buildMerkleTree(
+    leaves.map((l) => hexToBytes(l.leafHash)),
+  );
+  const proofFor = (index: number) =>
+    merkleProof(levels, index).map(bytesToHex);
+
+  return {
+    root: bytesToHex(root),
+    total_leaves: leaves.length,
+    total: leaves.reduce((sum, l) => sum + l.amount, 0n),
+    depth: levels.length - 1,
+    leaves,
+    proofFor,
+    proofForAddress(address: string) {
+      const index = seen.get(paymentKeyHash(address));
+      return index === undefined
+        ? undefined
+        : { ...leaves[index], proof: proofFor(index) };
+    },
+  };
+\end{lstlisting}
+
+\paragraph{The campaign JSON.} The proofs file is the only off-chain artefact
+the beneficiaries need (Section~\ref{sec:proof-distribution}). Version 1
+holds the tree: root, leaf count, depth, total, and every leaf with its
+address, key hash, amount, leaf hash and proof; amounts are decimal strings.
+Version 2 adds a \code{campaign} object with the NFT policy ID, asset name,
+unit, Create transaction hash and network, which is only known after Create.
+A file is never trusted as written: \code{parseCampaignJson} rebuilds the
+tree from the leaves and rejects the file when the published root, leaf
+count or total disagree with it (Listing~\ref{lst:offchain-parsejson}). The
+on-chain root is checked again before a claim (Section~\ref{sec:offchain-wallet}).
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Integrity check of a campaign file in \code{parseCampaignJson} (\filepath{off-chain/src/core/merkle.ts}).},
+  label={lst:offchain-parsejson}]
+  const campaign = buildCampaign(
+    leaves.map((l) => ({
+      address: l.address,
+      pkh: l.pkh,
+      amount: BigInt(l.amount),
+    })),
+  );
+  if (campaign.root !== file.root)
+    throw new Error("Campaign file: root does not match its leaves");
+  if (campaign.total_leaves !== file.total_leaves) {
+    throw new Error("Campaign file: total_leaves does not match its leaves");
+  }
+  if (campaign.total.toString() !== file.total) {
+    throw new Error("Campaign file: total does not match its leaves");
+  }
+  return id === undefined ? campaign : { ...campaign, id };
+\end{lstlisting}
+
+\subsection{Datum encodings and the claim bitmap}
+\label{sec:offchain-datums}
+
+\filepath{core/datums.ts} mirrors the Aiken types of the datum and the
+redeemers as Plutus Data. The layout follows Aiken v1.1 with stdlib v4.0.0;
+one detail that is easy to get wrong is that the reward token, an Aiken
+tuple, is a Data list rather than a constructor
+(Listing~\ref{lst:offchain-datum}). The CBOR produced by these encoders is
+compared byte for byte with the Aiken serialisation through the golden
+vectors.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Encoding of \code{CampaignDatum} (\filepath{off-chain/src/core/datums.ts}).},
+  label={lst:offchain-datum}]
+export function campaignDatumToData(d: CampaignDatum): Data {
+  return mConStr0([
+    d.owner,
+    [d.rewardToken.policyId, d.rewardToken.assetName],
+    d.merkleRoot,
+    d.totalLeaves,
+    d.claimed,
+    d.vestingStart,
+    d.vestingEnd,
+    d.claimDeadline,
+  ]);
+}
+\end{lstlisting}
+
+The same module derives the two datums a builder needs.
+\code{initialCampaignDatum} validates the creator's terms (1 to 4096 leaves,
+28-byte owner and policy, 32-byte root, reward token other than ADA,
+\code{vesting_start < vesting_end}) and appends an all-zero bitmap of
+$\lceil N/8 \rceil$ bytes. \code{claimedDatum} produces the continuation datum
+of a Claim: the same datum with exactly one more bit set
+(Listing~\ref{lst:offchain-claimeddatum}). The bitmap layout is most
+significant bit first, bit $i$ being \texttt{0x80 >{}> (i \& 7)} of byte
+\texttt{i >{}> 3}, which matches \code{bytearray.test_bit} of the Aiken standard
+library.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Continuation datum of a Claim (\filepath{off-chain/src/core/datums.ts}).},
+  label={lst:offchain-claimeddatum}]
+export function claimedDatum(
+  datum: CampaignDatum,
+  index: number,
+): CampaignDatum {
+  const n = datum.totalLeaves;
+  const bm = hexToBytes(datum.claimed);
+  const size = Math.ceil(n / 8);
+  if (bm.length !== size) {
+    throw new Error(
+      `claimed bitmap must be ${size} bytes for ${n} leaves, got ${bm.length}`,
+    );
+  }
+  if (!Number.isInteger(index) || index < 0 || index >= n) {
+    throw new Error(`index ${index} is out of range 0..${n - 1}`);
+  }
+  if (testBit(bm, index)) throw new Error(`index ${index} has already claimed`);
+  return { ...datum, claimed: bytesToHex(setBit(bm, index)) };
+}
+\end{lstlisting}
+
+\subsection{Transaction builders}
+\label{sec:offchain-builders}
+
+\begin{sloppypar}
+Each protocol transaction has a pair of functions. \code{createTxParts},
+\code{claimTxParts} and \code{closeTxParts} check the inputs and return the
+transaction as a list of Mesh \code{TxPart}s together with the derived
+values (datums, addresses, NFT unit). \code{buildCreateTx},
+\code{buildClaimTx} and \code{buildCloseTx} pass those parts to a
+provider-less \code{TxBuilder} that balances the transaction, adds the
+minimum ADA, selects the payer's UTxOs and evaluates the scripts.
+\end{sloppypar}
+
+\paragraph{Fee and campaign UTxO.} Two helpers of
+\filepath{tx/campaign.ts} are shared by the builders. \code{campaignFee}
+computes the platform fee exactly as the validator does, with a ceiling
+division (Listing~\ref{lst:offchain-fee}); for the preprod demo campaign of
+1{,}500 tokens it gives $\lceil 7.5 \rceil = 8$ tokens.
+\code{findCampaignUtxo} selects the live campaign UTxO: since anyone can send
+outputs, including a copy of the datum, to the campaign address, only the
+UTxO that holds exactly one campaign NFT at a \code{Script(policyId)} address
+is considered, and an ambiguous result is an error
+(Listing~\ref{lst:offchain-findcampaign}).
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Fee rule (\filepath{off-chain/src/tx/campaign.ts}).},
+  label={lst:offchain-fee}]
+/** `ceil(total * fee_bps / 10000)`, as the validator computes it (T1). */
+export function campaignFee(total: bigint, feeBps: number): bigint {
+  if (!Number.isSafeInteger(feeBps) || feeBps < 0) {
+    throw new Error(`fee_bps must be a non-negative integer, got ${feeBps}`);
+  }
+  if (total < 0n) throw new Error(`total must not be negative, got ${total}`);
+  return (total * BigInt(feeBps) + 9999n) / 10000n;
+}
+\end{lstlisting}
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Selection of the live campaign UTxO (\filepath{off-chain/src/tx/campaign.ts}).},
+  label={lst:offchain-findcampaign}]
+export function findCampaignUtxo(
+  utxos: readonly UTxO[],
+  policyId: string,
+  nftName: string,
+): UTxO {
+  const unit = policyId + nftName;
+  const holders = utxos.filter(
+    (u) =>
+      quantityOf([u], unit) === 1n &&
+      deserializeAddress(u.output.address).scriptHash === policyId,
+  );
+  const refs = new Set(holders.map(utxoRef));
+  if (refs.size === 0) {
+    throw new Error(`No UTxO holds the campaign NFT ${unit}`);
+  }
+  if (refs.size > 1) {
+    throw new Error(
+      `Several UTxOs claim to hold the campaign NFT ${unit}: ${[...refs].join(", ")}`,
+    );
+  }
+  return withInlineDatumOnly(holders[0]);
+}
+\end{lstlisting}
+
+The returned UTxO passes through \code{withInlineDatumOnly}, which drops the
+datum hash of an inline datum. Some Blockfrost-compatible indexers (Yaci
+Store among them) serve an inline datum re-encoded, so that its bytes no
+longer hash to the \code{data_hash} they also report, and Mesh then refuses
+the UTxO. For an inline datum the hash is redundant, because the ledger hands
+the decoded datum to the script.
+
+\paragraph{Create.} \code{createTxParts} first checks that the campaign total
+is the sum of its leaves, that the seed is one of the wallet's UTxOs, that
+the upper validity bound is before the claim deadline, that the terms form a
+valid initial datum, that the reward token is not the campaign NFT policy
+and that the wallet holds \code{total + fee} reward tokens. It then derives
+the NFT name from the seed and returns the parts of
+Listing~\ref{lst:offchain-create}: the seed input, the mint of one NFT with
+the \code{Create} redeemer, the campaign output with its inline datum, the
+fee output to the platform and the validity bound. No lovelace is set on
+the outputs; the builder adds the minimum ADA.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Parts of the Create transaction in \code{createTxParts} (\filepath{off-chain/src/tx/create.ts}).},
+  label={lst:offchain-create}]
+  const name = bytesToHex(nftName(seed.txHash, seed.outputIndex));
+  const unit = policyId + name;
+
+  const parts: TxPart[] = [
+    spend.pubKey({ utxo: seedUtxo, label: "seed" }),
+    mint.plutus({
+      script,
+      redeemer: { data: mintActionToData({ kind: "Create", seed }) },
+      assets: { [name]: 1n },
+    }),
+    // No lovelace: the builder adds the minimum ADA. No scriptRef (T13).
+    output({
+      address,
+      value: { [unit]: 1n, [rewardUnit]: total },
+      datum: { type: "inline", data: campaignDatumToData(datum) },
+      label: "campaign",
+    }),
+    output({
+      address: params.platform,
+      value: { [rewardUnit]: fee },
+      label: "fee",
+    }),
+    validity({ until: input.validUntil }),
+  ];
+\end{lstlisting}
+
+\paragraph{Claim.} \code{claimTxParts} reads the datum of the live campaign
+UTxO and refuses a claim that cannot succeed: the deadline has passed, the
+upper bound is after the deadline, the leaf is out of range or already
+claimed, the amount is not positive, the proof has the wrong length or does
+not reach the stored root, or the campaign holds fewer tokens than the claim
+(Listing~\ref{lst:offchain-claim-checks}). The proof is verified off-chain
+with the same fold the validator uses, so that a malformed proof is reported
+with a readable message rather than a script failure.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Leaf, bitmap and proof checks in \code{claimTxParts} (\filepath{off-chain/src/tx/claim.ts}).},
+  label={lst:offchain-claim-checks}]
+  // Throws on an index out of range or already claimed (T5).
+  const nextDatum = claimedDatum(datum, claim.index);
+  if (claim.amount <= 0n) {
+    throw new Error(`Claim amount must be > 0, got ${claim.amount}`);
+  }
+  const depth = treeDepth(datum.totalLeaves);
+  if (claim.proof.length !== depth) {
+    throw new Error(
+      `Merkle proof has ${claim.proof.length} siblings, the campaign tree needs ${depth}`,
+    );
+  }
+  const reaches = verifyProof(
+    leafHash(claim.index, claim.pkh, claim.amount),
+    claim.index,
+    claim.proof.map(hexToBytes),
+    hexToBytes(datum.merkleRoot),
+  );
+  if (!reaches) {
+    throw new Error(
+      `Merkle proof of leaf ${claim.index} does not reach the campaign merkle_root`,
+    );
+  }
+\end{lstlisting}
+
+The transaction itself has the campaign input, spent with the \code{Claim}
+redeemer, and two outputs (Listing~\ref{lst:offchain-claim-parts}). The
+continuation keeps the exact address of the spent UTxO, including any stake
+credential, and its value minus \code{amount} reward tokens; its ADA is
+topped up when the new datum needs more minimum ADA, which the validator
+permits because ADA may only grow. The vesting output goes to the vesting
+script address without a stake credential, holds only \code{amount} reward
+tokens and ADA, and carries the \code{VestingDatum} built by
+\code{vestingDatumFor}: the beneficiary as both beneficiary and locker, the
+campaign's vesting window, and a recovery time 30 days after the vesting
+end. No signature of the beneficiary is required, so any wallet can submit
+the claim and pays its fees and minimum ADA.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Parts of the Claim transaction in \code{claimTxParts} (\filepath{off-chain/src/tx/claim.ts}).},
+  label={lst:offchain-claim-parts}]
+  const parts: TxPart[] = [
+    spend.plutus({
+      utxo: campaignUtxo,
+      script,
+      redeemer: { data: spendActionToData(redeemer) },
+      label: "campaign",
+    }),
+    continuation(continuationValue.lovelace),
+    // No stake credential (T15), only ADA + amount (T13): the builder adds
+    // the minimum ADA, paid by the submitter.
+    output({
+      address: vesting,
+      value: { [rewardUnit]: claim.amount },
+      datum: { type: "inline", data: vestingOutputDatum(vestingDatum) },
+      label: "vesting",
+    }),
+    validity({ until: input.validUntil, label: "validity" }),
+  ];
+\end{lstlisting}
+
+\paragraph{Close.} \code{closeTxParts} accepts a lower validity bound only
+strictly after the claim deadline, and refuses to build while the deadline
+has not passed. The transaction spends the campaign UTxO with \code{Close},
+burns the NFT with \code{Burn}, declares the owner's key hash from the datum
+as a required signer, and sends everything else the UTxO held (the unclaimed
+reward tokens and its ADA) to a recipient that defaults to the owner's change
+address (Listing~\ref{lst:offchain-close}). The same script is used twice,
+once as a spending validator and once as a minting policy, which is possible
+because both handlers belong to one validator.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Parts of the Close transaction in \code{closeTxParts} (\filepath{off-chain/src/tx/close.ts}).},
+  label={lst:offchain-close}]
+  const parts: TxPart[] = [
+    spend.plutus({
+      utxo: campaignUtxo,
+      script,
+      redeemer: { data: spendActionToData({ kind: "Close" }) },
+      label: "campaign",
+    }),
+    mint.plutus({
+      script,
+      redeemer: { data: mintActionToData({ kind: "Burn" }) },
+      assets: { [input.nftName]: -1n },
+      label: "burn",
+    }),
+    guard.pubKey({ keyHash: datum.owner, label: "owner" }),
+    output({ address: recipient, value: recovered, label: "recovered" }),
+    validity({ from: input.validFrom, label: "validity" }),
+  ];
+\end{lstlisting}
+
+\paragraph{Vesting withdrawal.} Withdrawing from a vesting UTxO is governed
+entirely by the contracts-library validator, so Epoch Drops does not build
+this transaction itself. \code{listVestings} reads the vesting script address
+and keeps the UTxOs whose datum decodes as a \code{VestingDatum} with the
+wallet's key as beneficiary, a single non-ADA asset and a well-formed window.
+For each position it computes what has been released and what can be taken
+now, using the library's own \code{requiredRemainder} so that the figure
+shown matches the on-chain schedule. \code{withdrawWithWallet} re-reads the
+position at the current chain time and passes it to the library's
+\code{claimParts} builder (Listing~\ref{lst:offchain-withdraw}).
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Withdrawal with the contracts-library builder in \code{withdrawWithWallet} (\filepath{off-chain/src/tx/vesting.ts}).},
+  label={lst:offchain-withdraw}]
+  const built = await new TxBuilder({
+    network: input.network,
+    params: chain.protocolParams,
+    costModels: chain.costModels,
+  }).build(
+    claimParts({
+      vestingUtxo: position.utxo,
+      datum: position.datum,
+      validFrom: position.now,
+      minUtxoLovelace: continuingMinLovelace(position, chain.protocolParams),
+    }),
+    { payer: { changeAddress, utxos: walletUtxos } },
+  );
+\end{lstlisting}
+
+The only parameter Epoch Drops adds is the ADA of the vesting continuation.
+The library's default floor of 1.5~ADA is too low for an output that holds a
+native token and an inline datum, so \code{continuingMinLovelace} computes
+the real minimum with the protocol parameters and passes the larger of the
+two values; the library's validator permits extra ADA in the continuation.
+When nothing remains locked, no continuation is created.
+
+\subsection{Wallet use cases}
+\label{sec:offchain-wallet}
+
+\begin{sloppypar}
+The functions \code{createCampaignWithWallet}, \code{claimWithWallet},
+\code{closeWithWallet} and \code{withdrawWithWallet} connect the builders to a
+CIP-30 wallet. They depend only on the small \code{CampaignWallet} interface
+(\code{getUtxos}, \code{getChangeAddress}, \code{signTx}, \code{submitTx}),
+which a MeshJS \code{BrowserWallet} satisfies, and they reach the chain only
+through injected functions, which keeps them browser-safe and testable with
+fakes. All of them refuse before signing when the transaction cannot
+succeed. The transactions that spend a script UTxO are signed with
+\code{partialSign = true}, because a CIP-30 wallet refuses a full signature of
+a transaction with inputs it has no key for.
+\end{sloppypar}
+
+\paragraph{Create.} \code{createCampaignWithWallet} reads the wallet, takes
+the owner as the payment key hash of the change address, and chooses the
+seed with \code{pickSeed}, which prefers a UTxO holding only ADA so that the
+reward tokens are not tied to the seed. The upper validity bound is the
+earlier of \code{claim_deadline - 1} and 15 minutes after the current time
+(\code{CREATE_VALIDITY_MS}): a Plutus transaction's upper bound must stay
+within the ledger's slot horizon. The fee parameters are fixed to
+\code{CAMPAIGN_FEE_BPS = 50} and the contracts-library v0.2.0 vesting hash.
+
+\paragraph{Claim.} Figure~\ref{fig:offchain-claim-sequence} shows a Claim
+from the web application. Before anything is signed, the use case checks
+that the campaign's policy ID is the one derived from the configured
+platform parameters, that the connected wallet is listed in the campaign
+JSON, that the on-chain Merkle root equals the root of the loaded file, that
+the leaf's bit is not already set and that the deadline has not passed. Each
+refusal raises a \code{ClaimError} with a code (\code{not-listed},
+\code{already-claimed}, \code{deadline-passed}, \code{wrong-campaign},
+\code{contention}) and a message meant to be shown as is.
+
+\begin{figure}[ht]
+  \centering
+  \input{figures/offchain-claim-sequence}
+  \caption{Sequence of a Claim submitted from the web application. Solid
+    arrows are calls, dashed arrows are results. The framed part repeats
+    when the submission fails because another claim spent the campaign UTxO
+    first. The wallet submits the transaction, since the web application
+    passes no separate submitter. Derived from
+    \filepath{off-chain/src/tx/claimWithWallet.ts} and
+    \filepath{frontend/src/components/ClaimCampaign.tsx}.}
+  \label{fig:offchain-claim-sequence}
+\end{figure}
+
+A campaign is a single UTxO, so two claims built against the same campaign
+UTxO cannot both be accepted: the second spends an input that no longer
+exists. \code{claimWithWallet} recognises this failure by its error text
+(Listing~\ref{lst:offchain-contention}) and, instead of failing, waits about
+one preprod block (\code{CLAIM_RETRY_DELAY_MS}, 20 seconds), re-reads the
+campaign UTxO, rebuilds the claim on top of it and asks the wallet to sign
+again, up to \code{CLAIM_MAX_RETRIES = 3} times
+(Listing~\ref{lst:offchain-retry}). Because the eligibility check runs again
+on every iteration, a re-read that shows the bit already set stops the loop
+with \code{already-claimed} rather than retrying.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Detection of a spent campaign input (\filepath{off-chain/src/tx/claimWithWallet.ts}).},
+  label={lst:offchain-contention}]
+export function isContentionError(err: unknown): boolean {
+  return /BadInputsUTxO|UnknownOutputReference|unknown utxo references?|already been spent|already spent|inputs? (are|is) spent/i.test(
+    errorText(err),
+  );
+}
+\end{lstlisting}
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Signing, submission and retry in \code{claimWithWallet} (\filepath{off-chain/src/tx/claimWithWallet.ts}).},
+  label={lst:offchain-retry}]
+    const signed = await wallet.signTx(claim.built.tx, true);
+    let txHash: string;
+    try {
+      txHash = await (input.submitter ?? wallet).submitTx(signed);
+    } catch (err) {
+      if (!isContentionError(err)) throw err;
+      if (retry >= CLAIM_MAX_RETRIES) {
+        throw new ClaimError(
+          "contention",
+          `The campaign is busy: other claims kept spending its UTxO, and ${CLAIM_MAX_RETRIES} retries failed. Try again in a minute.`,
+        );
+      }
+      input.onRetry?.({ retry: retry + 1, maxRetries: CLAIM_MAX_RETRIES });
+      await sleep(delay);
+      continue;
+    }
+\end{lstlisting}
+
+The validity of a claim is bounded by the earlier of the claim deadline and
+15 minutes after the chain time (\code{CLAIM_VALIDITY_MS}). The chain time is
+the time of the latest block rather than the local clock, so that a validity
+range never starts ahead of the slot the node checks it against.
+
+\paragraph{Close.} \code{closeWithWallet} reads the campaign and refuses with
+a \code{CloseError} when no UTxO holds the NFT any more (\code{not-found}:
+already closed, or a wrong id), when the wallet's payment key is not the
+owner recorded in the datum (\code{not-owner}), or when the chain time has
+not passed the claim deadline (\code{too-early}, with the instant after which
+Close becomes valid). Only then does it build, sign and submit the Close,
+using the chain time as the lower validity bound.
+
+\subsection{Chain access and provider selection}
+\label{sec:offchain-provider}
+
+The builders never choose a provider; the caller does. In the web
+application the provider is selected from the public configuration
+(Listing~\ref{lst:provider} in Section~\ref{sec:chain-access}). For Node.js,
+\code{loadEnv} in \filepath{src/node.ts} reads the shared \filepath{.env} and
+chooses the connection: a local devnet when \code{INDEXER_URL} is set,
+otherwise Demeter's Blockfrost-compatible API, which requires
+\code{DEMETER_API_KEY}; a \code{MNEMONIC} is required in both cases for the
+signing wallet. \code{createProvider} turns that choice into a Mesh provider
+(Listing~\ref{lst:offchain-createprovider}).
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Provider construction for Node.js (\filepath{off-chain/src/node.ts}).},
+  label={lst:offchain-createprovider}]
+/** Construct the chain provider described by the resolved environment. */
+export function createProvider(config: ProviderConfig): ChainProvider {
+  if (config.kind === "yaci") {
+    // Two-arg form wires up the faucet/topup admin API when available.
+    return config.adminUrl
+      ? new YaciProvider(config.url, config.adminUrl)
+      : new YaciProvider(config.url);
+  }
+  // A URL (not a project id) selects Mesh's custom-endpoint mode.
+  return new BlockfrostProvider(config.url);
+}
+\end{lstlisting}
+
+\code{createWalletFromEnv} builds a mnemonic-backed \code{MeshWallet} that
+shares this provider object with the contract code on purpose. MeshWallet
+caches the wallet's UTxOs for 10 seconds through the provider, and a submit
+clears that cache only when both use the same object; otherwise a
+transaction built right after another one would try to spend inputs the
+first one already spent. For a devnet, \code{resolveNetwork} describes the
+chain as a custom network whose slot clock is derived from the latest block,
+because a devnet restarts with a new genesis. \code{waitForTx} polls until a
+submitted transaction's outputs are visible and, optionally, until the
+address index of the indexer lists them as well.
+
+\subsection{Command-line interface and recipes}
+\label{sec:offchain-cli}
+
+\filepath{src/cli.ts} is the Node.js entry point. It has three commands:
+\code{status}, which reports the bundled blueprint and the missing
+configuration; \code{mint-test-token}, which mints a test reward token; and
+\code{deploy-info}, which prints the deployment identifiers offline
+(Section~\ref{sec:deployment}). The test token uses a native-script policy
+that only the owner's key can satisfy, optionally time-locked so that its
+supply becomes fixed (Listing~\ref{lst:offchain-testtoken}); by default it
+mints 1{,}000{,}000{,}000 units named \code{EPOCHTEST}, and the command
+refuses to run on mainnet.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Policy of the test reward token (\filepath{off-chain/src/tx/test-token.ts}).},
+  label={lst:offchain-testtoken}]
+/** The test token's policy: `sig(owner)`, time-locked when `beforeSlot` is given. */
+export function testTokenPolicy(
+  ownerPkh: string,
+  beforeSlot?: bigint,
+): NativeScript {
+  const sig: NativeScript = { type: "sig", keyHash: ownerPkh };
+  if (beforeSlot === undefined) return sig;
+  return {
+    type: "all",
+    scripts: [sig, { type: "before", slot: beforeSlot.toString() }],
+  };
+}
+\end{lstlisting}
+
+The commands are exposed as recipes of \filepath{off-chain/Justfile}
+(Table~\ref{tab:offchain-recipes}). Every npm script that compiles, tests or
+runs the package is preceded by the \code{bundle-blueprint} step, so the
+inlined validator is always the one in \filepath{blueprint/plutus.json}.
+
+\begin{table}[H]
+  \centering
+  \caption{Recipes of the off-chain component (\filepath{off-chain/Justfile}).}
+  \label{tab:offchain-recipes}
+  \small
+  \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Recipe & Effect \\
+    \midrule
+    \code{build}           & Bundles the blueprint and compiles the library into \filepath{dist/} (JavaScript and type declarations). \\
+    \code{test}            & Type-checks the sources, then runs the unit tests with Vitest; the devnet test skips itself when no devnet is running. \\
+    \code{fmt}, \code{lint} & Formats with Biome, or checks formatting and lint without writing. \\
+    \code{dev}             & Runs the \code{status} command. \\
+    \code{mint-test-token} & Mints a test reward token to the configured wallet, e.g.\ \code{--name FOO --amount 1000000}. \\
+    \code{deploy-info}     & Prints the campaign script hash, policy ID and addresses for a platform address (\code{--platform}, or \code{PLATFORM_ADDRESS}). Offline. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+\endgroup

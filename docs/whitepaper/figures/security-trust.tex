@@ -1,0 +1,42 @@
+% Trust boundaries of Epoch Drops: where each check lives and which checks
+% bind. Sources: frontend/src/lib/env.ts (PUBLIC_KEYS), README.md (provider
+% key visible in the browser; contracts-library not audited),
+% off-chain/src/core/merkle.ts (parseCampaignJson),
+% off-chain/src/tx/claimWithWallet.ts (root compared with the chain),
+% on-chain/validators/campaign.ak. Schematic.
+\begin{tikzpicture}[x=1cm,y=1cm,
+    note/.style={ed/label}]
+
+  % Browser: public code and untrusted inputs.
+  \node[ed/accentbox=3.5cm] (bundle) at (0,0.35)
+    {\textbf{Web app + off-chain code}\\pre-checks, builds the tx;\\4 public variables};
+  \node[ed/box=3.5cm] (json) at (0,-1.85)
+    {\textbf{Campaign JSON}\\untrusted file: tree\\rebuilt, root compared};
+
+  % User-controlled keys.
+  \node[ed/box=3.2cm] (wallet) at (5.3,-0.75)
+    {\textbf{CIP-30 wallet}\\holds the keys,\\shows and signs the tx};
+
+  % Third party.
+  \node[ed/box=3.3cm] (provider) at (11.2,-0.75)
+    {\textbf{Chain provider}\\reads only; API key\\visible in the browser};
+
+  % Ledger: rules that bind.
+  \node[ed/accentbox=4.0cm] (campaign) at (2.4,-4.35)
+    {\textbf{\texttt{campaign} validator}\\Create, Claim, Close, Burn\\(Epoch Drops)};
+  \node[ed/box=4.0cm] (vesting) at (8.4,-4.35)
+    {\textbf{Linear vesting validator}\\withdraw, cancel\\(contracts-library v0.2.0)};
+
+  \begin{scope}[on background layer]
+    \node[ed/region,fit=(bundle)(json)] (browser) {};
+    \node[ed/region,fit=(campaign)(vesting)] (ledger) {};
+  \end{scope}
+  \node[ed/regionlabel,anchor=south west] at (browser.north west) {browser (public)};
+  \node[ed/regionlabel,anchor=north west] at (ledger.south west) {Cardano ledger: the only checks that bind};
+
+  \draw[ed/flow] (json) -- node[note,right=2pt]{proofs} (bundle);
+  \draw[ed/flow] (bundle.east) -- node[note,above right=0pt]{unsigned tx} (wallet.west);
+  \draw[ed/flow] (provider.north) |- node[note,pos=0.75,above=2pt]{UTxOs, datums, parameters} ([yshift=3mm]bundle.east);
+  \draw[ed/flow] (wallet.south) -- node[note,right=2pt]{signed tx} (wallet.south |- ledger.north);
+  \draw[ed/dashed] (vesting.east) -| node[note,pos=0.75,right=2pt]{reads the ledger} (provider.south);
+\end{tikzpicture}

@@ -1,3 +1,206 @@
+% Hexadecimal hashes and bech32 addresses in monospace, breakable after any
+% character (local to this file; the preamble's \filepath breaks only after
+% `/', `.' and `-').
+\ifdefined\edhash\else
+  \DeclareUrlCommand\edhash{\urlstyle{tt}%
+    \def\UrlBreaks{\do0\do1\do2\do3\do4\do5\do6\do7\do8\do9\do a\do b\do c%
+      \do d\do e\do f\do g\do h\do i\do j\do k\do l\do m\do n\do o\do p\do q%
+      \do r\do s\do t\do u\do v\do w\do x\do y\do z}}
+\fi
+\begingroup
+\setlength{\emergencystretch}{3em}
 \section{Preprod Deployment}
 \label{sec:deployment}
-% TODO(T3): script hashes, addresses and demo transactions.
+
+Epoch Drops is deployed on the Cardano preprod test network. Since the
+validator is parameterised, deploying it does not require publishing a
+script: the deployment is the choice of the three parameters, from which
+every identifier follows. This section gives those parameters, the derived
+identifiers, the way to recompute them, and the transactions that exercised
+the complete campaign cycle on preprod. All values are copied from the
+\emph{Deployment (preprod)} section of \filepath{README.md}.
+
+\subsection{Parameters and identifiers}
+\label{sec:deployment-params}
+
+The \code{campaign} validator is applied to the platform fee address, to
+\code{fee_bps = 50} (a fee of 0.5\%, paid in the reward token at Create) and
+to the script hash of the contracts-library v0.2.0 linear vesting
+validator. Both fixed values are constants of the off-chain package
+(Listing~\ref{lst:deployment-constants}). Every campaign created with these
+parameters shares one script hash and one campaign address, and, because the
+validator has a \code{mint} and a \code{spend} handler, the policy ID of the
+campaign NFTs is the same value as the script hash
+(Section~\ref{sec:arch-onchain}).
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Fixed parameters of the deployment (\filepath{off-chain/src/tx/campaign.ts}).},
+  label={lst:deployment-constants}]
+/** The platform fee in basis points: 0.5% (spec "Parameters"). */
+export const CAMPAIGN_FEE_BPS = 50;
+
+/**
+ * Script hash of the contracts-library v0.2.0 linear vesting validator
+ * (spec "Parameters"; identical in v0.1.0).
+ */
+export const VESTING_SCRIPT_HASH =
+  "22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1";
+\end{lstlisting}
+
+Table~\ref{tab:deployment} lists the parameters, the derived identifiers and
+the demo transactions. The campaign and vesting addresses are script
+addresses without a stake credential, which is why they start with
+\code{addr_test1w}. Every value can be looked up on a preprod explorer such
+as Cardanoscan; the links in the README point to
+\url{https://preprod.cardanoscan.io}.
+
+\begin{table}[ht]
+  \centering
+  \caption{Preprod deployment and demo transactions (from \filepath{README.md},
+    \emph{Deployment (preprod)}).}
+  \label{tab:deployment}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Item & Value \\
+    \midrule
+    \code{campaign} script hash & \edhash{e87a1ac5bff63619796e83faa14e58cdf4fd43f5efbafcdd9d1320e6} \\
+    Campaign NFT policy ID (= script hash) & \edhash{e87a1ac5bff63619796e83faa14e58cdf4fd43f5efbafcdd9d1320e6} \\
+    Campaign script address & \edhash{addr_test1wr585xk9hlmrvxted6pl4g2wtrxlfl2r7hhm4lxan5fjpesh7svzu} \\
+    Vesting script hash (contracts-library v0.2.0) & \edhash{22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1} \\
+    Vesting script address & \edhash{addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq} \\
+    Platform fee address & \edhash{addr_test1qrsymkftlqnekwm9490kfge46hj72dv3efutfxsazr0tqcpn0h4t7qv6s6huge5dcm9yxhk4vgwvqg8k3uffk5uxyyaqalfpqu} \\
+    Platform fee & 0.5\% (\code{fee_bps = 50}), paid in the reward token at Create \\
+    \midrule
+    Demo test-token mint tx & \edhash{9d08affeeb1faeffb49b800b9dfcfab87243b2cadad668ad3727024391b3c939} \\
+    Demo Create tx & \edhash{7055a67e5a80c658d7f06de7cb1cb5d9d31b9f64d5126d6939d921e6ee416043} \\
+    Demo Claim tx & \edhash{193576791fa8fa230fa1f367880e08cc8ee912df00b19c414ddc48c2d9d6c812} \\
+    Demo Withdraw tx (partial, 56 of 100) & \edhash{ed69ddddafa59d3ce9ce245af28a3a6eae80075fc8061279be2929bcc9ddb655} \\
+    Demo Withdraw tx (final, 44) & \edhash{b65786ac701367f8c41648bf85d5fae461449c91d161a8988e7e498d8d34d1d8} \\
+    Demo Close tx & \edhash{9173c82a901c0987114ed7895724206efcb588d117adee9cda2eba66f2da00c5} \\
+    Hosted frontend URL & TBD (not given in the README) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Reproducing the identifiers}
+\label{sec:deployment-reproduce}
+
+The identifiers in Table~\ref{tab:deployment} are not configuration: they are
+computed from the compiled validator and the parameters, and anyone can
+recompute them offline from the built blueprint. The \code{deploy-info}
+recipe of the off-chain component does so for a given platform address
+(Listing~\ref{lst:deployment-cmd}); without \code{--platform} it reads
+\code{PLATFORM_ADDRESS} from the environment.
+
+\begin{lstlisting}[language={},
+  caption={Recomputing the deployment identifiers (\filepath{README.md}).},
+  label={lst:deployment-cmd}]
+just -f off-chain/Justfile deploy-info --platform <addr_test1…>   # or set PLATFORM_ADDRESS
+\end{lstlisting}
+
+The command calls \code{deploymentInfo}, which accepts only a preprod
+address and derives the values with the same functions the transaction
+builders use: \code{campaignScript} for the script hash, policy ID and
+campaign address (Listing~\ref{lst:campaign-script}), and
+\code{vestingAddress} for the address a Claim pays
+(Listing~\ref{lst:deployment-info}). The printed values are therefore the
+ones every Create and Claim of the deployment produce; a unit test in
+\filepath{off-chain/src/tx/deploy.test.ts} checks that they match what the
+Create builder locks to on preprod.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Derivation of the deployment identifiers in \code{deploymentInfo} (\filepath{off-chain/src/tx/deploy.ts}).},
+  label={lst:deployment-info}]
+  const network = "preprod";
+  const { policyId, address } = campaignScript(
+    { platform, feeBps: CAMPAIGN_FEE_BPS, vestingHash: VESTING_SCRIPT_HASH },
+    network,
+  );
+  return {
+    network,
+    platform,
+    feeBps: CAMPAIGN_FEE_BPS,
+    campaignScriptHash: policyId,
+    policyId,
+    campaignAddress: address,
+    vestingScriptHash: VESTING_SCRIPT_HASH,
+    vestingAddress: vestingAddress(VESTING_SCRIPT_HASH, network),
+  };
+\end{lstlisting}
+
+Two consequences follow from this design. A different platform address
+yields a different script hash, so the identifiers in
+Table~\ref{tab:deployment} hold only for the platform address listed there,
+and a new compilation of the validator, for example with another compiler
+version, would also change them. Conversely, the web application derives the
+campaign policy from its configured \code{PLATFORM_ADDRESS} and refuses a
+campaign whose policy differs (Section~\ref{sec:frontend-claim}).
+
+\subsection{Preprod cycle}
+\label{sec:deployment-cycle}
+
+The demo transactions exercise every transaction type of the protocol on
+preprod: the mint of a test reward token, Create, Claim, a partial and a
+final vesting withdrawal, and Close. They belong to three campaigns, because
+a withdrawal needs a claimed position whose window has started, and a Close
+needs a campaign whose deadline has passed. Figure~\ref{fig:deployment-cycle}
+groups them by campaign.
+
+\begin{figure}[ht]
+  \centering
+  \input{figures/deployment-cycle}
+  \caption{Preprod demo transactions grouped by campaign, in order from left
+    to right. Accent boxes are transactions listed in
+    Table~\ref{tab:deployment} or in the text of the README, abbreviated to
+    the first 8 hexadecimal characters of their hash; the dashed box is the
+    Create of the second campaign, whose hash the README does not list.
+    Amounts are in EPOCHTEST. Derived from \filepath{README.md},
+    \emph{Deployment (preprod)}.}
+  \label{fig:deployment-cycle}
+\end{figure}
+
+\paragraph{Test token.} The demo mint created 1{,}000{,}000{,}000 EPOCHTEST
+with the \code{mint-test-token} command (Section~\ref{sec:offchain-cli}).
+EPOCHTEST is a test token with no value; it stands in for the reward token a
+protocol would distribute.
+
+\paragraph{Campaign 1: Create and Claim.} The demo Create locked 1{,}500
+EPOCHTEST for 2 beneficiaries at the campaign address, minted the campaign
+NFT under policy \code{e87a1ac5...}, and paid the 0.5\% fee to the platform
+address: 8 EPOCHTEST, that is $\lceil 1500 \times 50 / 10000 \rceil =
+\lceil 7.5 \rceil$. The demo Claim moved one beneficiary's 500 EPOCHTEST into
+a vesting UTxO at the vesting script address, with no stake credential and an
+inline \code{VestingDatum}, and left 1{,}000 EPOCHTEST and the NFT in the
+campaign continuation at the same campaign address.
+
+\paragraph{Campaign 2: Claim and withdrawals.} The withdrawals come from a
+separate short campaign of 100 EPOCHTEST (campaign NFT \code{e0d843bf...}). A
+Claim (\edhash{bbd0153a8a887ab602647d78fe49b26143cbd32809a172ab58d94841fed7d752})
+moved its 100 EPOCHTEST into vesting with a 10-minute window. The partial
+Withdraw then took the 56 EPOCHTEST released so far to the beneficiary's
+wallet and left the remaining 44 locked in a vesting continuation at the same
+vesting script address, with no stake credential and an inline datum; the
+contracts-library vesting validator accepted it. The final Withdraw spent
+that continuation (\texttt{ed69dddd...\#0}) and sent the last 44 EPOCHTEST to
+the beneficiary, with no new continuation, since nothing remained locked.
+
+\paragraph{Campaign 3: Close.} The Close targeted a third campaign of 100
+EPOCHTEST, created in
+\edhash{fe7905b6fa76943d321c4ba1c19ab255084098ecdb845088c0106591cdf0ead6}
+(NFT \code{ae430575...}), whose tokens nobody claimed. After its claim
+deadline, the Close burned that NFT ($-1$ under policy \code{e87a1ac5...})
+and returned the 100 EPOCHTEST to the owner.
+
+\paragraph{Summary.} Together, these transactions show on preprod each rule
+path a campaign goes through: the NFT mint and the fee at Create, the
+Merkle claim into a vesting UTxO with the campaign continuing at the same
+address, the contracts-library withdrawal both with and without a vesting
+continuation, and the owner's recovery with the NFT burn after the deadline.
+According to the README, the demo transactions were made from the web
+application with the Lace wallet; the test token itself was minted with the
+command-line recipe, as stated above. The same cycle, with an additional
+attempted double claim, is automated on a local devnet by the end-to-end test
+of Section~\ref{sec:testing-e2e}.
+\endgroup

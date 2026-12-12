@@ -1,3 +1,496 @@
+% Extra stretch for paragraphs with long identifiers (local to this file).
+\begingroup
+\setlength{\emergencystretch}{3em}
 \section{Frontend}
 \label{sec:frontend}
-% TODO(T3): Vite and React web app: Create, Claim, Vesting and Close views.
+
+The web application in \filepath{frontend/} is the interface through which
+creators, beneficiaries and owners use Epoch Drops on preprod. It is a Vite
+and React application written in TypeScript, styled with Tailwind CSS, that
+connects to a CIP-30 wallet through MeshJS. It contains no protocol logic of
+its own: CSV parsing, the Merkle tree, the proofs file and every transaction
+come from the off-chain package (Section~\ref{sec:offchain}), imported
+through a \code{file:} dependency on its built output. This section describes
+how the application is configured, how it connects to the wallet, and what
+each view does.
+
+\subsection{Structure}
+\label{sec:frontend-structure}
+
+The source is split in two directories with different roles. The React
+components in \filepath{src/components/} render the screens and hold their
+state. The modules in \filepath{src/lib/} hold everything that can be
+expressed without React or \code{window}: input parsing, validation, the
+texts shown to the user and the computations behind each number. A comment
+at the top of each such module states the reason, for example
+`kept free of React so it is unit-tested'; these modules carry the
+frontend unit tests reported in Section~\ref{sec:testing}.
+
+\filepath{src/App.tsx} defines a sticky top bar with four tabs and the
+connected wallet, and renders one view at a time. The tabs are declared as
+data (Listing~\ref{lst:frontend-tabs}); a claim link that carries a
+\code{campaign} query parameter opens the Claim view directly, and any other
+URL opens Create.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Views of the application (\filepath{frontend/src/App.tsx}).},
+  label={lst:frontend-tabs}]
+type View = "create" | "claim" | "vesting" | "close";
+
+const TABS = [
+  { id: "create", label: "Create campaign" },
+  { id: "claim", label: "Claim" },
+  { id: "vesting", label: "Vesting" },
+  { id: "close", label: "Close" },
+] as const satisfies readonly { id: View; label: string }[];
+
+// A claim link (?campaign=…) opens the Claim view.
+const initialView = (): View =>
+  claimLinkParams(window.location.search).campaignId ? "claim" : "create";
+\end{lstlisting}
+
+Table~\ref{tab:frontend-views} maps each view to the module that prepares its
+inputs and texts, and to the off-chain functions it calls. The README of the
+repository describes three views and states that Close is not part of the
+web application; the source code has a fourth tab, \emph{Close}, backed by
+the off-chain \code{closeWithWallet}, and this section follows the code.
+
+\begin{table}[H]
+  \centering
+  \caption{Views of the web application and the off-chain functions behind
+    them (from \filepath{frontend/src/components/} and
+    \filepath{frontend/src/lib/}).}
+  \label{tab:frontend-views}
+  \small
+  \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    View & Component and helper module & Off-chain functions \\
+    \midrule
+    Create campaign & \filepath{CreateCampaign.tsx}, \filepath{CreateForm.tsx}; \filepath{lib/review.ts}, \filepath{lib/create.ts}
+      & \code{parseCsv}, \code{buildCampaign}, \code{campaignToJson}, \code{campaignFee}, \code{createCampaignWithWallet} \\
+    Claim & \filepath{ClaimCampaign.tsx}; \filepath{lib/claim.ts}
+      & \code{parseCampaignJson}, \code{lookupClaim}, \code{claimWithWallet} \\
+    Vesting & \filepath{VestingPositions.tsx}; \filepath{lib/vesting.ts}
+      & \code{listVestings}, \code{withdrawWithWallet} \\
+    Close & \filepath{CloseCampaign.tsx}; \filepath{lib/close.ts}
+      & \code{lookupClose}, \code{closeWithWallet} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Configuration}
+\label{sec:frontend-config}
+
+The application needs a chain provider to read the ledger and the platform
+address to derive the campaign script. Both come from \filepath{.env} files,
+which may also contain secrets such as the mnemonic used by the off-chain
+command-line tools. Vite's default mechanism would expose any variable with a
+public prefix; Epoch Drops instead reads the files in
+\filepath{vite.config.ts} and passes an explicit allowlist into the bundle
+as the constant \code{__APP_ENV__} (Figure~\ref{fig:frontend-config}).
+
+\begin{figure}[ht]
+  \centering
+  \input{figures/frontend-config}
+  \caption{Path of the configuration from the \filepath{.env} layers to the
+    browser. Layers are listed in decreasing precedence; a blank value falls
+    through to the next layer. Only the four allowlisted keys are copied into
+    the bundle. Derived from \filepath{frontend/vite.config.ts},
+    \filepath{frontend/src/lib/env.ts}, \filepath{frontend/src/lib/config.ts}
+    and \filepath{frontend/src/lib/create.ts}.}
+  \label{fig:frontend-config}
+\end{figure}
+
+The allowlist and its precedence rule are a pure function, so they are
+covered by unit tests (Listing~\ref{lst:frontend-env}). For each public key,
+the first non-blank value across the process environment,
+\filepath{frontend/.env} and the root \filepath{.env} is kept; every other
+key is ignored.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Public keys and their resolution; two excerpts, separated by \texttt{...} (\filepath{frontend/src/lib/env.ts}).},
+  label={lst:frontend-env}]
+/** The only variables the bundle may see; anything else (e.g. MNEMONIC) never reaches it. */
+export const PUBLIC_KEYS = [
+  "CARDANO_NETWORK",
+  "DEMETER_API_KEY",
+  "BLOCKFROST_API_KEY",
+  // Not a secret: the address that receives the 0.5% campaign fee.
+  "PLATFORM_ADDRESS",
+] as const;
+...
+export function resolvePublicEnv(
+  layers: ReadonlyArray<Readonly<Record<string, string | undefined>>>,
+): Partial<Record<PublicKey, string>> {
+  const env: Partial<Record<PublicKey, string>> = {};
+  for (const key of PUBLIC_KEYS) {
+    const value = layers
+      .map((layer) => layer[key])
+      .find((v) => v !== undefined && v.trim() !== "");
+    if (value !== undefined) env[key] = value;
+  }
+  return env;
+}
+\end{lstlisting}
+
+Table~\ref{tab:frontend-env} lists the four variables. \code{resolveConfig}
+turns them into the application configuration: the network is always
+preprod, and a \code{CARDANO_NETWORK} with another value is reported as a
+problem; the provider is Demeter when \code{DEMETER_API_KEY} is set,
+Blockfrost when only \code{BLOCKFROST_API_KEY} is set, and absent otherwise
+(Listing~\ref{lst:frontend-config}). Without a provider the views can still
+parse and preview files, but nothing can be read from the chain or
+submitted, and a notice under the top bar says so.
+
+\begin{table}[H]
+  \centering
+  \caption{Variables exposed to the web application (from \filepath{README.md}
+    and \filepath{frontend/src/lib/env.ts}).}
+  \label{tab:frontend-env}
+  \small
+  \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Variable & Use \\
+    \midrule
+    \code{CARDANO_NETWORK}    & Must be \code{preprod}; any other value is reported as a configuration problem. \\
+    \code{DEMETER_API_KEY}    & Chain provider, used by default (Demeter's Blockfrost-compatible endpoint). \\
+    \code{BLOCKFROST_API_KEY} & Optional; used only when no Demeter key is set. \\
+    \code{PLATFORM_ADDRESS}   & Required preprod address (\code{addr_test1...}) that receives the 0.5\% fee. It is a parameter of the campaign script, so Create, Claim and Close are disabled without it, and a campaign created with another platform address is refused. Public, not a secret. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Provider choice in \code{resolveConfig} (\filepath{frontend/src/lib/config.ts}).},
+  label={lst:frontend-config}]
+  const demeter = env.DEMETER_API_KEY?.trim();
+  const blockfrost = env.BLOCKFROST_API_KEY?.trim();
+  let provider: ProviderConfig | null = null;
+  if (demeter) provider = { kind: "demeter", url: demeterUrl(demeter) };
+  else if (blockfrost) provider = { kind: "blockfrost", projectId: blockfrost };
+  else {
+    problems.push(
+      "No provider key: set DEMETER_API_KEY (or BLOCKFROST_API_KEY) in .env to submit transactions.",
+    );
+  }
+\end{lstlisting}
+
+The provider configuration is turned into a Mesh \code{BlockfrostProvider} by
+\code{providerOf} (Listing~\ref{lst:provider} in
+Section~\ref{sec:chain-access}). The platform address is validated by
+\code{resolvePlatformAddress}, which accepts only an \code{addr_test1}
+address that converts to Plutus Data and otherwise returns the message shown
+in place of the disabled action. The Demeter API key is part of the
+endpoint URL and therefore visible to anyone who opens the application; the
+consequences are discussed in Section~\ref{sec:security}.
+
+\subsection{Wallet connection}
+\label{sec:frontend-wallet}
+
+The wallet panel lists the CIP-30 wallets the browser has injected, through
+MeshJS's \code{BrowserWallet.getInstalledWallets}, and connects one with
+\code{BrowserWallet.enable}. Extensions may inject \code{window.cardano}
+after the first paint, so the list is read again after 250, 1000 and
+3000~milliseconds and on every window focus. The application has been used
+with Lace set to Cardano preprod, as recorded in the deployment
+(Section~\ref{sec:deployment}).
+
+A wallet is accepted only when it is on a test network
+(Listing~\ref{lst:frontend-connect}). CIP-30 exposes only a network id, and
+preprod shares id~0 and the \code{addr_test1} prefix with preview, so the
+check can tell a test network from mainnet but not preprod from preview. The
+same check runs again when the window regains focus and immediately before
+every signature, so a wallet switched to mainnet after connecting is
+disconnected rather than used.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Connection with the network guard (\filepath{frontend/src/lib/wallet.ts}).},
+  label={lst:frontend-connect}]
+/** Enables wallet `name` and accepts it only when it is on a testnet. */
+export async function connectWallet<W extends NetworkAware>(
+  name: string,
+  enable: (name: string) => Promise<W>,
+): Promise<ConnectResult<W>> {
+  try {
+    const api = await enable(name);
+    const address = await api.getChangeAddress();
+    const problem =
+      walletNetworkError(await api.getNetworkId()) ??
+      addressNetworkError(address);
+    return problem
+      ? { ok: false, error: problem }
+      : { ok: true, wallet: { name, address, api } };
+  } catch (err) {
+    console.warn(`Could not connect ${name}:`, rawDetail(err));
+    return { ok: false, error: connectErrorMessage(name, err) };
+  }
+}
+\end{lstlisting}
+
+When enabling fails, \code{connectErrorMessage} maps the CIP-30 error code to
+a message: \code{-1} (request rejected), \code{-2} (internal error),
+\code{-3} (page not authorised; the user is asked to unlock the wallet and
+approve the connection) and \code{-4} (account changed).
+
+\subsection{Create campaign}
+\label{sec:frontend-create}
+
+The Create view is where a creator turns a CSV into a campaign. The CSV is
+pasted into an editor or uploaded as a file; typing is reviewed after a
+short debounce, and a loaded file is reviewed at once. The review merges two
+sources of issues into one list ordered by line: the application's own
+mainnet-address check and the off-chain \code{parseCsv}
+(Listing~\ref{lst:frontend-review}). Every invalid row is therefore reported,
+with its line number, before anything is signed: an invalid or script
+address, a mainnet address, a duplicate wallet or an invalid amount.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Review of the creator's CSV (\filepath{frontend/src/lib/review.ts}).},
+  label={lst:frontend-review}]
+/** Validates the creator's CSV and, when every row is valid, builds the campaign. */
+export function reviewCsv(text: string): Review {
+  const issues = csvNetworkIssues(text);
+  let rows: CsvRow[] = [];
+  try {
+    rows = parseCsv(text);
+  } catch (err) {
+    if (!(err instanceof CsvError)) throw err;
+    issues.push(...err.issues);
+  }
+  if (issues.length > 0) return { ok: false, issues: issues.sort(byLine) };
+
+  try {
+    return { ok: true, rows, campaign: buildCampaign(rows) };
+  } catch (err) {
+    return { ok: false, issues: [{ message: (err as Error).message }] };
+  }
+}
+\end{lstlisting}
+
+A valid list shows a preview with the number of beneficiaries, the total,
+the Merkle root and the rows. The form then asks for the reward token, chosen
+among the native assets the connected wallet holds, and for the three dates
+of the campaign. The default schedule starts the vesting now, ends it 30
+days later and closes claims 7 days after the vesting end
+(Listing~\ref{lst:frontend-schedule}).
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Default schedule of a new campaign (\filepath{frontend/src/lib/create.ts}).},
+  label={lst:frontend-schedule}]
+/** Start now, end 30 days later, close claims 7 days after the end. */
+export function defaultSchedule(now: number): Schedule {
+  const vestingEnd = now + VESTING_DEFAULT_MS;
+  return {
+    vestingStart: now,
+    vestingEnd,
+    claimDeadline: vestingEnd + CLAIM_WINDOW_MS,
+  };
+}
+\end{lstlisting}
+
+Before the sign button is enabled, \code{validateCreateForm} requires a
+token, three valid dates, \code{vesting_start < vesting_end}, a claim
+deadline after the vesting end and in the future, and a wallet balance of
+at least \code{total + fee}. The application is stricter than the protocol
+here: the validator does not order the claim deadline relative to the
+vesting window (Section~\ref{sec:time-parameters}), but the form requires
+the deadline to fall after the vesting end. The fee line uses the
+off-chain fee rule, so the figure shown is the one the validator will
+demand (Listing~\ref{lst:frontend-fee}).
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Fee preview (\filepath{frontend/src/lib/create.ts}).},
+  label={lst:frontend-fee}]
+/** The platform fee and what the wallet must hold for a campaign `total`. */
+export function feePreview(total: bigint): {
+  fee: bigint;
+  locked: bigint;
+  needed: bigint;
+} {
+  const fee = campaignFee(total, CAMPAIGN_FEE_BPS);
+  return { fee, locked: total, needed: total + fee };
+}
+\end{lstlisting}
+
+Signing calls \code{createCampaignWithWallet}
+(Section~\ref{sec:offchain-wallet}). The result shows the transaction, with a
+link to the preprod explorer, the campaign address and the campaign id (the
+NFT unit), and offers a \emph{Download campaign JSON} button. The downloaded
+file is the version 2 proofs file: every leaf and proof plus the campaign id,
+named after the first 16 hexadecimal characters of the NFT name. It is the
+file the creator shares with the beneficiaries.
+
+\subsection{Claim}
+\label{sec:frontend-claim}
+
+The Claim view needs two inputs: the campaign JSON and the campaign id. The
+file can be picked from disk, loaded from an HTTP(S) URL, or named by a claim
+link of the form \texttt{?campaign=<NFT unit>\&json=<URL>}; downloading from a
+URL requires the server to allow cross-origin requests. A version 2 file
+carries the campaign id and its network, which must be preprod; a version 1
+file carries only the tree, and the claimer then types the id, 120
+hexadecimal characters. In both cases the application derives the campaign
+policy from \code{PLATFORM_ADDRESS} and refuses an id whose policy differs,
+since such a campaign was not created with this platform's parameters.
+
+With a wallet connected, the view looks up the claimer's leaf and its
+on-chain status with \code{lookupClaim} and states the result in one
+sentence (Listing~\ref{lst:frontend-eligibility}): the amount and the vesting
+window, ``This wallet is not in the campaign.'', or that the
+allocation was already claimed.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Eligibility message (\filepath{frontend/src/lib/claim.ts}).},
+  label={lst:frontend-eligibility}]
+export function eligibilityText(lookup: ClaimLookup): string {
+  if (lookup.status === "not-listed") {
+    return "This wallet is not in the campaign.";
+  }
+  const tokens = `${fmt(lookup.leaf.amount)} ${assetLabel(lookup.rewardToken.assetName)} tokens`;
+  return lookup.status === "claimed"
+    ? `Already claimed: this wallet's ${tokens} were claimed before.`
+    : `You are eligible for ${tokens}, vesting from ${formatUtc(lookup.vestingStart)} to ${formatUtc(lookup.vestingEnd)}.`;
+}
+\end{lstlisting}
+
+The claim button re-checks the wallet's network and then calls
+\code{claimWithWallet} with the provider's functions injected
+(Listing~\ref{lst:frontend-claim}). While a contended claim is retried, the
+\code{onRetry} callback replaces the progress line with
+``Retrying\ldots{} (1 of 3)'' and asks the user to sign again when the
+wallet prompts. The claimer pays the transaction fee and the minimum ADA of
+the vesting output.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Call of the Claim use case from the view (\filepath{frontend/src/components/ClaimCampaign.tsx}).},
+  label={lst:frontend-claim}]
+      const problem = await walletProblem(wallet.api);
+      if (problem) throw new Error(problem);
+      const chain = providerOf(provider);
+      const claimed = await claimWithWallet({
+        wallet: wallet.api,
+        fetchAddressUtxos: (a) => chain.fetchAddressUTxOs(a),
+        fetchChainParams: () => fetchChainParams(chain, NETWORK),
+        chainTime: () => chainTime(chain),
+        params,
+        network: NETWORK,
+        nftName,
+        policyId,
+        campaign,
+        claimer: wallet.address,
+        onRetry: (retry) => setProgress(retryText(retry)),
+      });
+\end{lstlisting}
+
+\subsection{Vesting}
+\label{sec:frontend-vesting}
+
+The Vesting view lists the connected wallet's positions with
+\code{listVestings} and, for each one, shows how much has been released,
+withdrawn and is still locked, the vesting window, a countdown to the
+vesting end and the time after which the locker may recover unwithdrawn
+tokens. The released share is drawn as a grid of blocks in three states,
+computed so that the three amounts always add up to the position's total
+(Listing~\ref{lst:frontend-blocks}).
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Split of a position into withdrawn, available and locked amounts (\filepath{frontend/src/lib/vesting.ts}).},
+  label={lst:frontend-blocks}]
+export function blockAmounts(p: VestingPosition): Record<BlockState, bigint> {
+  const released = maxBig(p.vested, p.withdrawn);
+  return {
+    withdrawn: p.withdrawn,
+    available: released - p.withdrawn,
+    locked: maxBig(p.total - released, 0n),
+  };
+}
+\end{lstlisting}
+
+The \emph{Withdraw} button is labelled with the amount available now, or
+explains why there is nothing to withdraw (before the start, or everything
+released has been taken). Pressing it calls \code{withdrawWithWallet}, which
+uses the contracts-library's \code{claimParts}
+(Section~\ref{sec:offchain-builders}); the result states how much was
+withdrawn and how much stays locked.
+
+\subsection{Close}
+\label{sec:frontend-close}
+
+The Close view serves the campaign owner after the claim deadline. The
+campaign is identified by loading the version 2 JSON saved after Create or by
+typing the campaign id. \code{lookupClose} reads the campaign, and
+\code{closeState} decides what the owner sees (Listing~\ref{lst:frontend-close}):
+a campaign whose NFT no longer exists is reported as already closed or
+mistyped, a wallet other than the owner is told that only the creating wallet
+can close, and the owner sees either a countdown to the deadline or
+confirmation that the campaign can be closed, together with the reward
+tokens and ADA that will return.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={What the Close view allows (\filepath{frontend/src/lib/close.ts}).},
+  label={lst:frontend-close}]
+export function closeState(
+  lookup: CloseLookup,
+  now: number,
+): { canClose: boolean; message: string } {
+  if (lookup.status === "not-found") {
+    return {
+      canClose: false,
+      message:
+        "Campaign not found: no UTxO at the campaign address holds its NFT. It is already closed, or the campaign id is wrong.",
+    };
+  }
+  if (!lookup.isOwner) {
+    return {
+      canClose: false,
+      message:
+        "This wallet is not the campaign owner: only the wallet that created the campaign can close it.",
+    };
+  }
+  return {
+    canClose: now > lookup.claimDeadline,
+    message: deadlineText(lookup.claimDeadline, now),
+  };
+}
+\end{lstlisting}
+
+Closing calls \code{closeWithWallet}, which repeats the owner and deadline
+checks against the chain before signing (Section~\ref{sec:offchain-wallet}).
+
+\subsection{Demo mode}
+\label{sec:frontend-demo}
+
+Adding \code{?demo} to the URL starts a mode in which Create, Claim and
+Withdraw are simulated with sample data, including a valid 10-row preprod
+CSV of 22{,}900 tokens and a fake preprod wallet. A \emph{Demo} tag in the
+top bar marks the mode. Components branch to the simulated results only
+when \code{isDemo} is true, so the real code paths are unchanged; nothing is
+signed or submitted. Close is not simulated: in demo mode the Close view
+asks for the application to be opened without \code{?demo}.
+
+\subsection{Running the application}
+\label{sec:frontend-run}
+
+\code{just frontend} at the repository root starts the Vite development
+server against preprod at \url{http://localhost:5173}. The frontend
+\filepath{Justfile} first builds the off-chain package, because the
+\code{file:} dependency resolves to its \filepath{dist/} directory, and
+installs the dependencies only when they are missing or
+\filepath{package.json} has changed (Listing~\ref{lst:frontend-just}). The
+production build type-checks the sources and bundles them with Vite; the
+configuration also polyfills \code{Buffer} for the browser and deduplicates
+\code{@meshsdk/core}, so a single copy of MeshJS is bundled although the
+off-chain package keeps its own \filepath{node_modules}.
+
+\begin{lstlisting}[language={},
+  caption={Install and development recipes; two excerpts, separated by \texttt{...} (\filepath{frontend/Justfile}).},
+  label={lst:frontend-just}]
+_install:
+    @just -f ../off-chain/Justfile build
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+...
+# Start the dev server against preprod (http://localhost:5173).
+dev: _install
+    npm run dev
+\end{lstlisting}
+\endgroup

@@ -1,0 +1,56 @@
+% Sequence of a Claim from the web application. Sources:
+% frontend/src/components/ClaimCampaign.tsx (lookupClaim, claimWithWallet),
+% frontend/src/lib/claim.ts (loadCampaignJson -> parseCampaignJson),
+% off-chain/src/tx/claimWithWallet.ts (readClaim, retry loop, partial sign,
+% CLAIM_MAX_RETRIES, CLAIM_RETRY_DELAY_MS), off-chain/src/tx/claim.ts
+% (buildClaimTx). Without an explicit submitter, the wallet submits.
+\begin{tikzpicture}[x=1cm,y=1cm,
+    head/.style={ed/box=2.05cm,minimum height=0.8cm},
+    accenthead/.style={ed/accentbox=2.05cm,minimum height=0.8cm},
+    life/.style={draw=black!45,line width=0.4pt,dashed},
+    msg/.style={ed/flow},
+    ret/.style={ed/dashed},
+    lab/.style={font=\scriptsize,fill=white,inner sep=1pt,above=0.5pt}]
+
+  \def\xU{0}\def\xF{2.65}\def\xO{5.3}\def\xW{7.95}\def\xP{10.6}\def\xL{13.25}
+  \def\ybot{-12.85}
+
+  % Lifeline heads and lifelines.
+  \node[head] (U) at (\xU,0) {\textbf{User}};
+  \node[accenthead] (F) at (\xF,0) {\textbf{Web app}\\Claim view};
+  \node[accenthead] (O) at (\xO,0) {\textbf{Off-chain}\\package};
+  \node[head] (W) at (\xW,0) {\textbf{CIP-30}\\wallet};
+  \node[head] (P) at (\xP,0) {\textbf{Chain}\\provider};
+  \node[head] (L) at (\xL,0) {\textbf{Ledger}\\preprod};
+  \foreach \n/\x in {U/\xU,F/\xF,O/\xO,W/\xW,P/\xP,L/\xL}
+    \draw[life] (\n.south) -- (\x,\ybot);
+
+  % Lookup phase.
+  \draw[msg] (\xU,-1.15) -- node[lab]{load campaign JSON} (\xF,-1.15);
+  \draw[msg] (\xF,-1.75) -- node[lab]{\texttt{parseCampaignJson}} (\xO,-1.75);
+  \draw[msg] (\xF,-2.35) -- node[lab]{\texttt{lookupClaim}} (\xO,-2.35);
+  \draw[msg] (\xO,-2.95) -- node[lab]{\texttt{fetchAddressUTxOs}(campaign address)} (\xP,-2.95);
+  \draw[ret] (\xP,-3.55) -- node[lab]{UTxOs: NFT holder and its datum} (\xO,-3.55);
+  \draw[ret] (\xO,-4.15) -- node[lab]{eligible / claimed} (\xF,-4.15);
+  \draw[msg] (\xU,-4.75) -- node[lab]{Claim} (\xF,-4.75);
+  \draw[msg] (\xF,-5.35) -- node[lab]{\texttt{claimWithWallet}} (\xO,-5.35);
+
+  % Retry loop.
+  \draw[draw=black!55,line width=0.45pt] (4.15,-5.75) rectangle (14.45,-11.6);
+  \node[font=\scriptsize,anchor=north west,draw=black!55,fill=white,line width=0.45pt,inner sep=2pt]
+    at (4.15,-5.75) {\textbf{loop} [spent campaign input, at most 3 retries]};
+
+  \draw[msg] (\xO,-6.55) -- node[lab]{re-read UTxOs, chain time, parameters} (\xP,-6.55);
+  \draw[msg] (\xO,-7.35) -- node[lab,align=center]{\texttt{getUtxos},\\\texttt{getChangeAddress}} (\xW,-7.35);
+  \node[ed/accentbox=2.6cm,minimum height=0.6cm,font=\scriptsize] at (\xO,-8.05)
+    {\texttt{buildClaimTx}\\local evaluation};
+  \draw[msg] (\xO,-8.95) -- node[lab]{\texttt{signTx}(tx, partial)} (\xW,-8.95);
+  \draw[ret] (\xW,-9.55) -- node[lab,pos=0.3]{approve in the wallet} (\xU,-9.55);
+  \draw[msg] (\xO,-10.15) -- node[lab]{\texttt{submitTx}} (\xW,-10.15);
+  \draw[msg] (\xW,-10.65) -- node[lab]{submit signed tx} (\xL,-10.65);
+  \draw[ret] (\xW,-11.25) -- node[lab]{tx hash, or error} (\xO,-11.25);
+
+  % Result.
+  \draw[ret] (\xO,-12.05) -- node[lab]{tx hash, vesting output} (\xF,-12.05);
+  \draw[ret] (\xF,-12.6) -- node[lab]{result} (\xU,-12.6);
+\end{tikzpicture}

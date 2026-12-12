@@ -1,0 +1,43 @@
+% Off-chain data flow: from the creator's CSV to the proofs file and back to a
+% Claim. Sources: off-chain/src/core/csv.ts (parseCsv), core/merkle.ts
+% (buildCampaign, campaignToJson, parseCampaignJson, proofForAddress),
+% tx/createWithWallet.ts (createCampaignWithWallet), tx/claim.ts
+% (buildClaimTx), frontend/src/lib/review.ts (campaignDownload).
+\begin{tikzpicture}[x=1cm,y=1cm,
+    data/.style={ed/box=3.3cm},
+    txbox/.style={ed/accentbox=3.3cm},
+    fn/.style={ed/label,font=\scriptsize\ttfamily}]
+
+  % Row 1: creator side, pure core.
+  \node[data] (csv) at (0,0)
+    {\textbf{CSV text}\\\texttt{address,amount} rows\\(at most 4096)};
+  \node[data] (rows) at (5.75,0)
+    {\textbf{\texttt{CsvRow[]}}\\line, address,\\\texttt{pkh}, \texttt{amount}};
+  \node[data] (tree) at (11.5,0)
+    {\textbf{\texttt{MerkleCampaign}}\\root, depth, total,\\leaves, \texttt{proofFor}};
+
+  % Row 2: the Create transaction and the shared file.
+  \node[txbox] (create) at (11.5,-2.9)
+    {\textbf{Create transaction}\\signed by the creator};
+  \node[data] (id) at (5.75,-2.9)
+    {\textbf{\texttt{CampaignId}}\\\texttt{policyId}, \texttt{nftName},\\\texttt{unit}, \texttt{txHash}};
+  \node[data] (json) at (0,-2.9)
+    {\textbf{Campaign JSON v2}\\every leaf + proof\\+ campaign id};
+
+  % Row 3: beneficiary side.
+  \node[data] (rebuilt) at (0,-5.8)
+    {\textbf{Rebuilt tree}\\root, total and count\\checked against file};
+  \node[data] (proof) at (5.75,-5.8)
+    {\textbf{\texttt{ClaimProof}}\\index, \texttt{pkh}, amount,\\proof siblings};
+  \node[txbox] (claim) at (11.5,-5.8)
+    {\textbf{Claim transaction}\\any submitter};
+
+  \draw[ed/flow] (csv) -- node[fn,above=2pt]{parseCsv} node[fn,below=2pt,font=\scriptsize]{validates} (rows);
+  \draw[ed/flow] (rows) -- node[fn,above=2pt]{buildCampaign} node[fn,below=2pt,font=\scriptsize]{hashes} (tree);
+  \draw[ed/flow] (tree) -- node[fn,left=2pt]{createCampaignWithWallet} (create);
+  \draw[ed/flow] (create) -- node[fn,above=2pt]{NFT from seed} (id);
+  \draw[ed/flow] (id) -- node[fn,above=2pt]{campaignToJson} (json);
+  \draw[ed/flow] (json) -- node[fn,right=2pt,align=left]{parseCampaignJson\\{\rmfamily beneficiary side}} (rebuilt);
+  \draw[ed/flow] (rebuilt) -- node[fn,above=2pt]{proofForAddress} node[fn,below=2pt,font=\scriptsize]{by key hash} (proof);
+  \draw[ed/flow] (proof) -- node[fn,above=2pt]{buildClaimTx} (claim);
+\end{tikzpicture}

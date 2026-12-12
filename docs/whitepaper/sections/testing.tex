@@ -1,3 +1,449 @@
+% Extra stretch for paragraphs with long identifiers (local to this file).
+\begingroup
+\setlength{\emergencystretch}{3em}
 \section{Testing}
 \label{sec:testing}
-% TODO(T3): threat-named Aiken tests, golden vectors, devnet end-to-end test, CI.
+
+The correctness of Epoch Drops rests on two implementations that must agree
+byte for byte, the Aiken validator and the TypeScript off-chain code, and on
+the claim that every attack listed in the specification is rejected. The
+test suite is organised to check both. This section describes its four
+layers: the Aiken unit tests, the golden vectors shared by both languages,
+the unit tests of the two TypeScript packages, and the end-to-end test
+against a local devnet. It closes with the commands that run them and the
+continuous integration workflow.
+
+\subsection{Overview and counts}
+\label{sec:testing-overview}
+
+Table~\ref{tab:testing-counts} gives the number of tests in each layer. The
+counts were obtained by running the suites locally on the
+\code{docs/pitch-whitepaper} branch: \code{aiken check} in
+\filepath{on-chain/} (Aiken v1.1.24) and Vitest in \filepath{off-chain/}
+and \filepath{frontend/}, with the devnet test excluded from the off-chain
+run because it needs a running devnet. All tests passed.
+
+\begin{table}[H]
+  \centering
+  \caption{Tests per layer, as reported by the test runners
+    (\code{aiken check}; \code{npx vitest run}).}
+  \label{tab:testing-counts}
+  \small
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}X r l@{}}
+    \toprule
+    Layer & Location & Tests & In CI \\
+    \midrule
+    Aiken unit tests & \filepath{on-chain/lib/epoch_drops/*.test.ak}, \filepath{on-chain/validators/campaign.ak} (6 modules) & 116 & yes \\
+    Off-chain unit tests & \filepath{off-chain/src/**/*.test.ts} (13 files) & 258 & yes \\
+    Frontend unit tests & \filepath{frontend/src/**/*.test.ts} (20 files) & 219 & yes \\
+    Devnet end-to-end & \filepath{off-chain/src/campaign.integration.test.ts} & 1 & no \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+The end-to-end file declares a second test that exists only when a devnet
+is running and \code{CARDANO_INIT_REQUIRE_DEVNET} is set while the bundled
+blueprint lacks the \code{campaign} validator; it fails on purpose in that
+misconfiguration and is not counted above.
+
+\subsection{Aiken unit tests}
+\label{sec:testing-aiken}
+
+The validator's logic lives in library modules that the validator wraps
+(Section~\ref{sec:onchain}), so most tests call the validation functions
+directly with hand-built transactions. Table~\ref{tab:testing-aiken} lists
+the modules. Tests that build a transaction violating a rule are marked
+\code{fail}, which in Aiken means that the test passes only when the
+evaluation fails.
+
+\begin{table}[H]
+  \centering
+  \caption{Aiken test modules and their test counts (\code{aiken check}).}
+  \label{tab:testing-aiken}
+  \small
+  \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X r@{}}
+    \toprule
+    Module & Subject & Tests \\
+    \midrule
+    \filepath{validators/campaign.ak}   & The validator's handlers: valid Claim and Close, Claim with another vesting hash, index, beneficiary, amount or proof, missing datum & 9 \\
+    \filepath{campaign.test.ak}         & Create: fee, single mint, seed, initial datum, outputs & 31 \\
+    \filepath{claim.test.ak}            & Claim: proof, bitmap, continuation, vesting output, time & 34 \\
+    \filepath{claim_budget.test.ak}     & Claim at the 4096-leaf limit & 4 \\
+    \filepath{close.test.ak}            & Close and Burn & 8 \\
+    \filepath{encoding.test.ak}         & Leaf and node hashes, proofs, bitmap, NFT name, CBOR of the datums and redeemers & 30 \\
+    \midrule
+    Total & & 116 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Threat-named tests.} The specification lists 16 threats, T1 to
+T16, and requires at least one failing Aiken test for each. The tests are
+named after the threat they exercise, so the mapping can be checked by name.
+Table~\ref{tab:testing-threats} gives the number of tests whose name starts
+with each threat prefix; the threats themselves are described in
+Section~\ref{sec:security}. Listing~\ref{lst:testing-t01} shows the three
+T1 tests: a Create without a fee output, with a fee one token short, and with
+the fee paid to an address other than the platform.
+
+\begin{table}[H]
+  \centering
+  \caption{Aiken tests named after each threat (names starting with
+    \code{t01_} to \code{t16_} in \filepath{on-chain/lib/epoch_drops/}).}
+  \label{tab:testing-threats}
+  \small
+  \setlength{\tabcolsep}{4.2pt}
+  \begin{tabular}{@{}l*{16}{c}r@{}}
+    \toprule
+    Threat & T1 & T2 & T3 & T4 & T5 & T6 & T7 & T8 & T9 & T10 & T11 & T12 & T13 & T14 & T15 & T16 & Total \\
+    \midrule
+    Tests  & 3 & 3 & 11 & 5 & 6 & 2 & 2 & 1 & 1 & 3 & 4 & 1 & 6 & 3 & 2 & 5 & 58 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{lstlisting}[language=Aiken,
+  caption={The T1 tests: fee missing, underpaid or misdirected (\filepath{on-chain/lib/epoch_drops/campaign.test.ak}).},
+  label={lst:testing-t01}]
+test t01_create_without_fee_output_fails() fail {
+  create(
+    Transaction { ..create_tx(), outputs: [campaign_output(valid_datum())] },
+  )
+}
+
+test t01_create_with_underpaid_fee_fails() fail {
+  create(
+    Transaction {
+      ..create_tx(),
+      outputs: [campaign_output(valid_datum()), fee_output(199)],
+    },
+  )
+}
+
+test t01_fee_paid_to_another_address_fails() fail {
+  let misdirected = Output { ..fee_output(200), address: creator() }
+  create(
+    Transaction {
+      ..create_tx(),
+      outputs: [campaign_output(valid_datum()), misdirected],
+    },
+  )
+}
+\end{lstlisting}
+
+The remaining 58 tests cover the valid paths and boundary cases that are
+not attacks. Examples are \code{create_valid_campaign},
+\code{claim_valid_leaf} and \code{claim_last_leaf_of_odd_tree}, and a
+continuation that holds more ADA than its input, which the protocol allows:
+\code{claim_continuation_may_hold_more_ada}.
+
+\paragraph{Execution budget at the limit.} The specification requires a test
+showing that a Claim at the cap of 4096 leaves, with a 12-sibling proof and
+the bit written at the last index, 4095, fits the execution budget. The
+module \filepath{claim_budget.test.ak} builds that case without
+materialising a 4096-leaf tree: the root is folded from the leaf and 12
+arbitrary sibling hashes, which yields a valid proof by construction.
+Table~\ref{tab:testing-budget} reports the execution units that
+\code{aiken check} measured for its tests. \code{claim_4096_validator_budget}
+uses module constants, which the compiler evaluates ahead of time, so its
+units are those of \code{validate_claim} alone; \code{claim_4096_budget}
+builds its fixtures at run time and its units include that construction.
+
+\begin{table}[H]
+  \centering
+  \caption{Execution units of the budget tests at $N = 4096$, as reported by
+    \code{aiken check} (Aiken v1.1.24).}
+  \label{tab:testing-budget}
+  \small
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    Test & Memory & CPU steps \\
+    \midrule
+    \code{claim_4096_validator_budget}     & 417{,}309 & 156{,}404{,}342 \\
+    \code{claim_4096_budget}               & 819{,}567 & 276{,}463{,}513 \\
+    \code{claim_4096_eleven_siblings_fails} & 499{,}759 & 157{,}010{,}502 \\
+    \code{claim_4096_bitmaps}              & 162{,}520 & 50{,}084{,}143 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The test with 11 siblings is a failing test: a proof one level short is
+rejected at the limit as well. These figures are measured for the validation
+function with Aiken's test harness; the budget of a complete Claim
+transaction on the ledger also depends on the script context the node
+builds, and the repository does not record a measurement of it.
+
+\subsection{Golden vectors}
+\label{sec:testing-vectors}
+
+The Merkle tree, the bitmap, the NFT name and the datums are computed twice,
+once in Aiken and once in TypeScript. If the two implementations disagreed
+by a single byte, proofs built off-chain would be rejected on-chain, or the
+off-chain checks would accept transactions the validator refuses. The
+golden vectors in \filepath{spec/test-vectors.json} fix the expected bytes
+so that each side is tested against the same values. The file has five
+sections:
+
+\begin{itemize}
+  \item \code{merkle}: leaf hashes, node hashes, roots and proofs for trees of
+    1, 4 and 5 leaves, a leaf with the maximum 16-byte amount $2^{128}-1$, and
+    the alias leaf of threat T5 (index 5 with $N = 5$);
+  \item \code{bitmap}: indices 0, 7, 8 and 4095 of a 512-byte bitmap and the
+    \code{test_bit} example of the Aiken standard library;
+  \item \code{nft_name}: asset names derived from sample seeds, up to the
+    maximum output index 65535;
+  \item \code{vesting_datum}: a \code{VestingDatum} and its CBOR;
+  \item \code{campaign}: the CBOR of a \code{CampaignDatum}, of both
+    \code{MintAction}s and of the \code{SpendAction}s, including a Claim with
+    an empty proof.
+\end{itemize}
+
+According to the specification, the Merkle, bitmap, NFT name and
+\code{VestingDatum} sections were generated by an independent reference
+implementation, and the \code{campaign} section is the Aiken serialisation of
+the on-chain types. The TypeScript tests read the file directly
+(Listing~\ref{lst:testing-vectors-ts}); the Aiken tests embed the same values
+as constants, with a comment pointing to the file. The Aiken test that checks
+the \code{VestingDatum} serialises the datum built by the validator's own
+\code{claim_vesting_datum} and compares the CBOR with the vector, so the
+datum the validator demands from a Claim is the same one MeshJS produces.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={The off-chain tests read the shared vectors (\filepath{off-chain/src/core/merkle.test.ts}).},
+  label={lst:testing-vectors-ts}]
+// Golden vectors shared with the Aiken side (#3): spec/test-vectors.json is the single source.
+const vectors = JSON.parse(
+  readFileSync(
+    new URL("../../../spec/test-vectors.json", import.meta.url),
+    "utf8",
+  ),
+);
+\end{lstlisting}
+
+\subsection{Off-chain unit tests}
+\label{sec:testing-offchain}
+
+The 258 off-chain unit tests run with Vitest and are distributed as shown in
+Table~\ref{tab:testing-offchain}. Their names reuse the threat prefixes where
+they exercise the same rule from the transaction-building side, for example
+``t07 t13 t15 t16 vesting: Script(vesting\_hash) with no stake
+credential, only ADA + amount, exact inline VestingDatum, no reference
+script''{}.
+
+\begin{table}[H]
+  \centering
+  \caption{Off-chain test files and their test counts (Vitest).}
+  \label{tab:testing-offchain}
+  \small
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}X r@{}}
+    \toprule
+    File & Subject & Tests \\
+    \midrule
+    \filepath{core/csv.test.ts}       & CSV rules, row limit, error lines & 23 \\
+    \filepath{core/encoding.test.ts}  & Golden vectors: NFT name, bitmap, Merkle trees, \code{VestingDatum} & 34 \\
+    \filepath{core/merkle.test.ts}    & Campaign tree, 4096 leaves, proofs file v1 and v2 & 35 \\
+    \filepath{core/datums.test.ts}    & Datum and redeemer CBOR, initial and continuation datums & 22 \\
+    \filepath{tx/create.test.ts}      & Create builder and its input checks & 18 \\
+    \filepath{tx/spend.test.ts}       & Claim and Close builders, tampered transactions, re-encoded datums & 53 \\
+    \filepath{tx/vesting.test.ts}     & Positions and withdrawal with \code{claimParts} & 17 \\
+    \filepath{tx/createWithWallet.test.ts} & Create use case with a fake wallet & 10 \\
+    \filepath{tx/claimWithWallet.test.ts}  & Claim use case: refusals, contention retries & 20 \\
+    \filepath{tx/closeWithWallet.test.ts}  & Close use case: owner, deadline, not found & 10 \\
+    \filepath{tx/test-token.test.ts}  & Test token policy and mint & 12 \\
+    \filepath{tx/deploy.test.ts}      & Deployment identifiers & 3 \\
+    \filepath{tx/chain.test.ts}       & Chain parameters & 1 \\
+    \midrule
+    Total & & 258 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{sloppypar}
+These tests do more than check the shape of the built transactions. The
+builders evaluate the compiled \code{campaign} validator with Mesh's offline
+evaluator, so a test can take the parts of a valid transaction, alter one of
+them and assert that the real validator rejects the result. The test in
+Listing~\ref{lst:testing-evaluator} replaces the fee output of a valid Create
+with one that pays one token less and expects the script evaluation to fail.
+\filepath{tx/spend.test.ts} applies the same technique to the Claim and Close
+rules, with tampered proofs, bits, datums, addresses, values, validity ranges
+and signers.
+\end{sloppypar}
+
+\begin{lstlisting}[language=TypeScript,
+  caption={The compiled validator rejects a Create that underpays the fee by one token (\filepath{off-chain/src/tx/create.test.ts}).},
+  label={lst:testing-evaluator}]
+  it("t01 fee: the evaluator rejects the same Create underpaying the fee by one", async () => {
+    const { parts, fee } = createTxParts(input());
+    const underpaid: TxPart[] = parts.map((p) =>
+      p.kind === "output" && p.label === "fee"
+        ? output({
+            address: PLATFORM,
+            value: { [REWARD_UNIT]: fee - 1n },
+            label: "fee",
+          })
+        : p,
+    );
+    const builder = new TxBuilder({
+      network: NETWORK,
+      params: DEFAULT_PROTOCOL_PARAMETERS,
+      costModels: input().costModels,
+    });
+    await expect(
+      builder.build(underpaid, {
+        payer: { changeAddress: WALLET, utxos: WALLET_UTXOS },
+      }),
+    ).rejects.toThrow(/script evaluation failed/);
+  });
+\end{lstlisting}
+
+The wallet use cases are tested with a fake wallet and fake fetchers. The
+tests check that a transaction is signed once and submitted, that nothing is
+signed when the claimer is not listed, has already claimed, is not the
+owner or is too early, and that a submission failing with a spent campaign
+input is retried on a freshly read UTxO while other failures are not.
+
+\subsection{Frontend unit tests}
+\label{sec:testing-frontend}
+
+The 219 frontend tests cover the React-free modules of
+\filepath{frontend/src/lib/} and one animation helper in
+\filepath{src/components/}. The largest files test the texts and checks of
+the Claim view (\filepath{claim.test.ts}, 42 tests), the Close view
+(\filepath{close.test.ts}, 25), the Vesting view (\filepath{vesting.test.ts},
+24) and the Create form (\filepath{create.test.ts}, 19). Smaller files test
+the configuration allowlist (\filepath{env.test.ts}, 5), the provider choice
+(\filepath{config.test.ts}, 4), the preprod guards (\filepath{network.test.ts},
+9; \filepath{wallet.test.ts}, 13), the CSV review (\filepath{review.test.ts},
+11) and demo mode (\filepath{demo.test.ts}, 12).
+
+\subsection{Devnet end-to-end test}
+\label{sec:testing-e2e}
+
+The unit tests evaluate the validator, but not the ledger rules around it:
+fees, collateral, minimum ADA, validity intervals against a real slot clock,
+the indexer's view of the chain, and the contracts-library validator
+spending a vesting UTxO that Epoch Drops created. The end-to-end test in
+\filepath{off-chain/src/campaign.integration.test.ts} covers these by running
+the whole protocol on a local Yaci DevKit devnet, with every step a real
+transaction. Figure~\ref{fig:testing-e2e} places its steps on the chain
+clock.
+
+\begin{figure}[ht]
+  \centering
+  \input{figures/testing-e2e-timeline}
+  \caption{Steps of the devnet end-to-end test on the chain clock. Accent
+    boxes are campaign transactions. The vesting window and the claim window
+    after it are 75 seconds each; the withdrawal and the Close wait until one
+    second after the instant that enables them. Schematic: only the three
+    marked instants are set by the test. Derived from
+    \filepath{off-chain/src/campaign.integration.test.ts}.}
+  \label{fig:testing-e2e}
+\end{figure}
+
+The test creates four fresh wallets (owner, platform, two beneficiaries)
+funded from the devnet faucet and proceeds as follows:
+
+\begin{enumerate}
+  \item it mints 1{,}000{,}000 units of a test token under a native
+    \code{sig} policy of the owner;
+  \item it builds a campaign from a CSV of the two beneficiaries (1{,}000 and
+    2{,}000 tokens) and submits the Create; it then checks the campaign UTxO,
+    its datum, and that the platform received the fee
+    $\lceil 3000 \times 50 / 10000 \rceil$;
+  \item the platform wallet, a third party, submits the Claim of
+    beneficiary~1; the test checks the continuation (bit 0 set, 1{,}000 tokens
+    fewer) and that the vesting UTxO is at the vesting script and holds the
+    expected \code{VestingDatum}, compared as Data;
+  \item it attempts to claim leaf~0 again, twice (Listing~\ref{lst:testing-replay});
+  \item after \code{vesting_end}, beneficiary~1 withdraws the 1{,}000 tokens
+    with the contracts-library's \code{claimParts}, and the vesting UTxO
+    disappears;
+  \item after \code{claim_deadline}, the owner closes the campaign: no UTxO
+    holds the NFT any more and the owner recovers the 2{,}000 unclaimed
+    tokens.
+\end{enumerate}
+
+The double claim is attempted in two ways. The off-chain builder refuses it,
+since it reads the bitmap. To show that the validator, not only the
+builder, stops it, the test then presents the live campaign UTxO with its
+pre-claim datum, in which bit~0 is still clear. The local evaluation of that
+forged view passes, but the node runs the validator on the real datum, where
+the bit is set, and rejects the transaction; the campaign UTxO remains the
+one created by the first Claim.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Replay of a claimed leaf with a forged pre-claim datum (\filepath{off-chain/src/campaign.integration.test.ts}).},
+  label={lst:testing-replay}]
+      const forged = await buildClaimTx({
+        campaignUtxos: [
+          {
+            ...continued,
+            output: { ...continued.output, plutusData: create.datumCbor },
+          },
+        ],
+        nftName: create.nftName,
+        claim: leaf1,
+        walletUtxos: await utxosOf(platform.address),
+        changeAddress: platform.address,
+        validUntil: claimDeadline,
+        now: await chainTime(provider),
+        params,
+        network,
+        ...chain,
+      });
+      await expect(signAndSubmit(forged.built, platform)).rejects.toThrow();
+\end{lstlisting}
+
+The test runs only when a devnet is up, which is signalled by
+\code{INDEXER_URL} in the shared \filepath{.env}, and when the bundled
+blueprint contains the \code{campaign} validator; otherwise it is skipped, so
+the unit-test run stays green without a devnet. According to the README it
+takes about three minutes. Two ways to run it are documented: against a
+persistent devnet started with \code{just -f devnet/Justfile dev}, with
+\code{CARDANO_INIT_REQUIRE_DEVNET=1} so that a missing validator fails
+instead of skipping; or through \code{just test-integration}, which starts a
+throwaway devnet, runs the off-chain suite against it and tears it down, but
+waits at most 150 seconds for the devnet to come up. The devnet component
+also has a dependency-free smoke test, \filepath{devnet/integration.test.mjs},
+which checks that the devnet's Blockfrost-compatible API serves sane
+protocol parameters.
+
+\subsection{Build and test commands, and continuous integration}
+\label{sec:testing-ci}
+
+The top-level \filepath{Justfile} composes the component recipes. \code{just
+build} builds the on-chain blueprint, the off-chain library and the frontend,
+in that order. \code{just test} builds the blueprint first, because the
+off-chain tests read it, and then runs each component's tests in role order
+(Listing~\ref{lst:testing-just}).
+
+\begin{lstlisting}[language={},literate={✓}{{$\checkmark$}}1,
+  caption={Aggregate build and test recipes (\filepath{Justfile}).},
+  label={lst:testing-just}]
+build: build-on-chain build-off-chain build-frontend
+    @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'
+
+# Build the blueprint first (consumers read ../blueprint/plutus.json), then run
+# each component's tests in role order. A fullstack `protocol` component is the
+# blueprint producer, so it builds and tests first.
+test: build-on-chain test-on-chain test-off-chain test-frontend test-integration
+    @echo '{{BOLD + BLACK + BG_GREEN}}  ✓  All tests passed  {{NORMAL}}'
+\end{lstlisting}
+
+The on-chain \code{test} recipe runs \code{aiken check}; the off-chain and
+frontend \code{test} recipes type-check with \code{tsc --noEmit} and then run
+Vitest; \code{test-integration} runs the devnet recipe described above.
+\code{just lint} checks formatting with \code{aiken fmt --check} and Biome
+without writing.
+
+The GitHub Actions workflow \filepath{.github/workflows/ci.yml} runs on
+pushes to \code{main} and on pull requests, on Ubuntu with Node.js 22, just
+1.59.0 and Aiken v1.1.24 (the version pinned in
+\filepath{on-chain/aiken.toml}). One job executes, in order:
+\code{aiken fmt --check}, \code{aiken check}, the off-chain Biome check,
+typecheck and unit tests, the off-chain build, the frontend Biome check,
+typecheck and unit tests, and finally \code{just build}. The workflow does not
+run the devnet end-to-end test; in CI the integration file skips itself
+because no devnet is configured.
+\endgroup
