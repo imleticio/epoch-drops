@@ -7,17 +7,21 @@
 @theme {
   /* Tone steps: page < card < nested panel < control. No heavy borders. */
   --color-bg: #0a0a0a;
+  --color-well: #121212;
   --color-surface: #1c1c1c;
   --color-surface-2: #262626;
   --color-surface-3: #333333;
   --color-line: rgb(255 255 255 / 0.08);
+  --color-line-strong: rgb(255 255 255 / 0.18);
   --color-fg: #f5f5f5;
   --color-muted: #a3a3a3;
+  --color-faint: #8f8f8f;
   --color-cyan: #38e8ff;
   --color-green: #3dffa0;
   --color-violet: #9a6cff;
   --color-amber: #ffb84d;
   --color-danger: #ff6b86;
+  --color-magenta: #e0359f;
 
   /* Mesh gradients: the painted step cards and panels. */
   --color-mesh-emerald: #0f6f62;
@@ -53,6 +57,7 @@
 
   --radius-card: 2rem;
   --radius-panel: 1.5rem;
+  --radius-field: 1rem;
 
   --font-sans:
     "Helvetica Neue", Helvetica, "Inter", "Segoe UI", Roboto, Arial, sans-serif;
@@ -60,10 +65,32 @@
     ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
 
   --animate-glow: glow 2.4s ease-in-out infinite;
+  --animate-march: march 0.6s linear infinite;
+  --animate-halftone: halftone 0.9s linear infinite;
+  --animate-float: float 14s ease-in-out infinite;
 
   @keyframes glow {
     50% {
       opacity: 0.7;
+    }
+  }
+
+  @keyframes march {
+    to {
+      stroke-dashoffset: -14;
+    }
+  }
+
+  @keyframes halftone {
+    to {
+      background-position: 7px 7px;
+    }
+  }
+
+  /* The hero's floating rings drift and come back. */
+  @keyframes float {
+    50% {
+      transform: translate(18px, -26px);
     }
   }
 }
@@ -219,8 +246,38 @@
 
 /* The page column (header, sections, footer). */
 @utility page {
-  width: min(100% - 3rem, 80rem);
+  width: min(100% - 3rem, 73.5rem);
   margin-inline: auto;
+}
+
+/* The app's busy primary button: halftone dots drifting over the white pill. */
+@utility halftone-busy {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--color-bg) 55%, transparent) 0 1.3px,
+    transparent 1.8px
+  );
+  background-size: 7px 7px;
+  text-shadow:
+    0 0 3px var(--color-fg),
+    0 0 6px var(--color-fg);
+  animation: var(--animate-halftone);
+}
+
+/* Three token dots overlapping, in front of a Launch app label. */
+@utility tokens {
+  display: inline-flex;
+  order: -1;
+  & > i {
+    width: 22px;
+    height: 22px;
+    margin-left: -8px;
+    border: 2px solid var(--color-bg);
+    border-radius: 9999px;
+  }
+  & > i:first-child {
+    margin-left: 0;
+  }
 }
 
 /* The drop shadow that lifts a stamp off the sheet. */
@@ -281,17 +338,37 @@
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-cyan;
   }
+
+  /* The header's pause button holds every CSS loop. */
+  .paused *,
+  .paused *::before,
+  .paused *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: must beat every component's own animation rules. */
+    animation-play-state: paused !important;
+  }
+
+  /* Reduced motion: every transition snaps to its end state, loops stop. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      /* biome-ignore lint/complexity/noImportantStyles: reduced motion must beat every component's own motion rules. */
+      animation: none !important;
+      /* biome-ignore lint/complexity/noImportantStyles: as above. */
+      transition: none !important;
+    }
+  }
 }
 
 @layer components {
   /* Pills: the app's buttons. Secondary is a translucent grey pill, primary
      the white one. */
   .pill {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-white/10 px-[1.4rem] py-3 text-[0.95rem] font-medium text-fg no-underline transition-[background-color,scale] duration-150 hover:bg-white/16 active:scale-[0.98] motion-reduce:transition-none;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full whitespace-nowrap bg-white/10 px-[1.4rem] py-3 text-[0.95rem] font-medium text-fg no-underline transition-[background-color,scale] duration-150 hover:bg-white/16 active:scale-[0.98] motion-reduce:transition-none;
   }
 
   .pill-primary {
-    @apply bg-fg font-semibold text-bg hover:bg-white;
+    @apply bg-fg font-semibold text-bg hover:halftone-busy;
   }
 
   .pill-small {

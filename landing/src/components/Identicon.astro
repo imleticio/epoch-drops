@@ -4,15 +4,18 @@ import { identicon } from "../lib/identicon";
 
 interface Props {
   seed: string;
+  size?: number;
 }
 
+const { seed, size = 72 } = Astro.props;
+
 const TONE = ["fill-amber", "fill-danger", "fill-violet", "fill-cyan"];
-const cells = identicon(Astro.props.seed).flatMap((row, y) =>
+const cells = identicon(seed).flatMap((row, y) =>
   [...row].map((cell, x) => ({ x, y, tone: cell === "." ? -1 : Number(cell) })),
 );
 ---
 
-<svg viewBox="0 0 5 5" width="72" height="72" class="shrink-0" aria-hidden="true">
+<svg viewBox="0 0 5 5" width={size} height={size} class="shrink-0" aria-hidden="true">
   {
     cells.map(({ x, y, tone }) => (
       <circle

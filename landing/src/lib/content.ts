@@ -194,3 +194,116 @@ export const TEAM: Member[] = [
     github: "senkuch4n",
   },
 ];
+
+// ── Product theatre ──────────────────────────────────────────────────────────
+// A simulated campaign played on the page (labelled as simulated where it is
+// shown). Its limits are the validator's: up to 4,096 beneficiaries (a Merkle
+// tree 12 levels deep, a 512-byte claim bitmap) and a 0.5% platform fee.
+
+export const DEMO = {
+  token: "EPOCHTEST",
+  total: 2_000_000,
+  fee: 10_000,
+  beneficiaries: 4_096,
+  levels: 12,
+  allocation: 500,
+  vestFrom: "Dec 12",
+  vestTo: "Jan 11",
+  vestDays: 30,
+  /** The simulated position's released amount shown when not animating. */
+  released: 280,
+} as const;
+
+/** Example CSV rows (shortened preprod-style addresses, illustrative). */
+export const DEMO_ROWS: [string, number][] = [
+  ["addr_test1qz8f…9k2w", 1000],
+  ["addr_test1qr2m…u7xl", 500],
+  ["addr_test1qp4d…3hcz", 750],
+  ["addr_test1qx9a…r0te", 250],
+  ["addr_test1qv7k…m2pd", 1250],
+];
+
+/** The simulated Merkle root (64 hex characters). */
+export const DEMO_ROOT =
+  "7a3fe0c19d52b4e8a1f06c3d27b9e4108f5a6c2db3e7190a4c8f2e61b81d24e9";
+
+export interface Chapter {
+  short: string;
+  title: string;
+  body: string;
+  /** The app tab the chapter happens in. */
+  appTab: 0 | 1 | 2;
+  mesh: Mesh;
+}
+
+export const APP_TABS = ["Create campaign", "Claim", "Vesting"];
+
+export const CHAPTERS: Chapter[] = [
+  {
+    short: "Upload",
+    title: "Upload the list",
+    body: "Paste or drop a CSV of address,amount. Rows are checked as they parse.",
+    appTab: 0,
+    mesh: "teal",
+  },
+  {
+    short: "Root",
+    title: "Publish one root",
+    body: "Only the 32-byte Merkle root goes on-chain, with the deposit and a 0.5% fee the validator enforces.",
+    appTab: 0,
+    mesh: "blue",
+  },
+  {
+    short: "Claim",
+    title: "Claim with a proof",
+    body: "One proof, one transaction. The tokens never touch the wallet: they move into vesting in the member’s name.",
+    appTab: 1,
+    mesh: "peach",
+  },
+  {
+    short: "Vest",
+    title: "Watch it vest",
+    body: "Tokens release linearly through IOG’s contracts-library. Withdraw what has been released, any time.",
+    appTab: 2,
+    mesh: "blue",
+  },
+  {
+    short: "Close",
+    title: "Close and recover",
+    body: "After the claim deadline, the creator recovers what was not claimed and the campaign NFT is burned.",
+    appTab: 0,
+    mesh: "teal",
+  },
+];
+
+export interface Guarantee {
+  label: string;
+  figure: string;
+  title: string;
+  body: string;
+  mesh: Mesh;
+}
+
+export const GUARANTEES: Guarantee[] = [
+  {
+    label: "Fee in the contract",
+    figure: "0.5%",
+    title: "Checked at creation",
+    body: "A campaign cannot exist unless creation pays at least ceil(total × 0.5%). One payment can’t back two campaigns.",
+    mesh: "teal",
+  },
+  {
+    label: "Bounded state",
+    figure: "512 B",
+    title: "4,096 claims, one bit each",
+    body: "A fixed bitmap records claims, so a campaign never grows too large to spend.",
+    mesh: "peach",
+  },
+  {
+    label: "Threat model",
+    figure: "16",
+    title: "Threats, each with a failing test",
+    body: "Forged proofs, double claims, early close, stake-key capture. Golden vectors shared on- and off-chain.",
+    mesh: "blue",
+  },
+];

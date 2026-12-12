@@ -8,6 +8,8 @@ export interface Row {
   code?: boolean;
   /** The value in the success accent, with a dot. */
   live?: boolean;
+  /** An id for a value a script updates. */
+  id?: string;
 }
 
 interface Props {
@@ -30,7 +32,7 @@ const { rows, class: className } = Astro.props;
         <dt class="text-muted">{row.term}</dt>
         <dd class:list={["text-right font-semibold", row.live && "text-green"]}>
           {row.live && <span aria-hidden="true">● </span>}
-          {row.code ? <code>{row.value}</code> : row.value}
+          {row.code ? <code>{row.value}</code> : <span id={row.id}>{row.value}</span>}
         </dd>
       </div>
     ))

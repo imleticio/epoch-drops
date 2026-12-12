@@ -24,9 +24,9 @@ const TONE: Record<StampTone, string> = {
 <div class:list={["stamp", className]}>
   <div
     class:list={[
-      "stamp-art grain relative flex h-full min-h-[250px] flex-col overflow-hidden rounded-[3px] px-4 pt-3.5 pb-3 text-ink",
+      "stamp-art grain relative flex h-full flex-col overflow-hidden rounded-[3px] px-4 pt-3.5 pb-3 text-ink",
       TONE[tone],
-      artClass,
+      artClass ?? "min-h-[250px]",
     ]}
   >
     <StampArcs />
