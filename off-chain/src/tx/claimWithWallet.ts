@@ -237,7 +237,10 @@ export async function claimWithWallet(
       ...chain,
     });
 
-    const signed = await wallet.signTx(claim.built.tx, false);
+    // Partial sign: the tx spends a script UTxO the wallet has no key for, and
+    // a CIP-30 wallet refuses a full sign of it. Mesh's BrowserWallet merges
+    // the wallet's witnesses into the tx, so the result is ready to submit.
+    const signed = await wallet.signTx(claim.built.tx, true);
     let txHash: string;
     try {
       txHash = await (input.submitter ?? wallet).submitTx(signed);

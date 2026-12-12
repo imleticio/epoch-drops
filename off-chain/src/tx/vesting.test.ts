@@ -297,15 +297,19 @@ const WALLET_UTXOS: UTxO[] = [
   },
 ];
 
-function wallet(calls: {
-  signed: string[];
-  submitted: string[];
-}): CampaignWallet {
+function wallet(
+  calls: {
+    signed: string[];
+    submitted: string[];
+  },
+  partials: (boolean | undefined)[] = [],
+): CampaignWallet {
   return {
     getUtxos: async () => WALLET_UTXOS,
     getChangeAddress: async () => BEN,
-    signTx: async (tx) => {
+    signTx: async (tx, partial) => {
       calls.signed.push(tx);
+      partials.push(partial);
       return `signed:${tx}`;
     },
     submitTx: async (tx) => {
@@ -350,22 +354,26 @@ function decode(txCbor: string) {
 
 async function withdraw(now: number, u: UTxO) {
   const calls = { signed: [] as string[], submitted: [] as string[] };
+  const partials: (boolean | undefined)[] = [];
   const { f } = fetcher(now);
   const run = withdrawWithWallet({
-    wallet: wallet(calls),
+    wallet: wallet(calls, partials),
     fetcher: f,
     fetchChainParams: chainParams,
     network: NETWORK,
     utxo: u.input,
   });
-  return { calls, run };
+  return { calls, partials, run };
 }
 
 describe("withdrawWithWallet", () => {
   it("mid-way: withdraws the vested share with claimParts and re-locks the rest", async () => {
-    const { calls, run } = await withdraw(START + 250_000, FULL);
+    const { calls, partials, run } = await withdraw(START + 250_000, FULL);
     const result = await run;
     expect(calls.signed).toHaveLength(1);
+    // The withdrawal spends the vesting script UTxO, which the wallet holds
+    // no key for: a CIP-30 wallet refuses a full sign (ProofGeneration error).
+    expect(partials).toEqual([true]);
     expect(calls.submitted).toEqual([`signed:${calls.signed[0]}`]);
     expect(result.txHash).toBe(resolveTxHash(calls.signed[0]));
     expect(result.withdrawn).toBe(250n);

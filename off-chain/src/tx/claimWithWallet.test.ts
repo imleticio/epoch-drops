@@ -120,6 +120,7 @@ const WALLET_UTXOS: UTxO[] = [
 
 interface Calls {
   signed: string[];
+  partials: (boolean | undefined)[];
   submitted: string[];
   fetched: string[];
   retries: ClaimRetry[];
@@ -127,6 +128,7 @@ interface Calls {
 
 const newCalls = (): Calls => ({
   signed: [],
+  partials: [],
   submitted: [],
   fetched: [],
   retries: [],
@@ -152,8 +154,9 @@ function fakes(
   const wallet: CampaignWallet = {
     getUtxos: async () => WALLET_UTXOS,
     getChangeAddress: async () => SUBMITTER,
-    signTx: async (tx) => {
+    signTx: async (tx, partial) => {
       calls.signed.push(tx);
+      calls.partials.push(partial);
       return `signed:${tx}`;
     },
     submitTx: async (tx) => {
@@ -278,6 +281,9 @@ describe.runIf(bundled)("claimWithWallet", () => {
     expect(calls.submitted).toEqual([`signed:${calls.signed[0]}`]);
     expect(result.txHash).toBe(resolveTxHash(calls.signed[0]));
     expect(result.amount).toBe(1000n);
+    // The Claim spends the campaign script UTxO, which the wallet holds no
+    // key for: a CIP-30 wallet refuses a full sign (ProofGeneration error).
+    expect(calls.partials).toEqual([true]);
     expect(result.index).toBe(1);
     expect(result.vestingAddress).toBe(
       vestingAddress(VESTING_SCRIPT_HASH, NETWORK),
