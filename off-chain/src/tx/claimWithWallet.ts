@@ -19,6 +19,13 @@ import {
 import type { ChainParams } from "./chain.js";
 import { buildClaimTx } from "./claim.js";
 import type { CampaignWallet } from "./createWithWallet.js";
+import {
+  confirmedWalletUtxos,
+  errorText,
+  isStaleInputsError,
+  spentInputRefs,
+  staleInputsError,
+} from "./walletSync.js";
 
 /** Retries after a contended submission (spec: "retry up to 3 times"). */
 export const CLAIM_MAX_RETRIES = 3;
@@ -109,16 +116,6 @@ export interface ClaimWithWalletResult {
   retries: number;
 }
 
-const errorText = (err: unknown): string => {
-  if (err instanceof Error) return err.message;
-  if (typeof err === "string") return err;
-  try {
-    return JSON.stringify(err);
-  } catch {
-    return String(err);
-  }
-};
-
 /**
  * Whether a submission failed because an input (the campaign UTxO) is
  * already spent: the ledger's BadInputsUTxO, Ogmios' unknown output
@@ -128,6 +125,25 @@ export function isContentionError(err: unknown): boolean {
   return /BadInputsUTxO|UnknownOutputReference|unknown utxo references?|already been spent|already spent|inputs? (are|is) spent/i.test(
     errorText(err),
   );
+}
+
+/**
+ * Why a Claim submission failed: the campaign UTxO was spent meanwhile
+ * (contention: retry on a fresh read), the wallet offered spent inputs
+ * (stale: retrying cannot help), or something else. A rejection that names
+ * its spent inputs is contention only when they include `campaignRef`.
+ */
+export function claimSubmitFailure(
+  err: unknown,
+  campaignRef: string,
+): "contention" | "stale-inputs" | "other" {
+  const contention = isContentionError(err);
+  if (!contention && !isStaleInputsError(err)) return "other";
+  const refs = spentInputRefs(err);
+  if (refs.length > 0) {
+    return refs.includes(campaignRef) ? "contention" : "stale-inputs";
+  }
+  return contention ? "contention" : "stale-inputs";
 }
 
 /**
@@ -202,8 +218,11 @@ async function eligibleLeaf(input: ClaimWithWalletInput) {
 
 /**
  * Build, sign and submit the claimer's Claim. Nothing is signed when the
- * claimer is not listed, has already claimed, or building fails. A contended
- * submission is retried on a freshly read campaign UTxO (signed again).
+ * claimer is not listed, has already claimed, building fails, or the wallet
+ * offers no UTxO confirmed on chain (WalletSyncError). A contended
+ * submission is retried on a freshly read campaign UTxO (signed again); a
+ * rejection for the wallet's own spent inputs is not retried: it is a
+ * WalletSyncError("stale-inputs").
  */
 export async function claimWithWallet(
   input: ClaimWithWalletInput,
@@ -219,11 +238,21 @@ export async function claimWithWallet(
         "The claim deadline of this campaign has passed.",
       );
     }
-    const [walletUtxos, changeAddress, chain] = await Promise.all([
-      wallet.getUtxos(),
-      wallet.getChangeAddress(),
+    const changeAddress = await wallet.getChangeAddress();
+    const [walletUtxos, chain] = await Promise.all([
+      confirmedWalletUtxos({
+        wallet,
+        fetchAddressUtxos: input.fetchAddressUtxos,
+        changeAddress,
+      }),
       input.fetchChainParams(),
     ]);
+    const campaignUtxo = findCampaignUtxo(
+      campaignUtxos,
+      lookup.policyId,
+      input.nftName,
+    );
+    const campaignRef = `${campaignUtxo.input.txHash}#${campaignUtxo.input.outputIndex}`;
     const claim = await buildClaimTx({
       campaignUtxos,
       nftName: input.nftName,
@@ -245,7 +274,9 @@ export async function claimWithWallet(
     try {
       txHash = await (input.submitter ?? wallet).submitTx(signed);
     } catch (err) {
-      if (!isContentionError(err)) throw err;
+      const failure = claimSubmitFailure(err, campaignRef);
+      if (failure === "stale-inputs") throw staleInputsError(err);
+      if (failure === "other") throw err;
       if (retry >= CLAIM_MAX_RETRIES) {
         throw new ClaimError(
           "contention",

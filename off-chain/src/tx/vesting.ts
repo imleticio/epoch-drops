@@ -36,6 +36,7 @@ import {
 } from "./campaign.js";
 import { type ChainParams, chainTime } from "./chain.js";
 import type { CampaignWallet } from "./createWithWallet.js";
+import { confirmedWalletUtxos, submitSigned } from "./walletSync.js";
 
 // --- VestingDatum decoder ----------------------------------------------------
 
@@ -326,7 +327,9 @@ export interface WithdrawWithWalletResult {
  * `claimParts`: re-read the position at the current chain time, build the
  * withdrawal offline (Mesh's evaluator runs the vesting validator), have the
  * wallet sign it and submit it. Nothing is signed when the position is not
- * the wallet's or nothing is withdrawable.
+ * the wallet's, nothing is withdrawable, or the wallet offers no UTxO
+ * confirmed on chain (WalletSyncError). A node rejection for spent inputs is
+ * a WalletSyncError("stale-inputs").
  */
 export async function withdrawWithWallet(
   input: WithdrawWithWalletInput,
@@ -355,9 +358,13 @@ export async function withdrawWithWallet(
     );
   }
 
-  const [walletUtxos, changeAddress, chain] = await Promise.all([
-    wallet.getUtxos(),
-    wallet.getChangeAddress(),
+  const changeAddress = await wallet.getChangeAddress();
+  const [walletUtxos, chain] = await Promise.all([
+    confirmedWalletUtxos({
+      wallet,
+      fetchAddressUtxos: (a) => input.fetcher.fetchAddressUTxOs(a),
+      changeAddress,
+    }),
     input.fetchChainParams(),
   ]);
   const built = await new TxBuilder({
@@ -377,7 +384,7 @@ export async function withdrawWithWallet(
   // a CIP-30 wallet refuses a full sign of it. Mesh's BrowserWallet merges
   // the wallet's witnesses into the tx, so the result is ready to submit.
   const signed = await wallet.signTx(built.tx, true);
-  const txHash = await (input.submitter ?? wallet).submitTx(signed);
+  const txHash = await submitSigned(input.submitter ?? wallet, signed);
   return {
     txHash,
     unit: position.unit,

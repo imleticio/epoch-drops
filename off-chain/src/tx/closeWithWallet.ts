@@ -23,6 +23,7 @@ import {
 import type { ChainParams } from "./chain.js";
 import { buildCloseTx } from "./close.js";
 import type { CampaignWallet } from "./createWithWallet.js";
+import { confirmedWalletUtxos, submitSigned } from "./walletSync.js";
 
 export type CloseErrorCode =
   | "not-found"
@@ -165,7 +166,9 @@ export async function lookupClose(
 /**
  * Build, sign and submit the owner's Close. Nothing is signed when the
  * campaign is not found (already closed), the wallet is not the owner, the
- * claim deadline has not passed, or building fails.
+ * claim deadline has not passed, building fails, or the wallet offers no
+ * UTxO confirmed on chain (WalletSyncError). A node rejection for spent
+ * inputs is a WalletSyncError("stale-inputs").
  */
 export async function closeWithWallet(
   input: CloseWithWalletInput,
@@ -195,7 +198,11 @@ export async function closeWithWallet(
   }
 
   const [walletUtxos, chain] = await Promise.all([
-    wallet.getUtxos(),
+    confirmedWalletUtxos({
+      wallet,
+      fetchAddressUtxos: input.fetchAddressUtxos,
+      changeAddress,
+    }),
     input.fetchChainParams(),
   ]);
   const close = await buildCloseTx({
@@ -217,7 +224,7 @@ export async function closeWithWallet(
   // a CIP-30 wallet refuses a full sign of it. Mesh's BrowserWallet merges
   // the wallet's witnesses into the tx, so the result is ready to submit.
   const signed = await wallet.signTx(close.built.tx, true);
-  const txHash = await (input.submitter ?? wallet).submitTx(signed);
+  const txHash = await submitSigned(input.submitter ?? wallet, signed);
   return {
     txHash,
     returned: lookup.remaining,

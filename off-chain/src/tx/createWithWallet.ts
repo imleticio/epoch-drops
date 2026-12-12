@@ -14,11 +14,14 @@ import type { MerkleCampaign } from "../core/merkle.js";
 import { CAMPAIGN_FEE_BPS, VESTING_SCRIPT_HASH } from "./campaign.js";
 import type { ChainParams } from "./chain.js";
 import { buildCreateTx } from "./create.js";
+import { confirmedWalletUtxos, submitSigned } from "./walletSync.js";
 
 /** The part of a CIP-30 wallet (e.g. MeshJS BrowserWallet) Create needs. */
 export interface CampaignWallet {
   getUtxos(): Promise<UTxO[]>;
   getChangeAddress(): Promise<string>;
+  /** CIP-30 used addresses, bech32; read to confirm the UTxOs on chain. */
+  getUsedAddresses?(): Promise<string[]>;
   /** Returns the signed transaction (MeshJS BrowserWallet's default). */
   signTx(unsignedTx: string, partialSign?: boolean): Promise<string>;
   submitTx(tx: string): Promise<string>;
@@ -28,6 +31,11 @@ export interface CreateWithWalletInput {
   wallet: CampaignWallet;
   /** Protocol parameters and cost models, e.g. `() => fetchChainParams(provider, network)`. */
   fetchChainParams: () => Promise<ChainParams>;
+  /**
+   * UTxOs at an address, e.g. `(a) => provider.fetchAddressUTxOs(a)`: when
+   * given, only the wallet UTxOs confirmed on chain are spent.
+   */
+  fetchAddressUtxos?: (address: string) => Promise<UTxO[]>;
   /** Submits in place of the wallet (e.g. the provider). */
   submitter?: ISubmitter;
   campaign: MerkleCampaign;
@@ -75,16 +83,15 @@ export function pickSeed(utxos: readonly UTxO[]): OutputRef {
 
 /**
  * Build, sign and submit the Create of `campaign`. Nothing is signed or
- * submitted when building fails (bad terms, missing funds, a script error).
+ * submitted when building fails (bad terms, missing funds, a script error)
+ * or the wallet offers no UTxO confirmed on chain (WalletSyncError).
+ * A node rejection for spent inputs is a WalletSyncError("stale-inputs").
  */
 export async function createCampaignWithWallet(
   input: CreateWithWalletInput,
 ): Promise<CreateWithWalletResult> {
   const { wallet } = input;
-  const [walletUtxos, changeAddress] = await Promise.all([
-    wallet.getUtxos(),
-    wallet.getChangeAddress(),
-  ]);
+  const changeAddress = await wallet.getChangeAddress();
   const owner = deserializeAddress(changeAddress).pubKeyHash;
   if (!owner) {
     throw new Error("The wallet's change address has no payment key hash");
@@ -95,7 +102,14 @@ export async function createCampaignWithWallet(
     now + CREATE_VALIDITY_MS,
   );
 
-  const chain = await input.fetchChainParams();
+  const [walletUtxos, chain] = await Promise.all([
+    confirmedWalletUtxos({
+      wallet,
+      fetchAddressUtxos: input.fetchAddressUtxos,
+      changeAddress,
+    }),
+    input.fetchChainParams(),
+  ]);
   const create = await buildCreateTx({
     walletUtxos,
     changeAddress,
@@ -117,7 +131,7 @@ export async function createCampaignWithWallet(
   });
 
   const signed = await wallet.signTx(create.built.tx, false);
-  const txHash = await (input.submitter ?? wallet).submitTx(signed);
+  const txHash = await submitSigned(input.submitter ?? wallet, signed);
   return {
     txHash,
     policyId: create.policyId,
