@@ -42,6 +42,25 @@ steps were signed in the web app with Lace. The script hash, policy ID,
 addresses and the details of each transaction are under
 [Deployment (preprod)](#deployment-preprod).
 
+### Attacks rejected by the node (devnet)
+
+| Threat | Attack | Result |
+|---|---|---|
+| T15 | Claim whose vesting output carries the submitter's stake credential | rejected (PlutusV3 script failure) |
+| T13 | Claim whose campaign continuation carries an extra foreign token | rejected |
+| T7 | Claim that sends the tokens to the beneficiary's wallet instead of vesting | rejected |
+| T6 | Claim for more than the leaf amount | rejected |
+| T10 | Close by the owner before the deadline | rejected |
+| T10 | Close by a non-owner after the deadline | rejected |
+| control | Honest Claim and honest Close built the same way | accepted |
+
+The tampered transactions are built without local script evaluation, so the
+node's phase-2 validation is what judges them, and each rejection leaves the
+campaign UTxO unchanged. Measured on a Yaci devnet: 8 tests passed in 166 s
+([`off-chain/src/attacks.integration.test.ts`](off-chain/src/attacks.integration.test.ts)).
+To run it, start a persistent devnet (see [Testing](#testing)), then
+`cd off-chain && CARDANO_INIT_REQUIRE_DEVNET=1 npx vitest run src/attacks.integration.test.ts`.
+
 Other evidence:
 
 - **Threat model:** 16 threats (T1–T16) in
@@ -269,6 +288,11 @@ A step-by-step script, with what each screen shows, is in
   index is rejected → after the vesting end, the beneficiary withdraws with
   contracts-library's `claimParts` → after the claim deadline, the owner
   Closes the campaign, burning the NFT. It takes about 3 minutes.
+- **Devnet attacks.**
+  [`off-chain/src/attacks.integration.test.ts`](off-chain/src/attacks.integration.test.ts)
+  submits tampered Claim and Close transactions and checks that the node
+  rejects them (see [Evidence](#evidence)); run it the same way as the
+  end-to-end test below.
 
 The most reliable way to run the end-to-end test is against a persistent
 devnet:
