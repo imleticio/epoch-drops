@@ -77,43 +77,52 @@ export function claimBits(count: number): boolean[] {
 }
 
 /**
- * The problem race: the demo's vesting days, one coin per day, replayed up to
- * `lastDay` so the finished state holds a few beats before it starts over.
+ * The problem charts: how much of an airdrop its holders can sell, day by
+ * day, over the demo's vesting days. The day cursor sweeps day 1 → `days`,
+ * then holds there for `holdDays` steps before it starts over.
  */
-export const RACE = {
-  coins: 30,
+export const SELLABLE = {
   days: DEMO.vestDays,
-  lastDay: DEMO.vestDays + 4,
+  holdDays: 4,
 } as const;
 
-/** The day shown for `day`: the race starts on day 1, never day 0. */
-export const raceDayLabel = (day: number): number => Math.max(1, day);
+export type SellMode = "dump" | "vest";
 
-/** How many vest-lane coins have been released by `day`. */
-const releasedCoins = (day: number) =>
-  Math.round((RACE.coins * Math.min(RACE.days, day)) / RACE.days);
+/** The day shown for `day`: the charts count from day 1, never day 0. */
+export const dayLabel = (day: number): number => Math.max(1, day);
 
 /**
- * Where coin `i` of a lane sits on `day` (left in % of the lane, top in px).
+ * The share of the drop sellable on `day` (whole %): all of it from day 1
+ * when it lands at once, a linear unlock to 100% over the vesting days.
  */
-export function raceCoin(
-  lane: "dump" | "vest",
-  i: number,
-  day: number,
-): { left: number; top: number } {
-  const out = lane === "dump" ? day >= 1 : i < releasedCoins(day);
-  if (!out)
-    return { left: 4 + (i % 10) * 5, top: 20 + Math.floor(i / 10) * 22 };
-  return {
-    left: lane === "dump" ? 43 + (i % 10) * 2.3 : 35 + (i % 15) * 2.7,
-    top: 168 + (i % 3) * 8,
-  };
+export function sellableShare(mode: SellMode, day: number): number {
+  if (mode === "dump") return day >= 1 ? 100 : 0;
+  const d = Math.min(SELLABLE.days, Math.max(0, day));
+  return Math.round((d / SELLABLE.days) * 100);
 }
 
-/** The race's readouts on `day`: share liquid (dump) and released (vest). */
-export function raceShares(day: number): { dump: number; vest: number } {
-  return {
-    dump: day >= 1 ? 100 : 0,
-    vest: Math.round((Math.min(RACE.days, day) / RACE.days) * 100),
-  };
+/** The curve's corners as [day, share %]: a step, or a ramp. */
+export function sellablePoints(mode: SellMode): [number, number][] {
+  return mode === "dump"
+    ? [
+        [0, 0],
+        [1, 0],
+        [1, 100],
+        [SELLABLE.days, 100],
+      ]
+    : [
+        [0, 0],
+        [SELLABLE.days, 100],
+      ];
+}
+
+/** A day and share as % of the plot box (x from the left, y from the top). */
+export function chartPos(day: number, share: number): { x: number; y: number } {
+  return { x: (day / SELLABLE.days) * 100, y: 100 - share };
+}
+
+/** The cursor's day at step `t`: 1 → days, held for holdDays, then over. */
+export function cursorDay(t: number): number {
+  const step = t % (SELLABLE.days + SELLABLE.holdDays);
+  return Math.min(SELLABLE.days, step + 1);
 }

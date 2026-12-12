@@ -1,35 +1,36 @@
 ---
-// The problem: the same drop, liquid at once versus vesting (an illustrative
-// race), then the measured dump on stamps with their sources. Without motion
-// the race holds day 12.
+// The problem: the same drop, sellable all at once versus vesting (two
+// illustrative charts on the same axes, a day cursor sweeping both), then the
+// measured dump on stamps with their sources. Without motion the charts hold
+// day 12.
 import { SOURCES, STATS } from "../lib/content";
-import { RACE, raceCoin, raceDayLabel, raceShares } from "../lib/scenes";
+import { dayLabel, SELLABLE, sellableShare } from "../lib/scenes";
 import DotMatrix from "./DotMatrix.astro";
 import SectionHead from "./SectionHead.astro";
+import SellableChart from "./SellableChart.astro";
 import Stamp from "./Stamp.astro";
 
 const DAY = 12;
-const shares = raceShares(DAY);
-const LANES = [
+// The cited dump figure under the all-at-once chart (STATS, sourced below).
+const dumpStat = STATS[0];
+const CARDS = [
   {
-    lane: "dump",
+    mode: "dump",
     title: "All at once",
     lede: "Every token is liquid on day one.",
-    figure: `${shares.dump}%`,
-    caption: "of the drop liquid, day",
     days: "",
-    bin: "→ exchange · sell",
     tone: "danger",
+    annotation: "100% sellable on day 1",
+    alt: "All tokens sellable from day 1.",
   },
   {
-    lane: "vest",
+    mode: "vest",
     title: "With Epoch Drops",
     lede: "Claims land in vesting, released linearly.",
-    figure: `${shares.vest}%`,
-    caption: "of the drop released, day",
-    days: ` of ${RACE.days}`,
-    bin: "→ holder · vesting",
+    days: ` of ${SELLABLE.days}`,
     tone: "violet",
+    annotation: "Unlocks a little every day",
+    alt: `Tokens unlock linearly over ${SELLABLE.days} days.`,
   },
 ] as const;
 
@@ -54,43 +55,44 @@ const DELAY = ["", "delay-90", "delay-180", "delay-270"];
     straight away. Same drop, two outcomes:
   </SectionHead>
 
-  <div class="grid gap-4 md:grid-cols-2" data-race>
+  <div class="grid gap-4 md:grid-cols-2" data-charts>
     {
-      LANES.map((lane) => (
-        <div class="reveal relative overflow-hidden rounded-card bg-surface p-7.5">
+      CARDS.map((card) => (
+        <div class="reveal relative rounded-card bg-surface p-7.5">
           <span class="absolute top-7.5 right-7.5 font-mono text-xs text-muted">
             Illustrative
           </span>
-          <h3 class="m-0 pr-24 text-[1.75rem]">{lane.title}</h3>
-          <p class="mt-1 mb-0 text-muted">{lane.lede}</p>
+          <h3 class="m-0 pr-24 text-[1.75rem] leading-[1.1]">{card.title}</h3>
+          <p class="mt-1 mb-0 text-muted">{card.lede}</p>
           <div class="mt-5 flex items-end justify-between gap-4">
             <b
               class="text-[4rem] leading-none font-medium tracking-[-0.05em] tabular-nums"
-              data-share={lane.lane}
+              data-share={card.mode}
             >
-              {lane.figure}
+              {sellableShare(card.mode, DAY)}%
             </b>
             <span class="max-w-[20ch] text-right text-sm text-muted">
-              {lane.caption} <span data-day>{raceDayLabel(DAY)}</span>
-              {lane.days}
+              of the drop sellable,
+              <br />
+              day <span data-day>{dayLabel(DAY)}</span>
+              {card.days}
             </span>
           </div>
-          <div class="coins" data-coins={lane.lane} aria-hidden="true">
-            {Array.from({ length: RACE.coins }, (_, i) => {
-              const { left, top } = raceCoin(lane.lane, i, DAY);
-              return (
-                <i
-                  style={`left:${left}%;top:${top}px;background:var(--color-${lane.tone})`}
-                />
-              );
-            })}
-            <div
-              class="bin"
-              style={`color:var(--color-${lane.tone});background:color-mix(in srgb,var(--color-${lane.tone}) 14%,transparent)`}
-            >
-              {lane.bin}
-            </div>
-          </div>
+          <SellableChart
+            mode={card.mode}
+            day={DAY}
+            tone={card.tone}
+            annotation={card.annotation}
+          />
+          <p class="sr-only">{card.alt}</p>
+          {card.mode === "dump" && (
+            <p class="m-0 border-t border-line pt-4 text-sm text-muted">
+              <span class="text-fg">
+                {dumpStat.figure} {dumpStat.caption}
+              </span>{" "}
+              {dumpStat.left} airdrop · {dumpStat.foot.join(" ")}
+            </p>
+          )}
         </div>
       ))
     }
@@ -137,74 +139,37 @@ const DELAY = ["", "delay-90", "delay-180", "delay-270"];
   </ol>
 </section>
 
-<style>
-  .coins {
-    position: relative;
-    height: 250px;
-    margin-top: 20px;
-    overflow: hidden;
-    border-radius: var(--radius-panel);
-    background: var(--color-well);
-  }
-  .coins i {
-    position: absolute;
-    width: 14px;
-    height: 14px;
-    border-radius: 9999px;
-    transition:
-      top 0.9s cubic-bezier(0.5, 0, 0.6, 1),
-      left 0.9s,
-      opacity 0.4s;
-  }
-  .bin {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 46px;
-    font: 0.75rem var(--font-mono);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-</style>
-
 <script>
-  import { RACE, raceCoin, raceDayLabel, raceShares } from "../lib/scenes";
+  import { chartPos, cursorDay, dayLabel, sellableShare } from "../lib/scenes";
   import { every, reduced } from "../scripts/runtime";
 
-  // The race replays day 0 → RACE.lastDay: the dump empties on day one,
-  // vesting drips one coin a day.
-  const race = document.querySelector<HTMLElement>("[data-race]");
-  if (race && !reduced) {
-    const lanes = (["dump", "vest"] as const).map((lane) => ({
-      lane,
-      coins: [
-        ...race.querySelectorAll<HTMLElement>(`[data-coins=${lane}] i`),
-      ],
-      share: race.querySelector<HTMLElement>(`[data-share=${lane}]`),
+  // The day cursor sweeps day 1 → 30 across both charts, holds, and starts
+  // over; the readouts follow. From the server-rendered day 12.
+  const charts = document.querySelector<HTMLElement>("[data-charts]");
+  if (charts && !reduced) {
+    const modes = (["dump", "vest"] as const).map((mode) => ({
+      mode,
+      chart: charts.querySelector<HTMLElement>(`[data-chart=${mode}]`),
+      share: charts.querySelector<HTMLElement>(`[data-share=${mode}]`),
     }));
-    const days = race.querySelectorAll<HTMLElement>("[data-day]");
-    let day = 0;
-    const paint = () => {
-      const shares = raceShares(day);
-      for (const { lane, coins, share } of lanes) {
-        coins.forEach((coin, i) => {
-          const { left, top } = raceCoin(lane, i, day);
-          coin.style.left = `${left}%`;
-          coin.style.top = `${top}px`;
-          coin.style.transitionDelay = lane === "dump" ? `${i * 0.02}s` : "0s";
-        });
-        if (share) share.textContent = `${shares[lane]}%`;
+    const days = charts.querySelectorAll<HTMLElement>("[data-day]");
+    let t = 11;
+    let day = cursorDay(t);
+    every(charts, 250, () => {
+      t += 1;
+      const next = cursorDay(t);
+      const jump = next < day;
+      day = next;
+      for (const { mode, chart, share } of modes) {
+        const s = sellableShare(mode, day);
+        const { x, y } = chartPos(day, s);
+        // Snap back to day 1 instead of sliding across.
+        chart?.toggleAttribute("data-jump", jump);
+        chart?.style.setProperty("--x", String(x));
+        chart?.style.setProperty("--y", String(y));
+        if (share) share.textContent = `${s}%`;
       }
-      for (const d of days) d.textContent = String(raceDayLabel(day));
-    };
-    paint();
-    every(race, 380, () => {
-      day = day >= RACE.lastDay ? 0 : day + 1;
-      paint();
+      for (const d of days) d.textContent = String(dayLabel(day));
     });
   }
 </script>

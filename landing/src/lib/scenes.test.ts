@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { DEMO } from "./content";
 import {
+  chartPos,
   claimBits,
+  cursorDay,
+  dayLabel,
   fillClip,
   merkleTree,
   PALETTE,
-  RACE,
-  raceCoin,
-  raceDayLabel,
-  raceShares,
+  SELLABLE,
+  sellablePoints,
+  sellableShare,
   shotDot,
   vestDot,
 } from "./scenes";
@@ -21,49 +23,66 @@ describe("fillClip", () => {
   });
 });
 
-describe("race", () => {
-  it("runs over the demo's vesting days with one coin per day", () => {
-    expect(RACE.days).toBe(DEMO.vestDays);
-    expect(RACE.coins).toBe(30);
-    expect(RACE.lastDay).toBeGreaterThan(RACE.days);
+describe("sellable share", () => {
+  it("runs over the demo's vesting days", () => {
+    expect(SELLABLE.days).toBe(DEMO.vestDays);
+    expect(SELLABLE.holdDays).toBeGreaterThan(0);
   });
 
-  it("dumps everything on day 1 and vests linearly to 100% at the end", () => {
-    expect(raceShares(0)).toEqual({ dump: 0, vest: 0 });
-    expect(raceShares(1)).toEqual({ dump: 100, vest: 3 });
-    expect(raceShares(RACE.days)).toEqual({ dump: 100, vest: 100 });
-    expect(raceShares(RACE.lastDay)).toEqual({ dump: 100, vest: 100 });
+  it("is all sellable from day 1 when the drop lands at once", () => {
+    expect(sellableShare("dump", 0)).toBe(0);
+    expect(sellableShare("dump", 1)).toBe(100);
+    expect(sellableShare("dump", 15)).toBe(100);
+    expect(sellableShare("dump", 45)).toBe(100);
+  });
+
+  it("unlocks linearly to 100% over the vesting days", () => {
+    expect(sellableShare("vest", 0)).toBe(0);
+    expect(sellableShare("vest", 1)).toBe(3);
+    expect(sellableShare("vest", 15)).toBe(50);
+    expect(sellableShare("vest", 30)).toBe(100);
+    expect(sellableShare("vest", 45)).toBe(100);
   });
 
   it("labels day 0 as day 1", () => {
-    expect(raceDayLabel(0)).toBe(1);
-    expect(raceDayLabel(12)).toBe(12);
+    expect(dayLabel(0)).toBe(1);
+    expect(dayLabel(12)).toBe(12);
   });
 
-  it("moves dump coins out on day 1 and vest coins out one per day", () => {
-    const outOf = (lane: "dump" | "vest", day: number) =>
-      Array.from(
-        { length: RACE.coins },
-        (_, i) => raceCoin(lane, i, day).top,
-      ).filter((top) => top >= 168).length;
-    expect(outOf("dump", 0)).toBe(0);
-    expect(outOf("dump", 1)).toBe(RACE.coins);
-    expect(outOf("vest", 0)).toBe(0);
-    expect(outOf("vest", 1)).toBe(1);
-    expect(outOf("vest", RACE.days)).toBe(RACE.coins);
-    expect(outOf("vest", RACE.lastDay)).toBe(RACE.coins);
+  it("draws a step for the dump and a ramp for vesting", () => {
+    expect(sellablePoints("dump")).toEqual([
+      [0, 0],
+      [1, 0],
+      [1, 100],
+      [30, 100],
+    ]);
+    expect(sellablePoints("vest")).toEqual([
+      [0, 0],
+      [30, 100],
+    ]);
   });
+});
 
-  it("keeps coins inside the lane", () => {
-    for (const lane of ["dump", "vest"] as const) {
-      for (let i = 0; i < RACE.coins; i++) {
-        for (const day of [0, RACE.lastDay]) {
-          const { left } = raceCoin(lane, i, day);
-          expect(left).toBeGreaterThanOrEqual(0);
-          expect(left).toBeLessThan(100);
-        }
-      }
-    }
+describe("chartPos", () => {
+  it("maps day and share to % of the plot, the origin bottom-left", () => {
+    expect(chartPos(0, 0)).toEqual({ x: 0, y: 100 });
+    expect(chartPos(30, 100)).toEqual({ x: 100, y: 0 });
+    expect(chartPos(15, 50)).toEqual({ x: 50, y: 50 });
+  });
+});
+
+describe("cursorDay", () => {
+  it("sweeps day 1 to 30, holds at 30, then starts over", () => {
+    const days = Array.from({ length: 30 + SELLABLE.holdDays + 2 }, (_, t) =>
+      cursorDay(t),
+    );
+    expect(days.slice(0, 30)).toEqual(
+      Array.from({ length: 30 }, (_, i) => i + 1),
+    );
+    expect(days.slice(30, 30 + SELLABLE.holdDays)).toEqual(
+      Array(SELLABLE.holdDays).fill(30),
+    );
+    expect(days.slice(30 + SELLABLE.holdDays)).toEqual([1, 2]);
   });
 });
 

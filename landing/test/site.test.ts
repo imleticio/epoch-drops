@@ -226,6 +226,46 @@ describe("built landing page", () => {
     }
   });
 
+  it("explains the problem with two labelled sellable-share charts", () => {
+    const problem =
+      html.match(/<section[^>]*id="problem"[\s\S]*?<\/section>/)?.[0] ?? "";
+    const charts = [
+      ...problem.matchAll(/<div[^>]*data-chart="(dump|vest)"[^>]*>/g),
+    ];
+    expect(charts.map((m) => m[1])).toEqual(["dump", "vest"]);
+    for (const [tag] of charts) expect(tag).toContain('aria-hidden="true"');
+    for (const label of [
+      "Sellable share of the drop",
+      "Days after the airdrop",
+      "Day 0",
+      "Day 15",
+      "Day 30",
+      "0%",
+      "50%",
+      "100%",
+    ]) {
+      expect(problem.split(label).length - 1, label).toBeGreaterThanOrEqual(2);
+    }
+    expect(problem).toContain("100% sellable on day 1");
+    expect(problem).toContain("Unlocks a little every day");
+    // Text alternatives for the decorative charts.
+    expect(problem).toMatch(
+      /class="sr-only"[^>]*>\s*All tokens sellable from day 1/,
+    );
+    expect(problem).toMatch(
+      /class="sr-only"[^>]*>\s*Tokens unlock linearly over 30 days/,
+    );
+    // A sourced note from the stats already cited on the page.
+    expect(problem).toContain(
+      "65.8% of airdrop tokens went to an exchange as the first action.",
+    );
+    expect(problem.split("Illustrative").length - 1).toBe(2);
+    // The coin race is gone.
+    for (const gone of ["data-coins", "exchange · sell", "holder · vesting"]) {
+      expect(problem).not.toContain(gone);
+    }
+  });
+
   it("draws every window's chrome dots as macOS traffic lights", () => {
     const trios = [
       ...html.matchAll(/<span[^>]*data-traffic[^>]*>([\s\S]*?)<\/span>/g),

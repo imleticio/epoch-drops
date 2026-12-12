@@ -1,0 +1,177 @@
+---
+// How much of the drop its holders can sell, day by day: a step (all at
+// once) or a ramp (vesting) on the same axes, with a day cursor the Problem
+// script moves. Text sits in HTML around the SVG so it stays readable at any
+// width. Decorative: the card carries a text alternative.
+import {
+  chartPos,
+  SELLABLE,
+  type SellMode,
+  sellablePoints,
+  sellableShare,
+} from "../lib/scenes";
+
+interface Props {
+  mode: SellMode;
+  /** The day the cursor shows without motion. */
+  day: number;
+  tone: "danger" | "violet";
+  annotation: string;
+}
+
+const { mode, day, tone, annotation } = Astro.props;
+const SHARES = [100, 50, 0];
+const DAYS = [0, SELLABLE.days / 2, SELLABLE.days];
+const corners = sellablePoints(mode).map(([d, s]) => chartPos(d, s));
+const line = corners.map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join(" ");
+const area = `${line} L100 100 L0 100 Z`;
+const at = chartPos(day, sellableShare(mode, day));
+---
+
+<div
+  class="chart"
+  data-chart={mode}
+  aria-hidden="true"
+  style={`--tone:var(--color-${tone});--x:${at.x};--y:${at.y}`}
+>
+  <p class="axis">Sellable share of the drop</p>
+  <div class="plot">
+    {
+      SHARES.map((share) => (
+        <span class="grid" style={`top:${100 - share}%`}>
+          <b>{share}%</b>
+        </span>
+      ))
+    }
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+      <path class="area" d={area}></path>
+      <path class="line" d={line}></path>
+    </svg>
+    <span class="cursor" data-cursor></span>
+    <span class="dot" data-dot></span>
+    <span class:list={["note", mode]}>{annotation}</span>
+    {
+      DAYS.map((d, i) => (
+        <span
+          class="tick"
+          style={`left:${chartPos(d, 0).x}%;translate:${-50 * i}% 0`}
+        >
+          Day {d}
+        </span>
+      ))
+    }
+  </div>
+  <p class="axis text-right">Days after the airdrop</p>
+</div>
+
+<style>
+  /* Clips the cursor layers, which move as plot-sized boxes. */
+  .chart {
+    margin-top: 22px;
+    overflow: hidden;
+  }
+  .axis {
+    margin: 0;
+    font: 0.7rem var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+  .plot {
+    position: relative;
+    height: 170px;
+    margin: 14px 8px 34px 40px;
+  }
+  /* Gridlines with their % on the left. */
+  .grid {
+    position: absolute;
+    right: 0;
+    left: 0;
+    border-top: 1px dashed var(--color-line-strong);
+  }
+  .grid b {
+    position: absolute;
+    top: -0.55rem;
+    right: calc(100% + 8px);
+    font: 0.7rem var(--font-mono);
+    color: var(--color-muted);
+  }
+  svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .area {
+    fill: color-mix(in srgb, var(--tone) 22%, transparent);
+  }
+  .line {
+    fill: none;
+    stroke: var(--tone);
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  /* The day cursor: a hairline across the plot and a dot on the curve,
+     both moved with transforms (--x, --y in % of the plot). */
+  .cursor,
+  .dot {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    transition: transform 0.25s linear;
+  }
+  .cursor {
+    transform: translateX(calc(var(--x) * 1%));
+  }
+  .cursor::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    border-left: 1px solid var(--color-fg);
+    opacity: 0.5;
+  }
+  .dot {
+    transform: translate(calc(var(--x) * 1%), calc(var(--y) * 1%));
+  }
+  .dot::before {
+    content: "";
+    position: absolute;
+    top: -6px;
+    left: -6px;
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--color-surface);
+    border-radius: 9999px;
+    background: var(--tone);
+  }
+  .chart[data-jump] :is(.cursor, .dot) {
+    transition: none;
+  }
+  .note {
+    position: absolute;
+    max-width: 14ch;
+    font: 0.75rem/1.3 var(--font-mono);
+    color: var(--color-fg);
+  }
+  /* Pinned beside the jump on day 1. */
+  .note.dump {
+    top: 10px;
+    left: calc(100% / 30 + 10px);
+  }
+  /* In the empty space above the ramp. */
+  .note.vest {
+    top: 8%;
+    left: 4%;
+  }
+  .tick {
+    position: absolute;
+    top: calc(100% + 8px);
+    font: 0.7rem var(--font-mono);
+    white-space: nowrap;
+    color: var(--color-muted);
+  }
+</style>
