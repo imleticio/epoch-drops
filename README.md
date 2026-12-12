@@ -15,6 +15,23 @@ enforced by the validator when the campaign is created.
 
 The full protocol specification is in [`spec/epoch-drop.md`](spec/epoch-drop.md).
 
+**Pitch and technical document:** [`docs/pitch.pdf`](docs/pitch.pdf) covers the
+protocol, architecture, implementation and profitability. It is built from the
+LaTeX sources in `docs/whitepaper/`; rebuild it with
+`just -f docs/whitepaper/Justfile pdf` (needs a TeX distribution with
+`latexmk`).
+
+## At a glance: criteria and evidence
+
+| Criterion | What Epoch Drops does | Where to check |
+|---|---|---|
+| **Technical execution** | One Aiken validator, `campaign`, with a `mint` handler (Create, Burn) and a `spend` handler (Claim, Close). Claims are tracked in a fixed-size bitmap, and a Claim with the deepest proof (4096 leaves, 12 siblings) fits the execution budget. Off-chain core and transaction builders in MeshJS/TypeScript, plus a React frontend. | [`on-chain/validators/campaign.ak`](on-chain/validators/campaign.ak), [`on-chain/lib/epoch_drops/`](on-chain/lib/epoch_drops/), budget test [`claim_budget.test.ak`](on-chain/lib/epoch_drops/claim_budget.test.ak), [`off-chain/src/`](off-chain/src/), [`frontend/`](frontend/) |
+| **Innovation** | Merkle-tree airdrop where every claim lands in a linear vesting UTxO in the beneficiary's name, so tokens cannot be dumped on day one. A 512-byte bitmap holds 4096 beneficiaries in one campaign UTxO whose state never grows. The 0.5% platform fee is enforced on-chain at Create. | [How it works](#how-it-works), [`spec/epoch-drop.md`](spec/epoch-drop.md) |
+| **Completion** | The full lifecycle ran on preprod: test-token mint, Create, Claim, two vesting Withdraws (partial and final) and Close, the last five from the web app with Lace. A devnet end-to-end test runs Create → Claim → rejected double Claim → Withdraw → Close as real transactions. The hosted frontend URL is still TBD: run the app locally with `just frontend`. | [Deployment (preprod)](#deployment-preprod) (transaction links), [`off-chain/src/campaign.integration.test.ts`](off-chain/src/campaign.integration.test.ts), [`docs/demo.md`](docs/demo.md) |
+| **Security** | The spec lists 16 threats (T1–T16); each has Aiken tests that must fail, named after it. `aiken check` runs 116 tests (58 of them named `tNN_…`). Golden vectors are checked byte for byte by both the Aiken and the TypeScript tests. CI runs format, lint, typecheck, unit tests and build; it does not run the devnet end-to-end test. | [Attacks the contract refuses](#attacks-the-contract-refuses), [spec threats](spec/epoch-drop.md#threats-and-tests), [`spec/test-vectors.json`](spec/test-vectors.json), [`.github/workflows/ci.yml`](.github/workflows/ci.yml) |
+| **Tools** | Scaffolded with [cardano-init](https://github.com/input-output-hk/cardano-init) (Aiken + MeshJS + Yaci DevKit). Vesting comes from IOG's [contracts-library](https://github.com/input-output-hk/contracts-library) v0.2.0: the campaign validator takes its script hash as a parameter, and withdrawals use its `claimParts` builder. | [Third-party components](#third-party-components), [`on-chain/aiken.toml`](on-chain/aiken.toml), [`off-chain/src/tx/claim.ts`](off-chain/src/tx/claim.ts), [`off-chain/src/tx/vesting.ts`](off-chain/src/tx/vesting.ts) |
+| **Business** | Revenue from a 0.5% fee on every campaign, paid in the reward token at Create. | [`docs/pitch.pdf`](docs/pitch.pdf), [`docs/pitch.md`](docs/pitch.md) |
+
 ## Team
 
 | Name   | GitHub                                       |
@@ -81,7 +98,7 @@ epoch-drops/
 ├── devnet/               # Yaci DevKit: local throwaway chain for end-to-end tests
 ├── blueprint/            # plutus.json, written by the on-chain build
 ├── spec/                 # Protocol spec and shared golden vectors (test-vectors.json)
-├── frontend/             # Vite + React web app: Create, Claim, Vesting (preprod)
+├── frontend/             # Vite + React web app: Create, Claim, Vesting, Close (preprod)
 ├── docs/                 # Pitch and demo script
 └── .github/workflows/    # CI: format, lint, typecheck, unit tests, build
 ```
@@ -120,7 +137,7 @@ app runs on **preprod only**.
 Connect a CIP-30 wallet first. Use Lace (or another CIP-30 wallet) set to
 Cardano Preprod ("Cardano Preproducción" in a Spanish-language Lace); a
 wallet on mainnet is refused with a message asking you to switch. The top
-bar switches between three views:
+bar switches between four views:
 
 - **Create campaign.** Paste or upload a CSV of `address,amount`. Invalid
   rows are reported per line (bad address, mainnet address, duplicate,
@@ -144,9 +161,11 @@ bar switches between three views:
   **Withdraw** takes what has been released so far, using the
   contracts-library's `claimParts`.
 
-Closing a campaign after its claim deadline is not in the web app; it is
-covered by the off-chain Close builder (`src/tx/close.ts`) and the devnet
-end-to-end test.
+- **Close.** For the campaign owner after the claim deadline. Load the
+  campaign JSON or type the campaign id; the app shows a countdown to the
+  deadline, or the reward tokens and ADA that will return, and refuses a
+  wallet other than the one that created the campaign. Closing burns the
+  campaign NFT and returns the unclaimed tokens to the owner.
 
 Configuration comes from the root `.env` (a `frontend/.env` overrides it):
 
@@ -236,6 +255,37 @@ CI runs `aiken fmt --check` and `aiken check`, Biome, the typecheck and the
 unit tests of both the off-chain package and the frontend, and `just build`.
 It does not run the devnet end-to-end test.
 
+### Attacks the contract refuses
+
+Each row is a threat from the spec's
+[Threats and tests](spec/epoch-drop.md#threats-and-tests) table, with the
+Aiken tests that build the attack and expect the validator to reject it.
+Tests live in `on-chain/lib/epoch_drops/` ([`campaign.test.ak`](on-chain/lib/epoch_drops/campaign.test.ak),
+[`claim.test.ak`](on-chain/lib/epoch_drops/claim.test.ak),
+[`close.test.ak`](on-chain/lib/epoch_drops/close.test.ak),
+[`encoding.test.ak`](on-chain/lib/epoch_drops/encoding.test.ak)) and in
+[`on-chain/validators/campaign.ak`](on-chain/validators/campaign.ak). Only T5
+is also attacked with a real transaction on the devnet end-to-end test.
+
+| Threat | Attack | Why it fails | Tests |
+|---|---|---|---|
+| T1 | Create without paying the fee, or underpaying | Create requires an output to the platform address with at least `ceil(total × fee_bps / 10000)` | `campaign.test.ak`: `t01_create_without_fee_output_fails`, `t01_create_with_underpaid_fee_fails`, `t01_fee_paid_to_another_address_fails` |
+| T2 | Create two campaigns paying one fee (double satisfaction) | Exactly one token is minted under the policy per transaction | `campaign.test.ak`: `t02_minting_a_second_token_fails`, `t02_minting_two_nfts_fails`, `t02_two_campaign_outputs_fail` |
+| T3 | Invalid initial datum: dirty bitmap, reversed dates, past deadline, ADA as reward token | Create validates the datum | `campaign.test.ak`: `t03_dirty_bitmap_fails`, `t03_bitmap_of_wrong_length_fails`, `t03_reversed_vesting_dates_fail`, `t03_short_merkle_root_fails`, `t03_zero_leaves_fails`, `t03_more_than_max_leaves_fails`, `t03_ada_as_reward_token_fails`, `t03_campaign_nft_as_reward_token_fails`, `t03_deadline_already_reached_fails`, `t03_empty_campaign_fails` |
+| T4 | Forged Merkle proof, or a proof of the wrong length | The proof must have exactly `ceil(log2(total_leaves))` siblings and reach `merkle_root` | `claim.test.ak`: `t04_forged_proof_fails`, `t04_proof_too_long_fails`, `t04_proof_too_short_fails`; `encoding.test.ak`: `t04_forged_amount_does_not_reach_root`, `t04_forged_beneficiary_does_not_reach_root` |
+| T5 | Claim the same leaf twice: same index, an alias index from last-node duplication, or a negative index | The bit is already set; `0 ≤ index < total_leaves`; the leaf hash commits to the index | `claim.test.ak`: `t05_same_index_twice_fails`, `t05_alias_index_of_duplicated_leaf_fails`, `t05_alias_index_rejected_by_bound_fails`, `t05_negative_index_fails`; `encoding.test.ak`: `t05_setting_a_claimed_index_again_fails`, `t05_alias_index_needs_the_index_in_the_leaf`. **Devnet:** a second Claim of the same index is refused by the builder, and a replay forged past that check is rejected by the node ([`campaign.integration.test.ts`](off-chain/src/campaign.integration.test.ts)) |
+| T6 | Claim more than allocated, or a zero amount | The amount is part of the leaf, must be positive, and the campaign decreases by exactly that amount | `claim.test.ak`: `t06_more_than_allocated_fails`, `t06_zero_amount_fails` |
+| T7 | Skip vesting, or vest in someone else's name | An output to the vesting script with an exact `VestingDatum` is required | `claim.test.ak`: `t07_no_vesting_output_fails`, `t07_vesting_for_someone_else_fails` |
+| T8 | Two claims sharing one vesting output (double satisfaction) | Exactly one campaign input per transaction | `claim.test.ak`: `t08_two_campaign_inputs_fail` |
+| T9 | Claim after the deadline | Upper validity bound `≤ claim_deadline` | `claim.test.ak`: `t09_claim_after_deadline_fails` |
+| T10 | Close before the deadline, or without the owner's signature | Owner signature and lower bound `> claim_deadline` | `close.test.ak`: `t10_close_before_deadline_fails`, `t10_close_with_lower_bound_at_deadline_fails`, `t10_close_without_owner_signature_fails`; `validators/campaign.ak`: `spend_close_without_owner_signature_fails` |
+| T11 | Steal the NFT, or change `merkle_root` or another datum field | The continuation keeps the NFT and an identical datum except one bit | `claim.test.ak`: `t11_nft_removed_fails`, `t11_merkle_root_changed_fails`, `t11_claim_deadline_changed_fails`, `t11_another_bit_set_fails` |
+| T12 | Lock the campaign by growing its datum without bound | Fixed-size bitmap and `total_leaves ≤ 4096` | `claim.test.ak`: `t12_bitmap_grows_fails`; also `campaign.test.ak`: `t03_more_than_max_leaves_fails` |
+| T13 | Inflate outputs with foreign tokens or a reference script (Claim continuation, Claim vesting output, Create output) | Each output may hold only ADA and the expected tokens, and no reference script | `claim.test.ak`: `t13_foreign_token_on_continuation_fails`, `t13_reference_script_on_continuation_fails`, `t13_foreign_token_on_vesting_output_fails`, `t13_reference_script_on_vesting_output_fails`; `campaign.test.ak`: `t13_foreign_token_in_campaign_output_fails`, `t13_reference_script_on_campaign_output_fails` |
+| T14 | Create, Claim or Close with an infinite validity bound | Create and Claim need a finite upper bound; Close needs a finite lower bound | `campaign.test.ak`: `t14_create_with_infinite_upper_bound_fails`; `claim.test.ak`: `t14_infinite_upper_bound_fails`; `close.test.ak`: `t14_close_with_infinite_lower_bound_fails` |
+| T15 | Send the vesting output or the continuation to an address with the submitter's stake credential, to collect staking rewards | The vesting output has no stake credential; the continuation keeps the input's full address | `claim.test.ak`: `t15_vesting_output_with_stake_credential_fails`, `t15_continuation_at_another_stake_credential_fails` |
+| T16 | Create a vesting UTxO with a malformed schedule or a wrong locker | Exact `VestingDatum`: start, end, recovery = end + 30 days, locker = beneficiary | `claim.test.ak`: `t16_wrong_start_time_fails`, `t16_wrong_end_time_fails`, `t16_recovery_not_after_end_fails`, `t16_recovery_other_than_30_days_fails`, `t16_locker_other_than_beneficiary_fails` |
+
 ## Deployment (preprod)
 
 The `campaign` validator applied to its final parameters: `platform` below,
@@ -289,7 +339,8 @@ a different campaign, created in
 [`fe7905b6…`](https://preprod.cardanoscan.io/transaction/fe7905b6fa76943d321c4ba1c19ab255084098ecdb845088c0106591cdf0ead6)
 (NFT `ae430575…`), whose 100 EPOCHTEST nobody claimed: after its claim deadline
 it burned that NFT (-1 under policy `e87a1ac5…`) and returned the 100 to the
-owner. All six transactions in the table were made from the web app with Lace.
+owner. The test-token mint was made with `mint-test-token`; the other five
+transactions in the table were made from the web app with Lace.
 
 ## Limitations and roadmap
 
