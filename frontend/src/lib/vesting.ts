@@ -6,6 +6,7 @@ import { VestingError, type VestingPosition } from "epoch-drops-off-chain";
 
 import { formatUtc } from "./claim.js";
 import { assetLabel } from "./create.js";
+import { failureText } from "./txError.js";
 
 /** The empty state. */
 export const NO_POSITIONS_TEXT = "No vesting positions for this wallet.";
@@ -80,7 +81,7 @@ export function withdrawnText(
 export function withdrawErrorText(err: unknown): string {
   return err instanceof VestingError
     ? err.message
-    : `Withdrawal failed: ${messageOf(err)}`;
+    : failureText(err, "Withdrawal");
 }
 
 /** A failed read of the positions. */

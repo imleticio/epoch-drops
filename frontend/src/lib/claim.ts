@@ -18,6 +18,7 @@ import {
 
 import { assetLabel, type PlatformAddress } from "./create.js";
 import type { ReadResult } from "./files.js";
+import { failureText } from "./txError.js";
 
 export type CampaignIdResult =
   | { ok: true; policyId: string; nftName: string }
@@ -196,9 +197,7 @@ export function retryText({ retry, maxRetries }: ClaimRetry): string {
 
 /** A failed claim as shown to the user. */
 export function claimErrorText(err: unknown): string {
-  return err instanceof ClaimError
-    ? err.message
-    : `Claim failed: ${messageOf(err)}`;
+  return err instanceof ClaimError ? err.message : failureText(err, "Claim");
 }
 
 /** The vesting UTxO reference, `txHash#index`. */

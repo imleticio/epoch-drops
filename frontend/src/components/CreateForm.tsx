@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import type { ProviderConfig } from "../lib/config.js";
 import {
+  createErrorText,
   defaultSchedule,
   explorerTxUrl,
   feePreview,
@@ -192,6 +193,7 @@ export function CreateForm({
       const created = await createCampaignWithWallet({
         wallet: wallet.api,
         fetchChainParams: () => fetchChainParams(chainProvider, NETWORK),
+        fetchAddressUtxos: (a) => chainProvider.fetchAddressUTxOs(a),
         campaign,
         rewardToken: { policyId: token.policyId, assetName: token.assetName },
         ...schedule,
@@ -201,7 +203,7 @@ export function CreateForm({
       await revealFx(fx.current, () => setResult(created));
     } catch (err) {
       fx.current?.cancel();
-      setError(messageOf(err));
+      setError(createErrorText(err));
     } finally {
       setBusy(false);
     }
