@@ -161,11 +161,12 @@ the validator, so lower or configurable tiers are on the roadmap.
     | [Streamflow](https://docs.streamflow.finance/en/articles/9675153-costs-of-using-streamflow) | Solana | Vesting: 0.16–0.21 SOL plus a 0.19% token fee; airdrop claims paid by the recipient |
     | [Sablier](https://sablier.com/pricing) | EVM | Flat interface fees: about $0.99 per withdrawal, up to $1.99 per airdrop claim |
     | [Hedgey](https://hedgey.finance/vesting) | EVM | Vesting and claims, free |
-- **Epoch Drops:** native to Cardano; Merkle claims for up to 4,096
-  recipients per campaign with no operator in the loop; vesting enforced by
-  the contracts-library linear vesting validator; and a fee enforced
-  on-chain. It costs more than Streamflow or Hedgey, and that is the trade-off
-  we are betting on.
+- **Epoch Drops:** streaming tools pay a handful of recipients per
+  transaction; Epoch Drops commits up to 4,096 allocations to one Merkle root
+  in a single campaign UTxO, and every claim lands in contracts-library linear
+  vesting — an airdrop that can't be dumped on day one. Native to Cardano, no
+  operator in the loop, and a fee enforced on-chain. It costs more than
+  Streamflow or Hedgey, and that is the trade-off we are betting on.
 
 ---
 
