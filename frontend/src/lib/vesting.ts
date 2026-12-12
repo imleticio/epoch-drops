@@ -29,9 +29,9 @@ export function releasedPercent(p: VestingPosition): number {
   return Math.min(100, Math.max(0, pct));
 }
 
-/** Released vs total, what was withdrawn and what is still locked. */
+/** Released vs total, what was withdrawn and what is still in the contract. */
 export function releasedText(p: VestingPosition): string {
-  return `${fmt(p.vested)} of ${fmt(p.total)} ${assetLabel(p.token.assetName)} released (${releasedPercent(p)}%) · ${fmt(p.withdrawn)} withdrawn · ${fmt(p.locked)} still locked`;
+  return `${fmt(p.vested)} of ${fmt(p.total)} ${assetLabel(p.token.assetName)} released (${releasedPercent(p)}%) · ${fmt(p.withdrawn)} withdrawn · ${fmt(p.locked)} in contract`;
 }
 
 /** The vesting window and the locker's recovery time. */

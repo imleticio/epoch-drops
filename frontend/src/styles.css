@@ -52,8 +52,6 @@
      painted card's title, lighter behind a painted panel's figures. */
   --color-scrim-strong: color-mix(in srgb, var(--color-bg) 80%, transparent);
   --color-scrim: color-mix(in srgb, var(--color-bg) 55%, transparent);
-  --color-wash-strong: color-mix(in srgb, var(--color-bg) 62%, transparent);
-  --color-wash: color-mix(in srgb, var(--color-bg) 50%, transparent);
 
   /* Two columns (main + action rail) from here up. */
   --breakpoint-desk: 68.75rem;
@@ -168,16 +166,16 @@
 /* A postage stamp: off-white paper whose edge is perforated (half holes cut
    along every side), framing the art in its content box. */
 @utility stamp {
-  padding: 7px;
+  padding: 0.4375rem;
   background: var(--color-stamp-paper);
   -webkit-mask:
     linear-gradient(black 0 0) content-box,
-    radial-gradient(circle 3.5px, transparent 96%, black) -5px -5px / 10px 10px
-    round;
+    radial-gradient(circle 0.21875rem, transparent 96%, black) -0.3125rem
+    -0.3125rem / 0.625rem 0.625rem round;
   mask:
     linear-gradient(black 0 0) content-box,
-    radial-gradient(circle 3.5px, transparent 96%, black) -5px -5px / 10px 10px
-    round;
+    radial-gradient(circle 0.21875rem, transparent 96%, black) -0.3125rem
+    -0.3125rem / 0.625rem 0.625rem round;
 }
 
 /* Stamp art: soft pastel iridescent gradients, the deeper hue kept to the
@@ -239,16 +237,6 @@
   );
 }
 
-/* The even wash over the painted epoch pill (darker at the start, where its
-   figures sit). */
-@utility mesh-wash {
-  background: linear-gradient(
-    90deg,
-    var(--color-wash-strong),
-    var(--color-wash)
-  );
-}
-
 /* An instrument panel's faint horizontal scanlines. */
 @utility scanlines {
   background-image: repeating-linear-gradient(
@@ -277,6 +265,24 @@
   :root {
     color-scheme: dark;
     line-height: 1.5;
+    /* The page width (header and content) and the action rail beside the
+       main card. */
+    --page-max: 72.5rem;
+    --rail: 23.75rem;
+  }
+
+  /* Large screens: type and spacing grow a little (every size is
+     rem-based), the layout a little more, so a big screen is used without
+     looking zoomed. The root font size grows from the base at 1500px wide
+     by 1.5px per 420px (17.5px at 1920px) and stops at 18.5px; the page
+     and the rail also widen with the viewport (about 1380px and 450px at
+     1920px). Below 1500px nothing changes. */
+  @media (min-width: 1500px) {
+    :root {
+      font-size: min(calc(100% + (100vw - 1500px) / 280), 115.625%);
+      --page-max: calc(72.5rem + (100vw - 1500px) * 0.264);
+      --rail: calc(23.75rem + (100vw - 1500px) * 0.0865);
+    }
   }
 
   body {
@@ -351,21 +357,5 @@
 
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-cyan;
-  }
-
-  progress {
-    @apply block h-1.5 w-full appearance-none overflow-hidden rounded-full border-0 bg-white/10;
-  }
-
-  progress::-webkit-progress-bar {
-    @apply bg-transparent;
-  }
-
-  progress::-webkit-progress-value {
-    @apply rounded-full bg-linear-to-r from-violet to-cyan;
-  }
-
-  progress::-moz-progress-bar {
-    @apply rounded-full bg-linear-to-r from-violet to-cyan;
   }
 }

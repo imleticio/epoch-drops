@@ -2,8 +2,9 @@
 // wallets that are not on a testnet (the app runs on preprod), re-checks the
 // network whenever the window regains focus, and keeps looking for wallets
 // that inject window.cardano after first paint. Rendered as the top bar's
-// wallet pill with a small menu: the wallets to connect, or the connected
-// address and Disconnect.
+// wallet chip (an identicon of the address, the address and the network) with
+// a small menu: the wallets to connect, or the connected address and
+// Disconnect.
 import { BrowserWallet, type Wallet } from "@meshsdk/core";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -15,6 +16,7 @@ import {
   walletProblem,
   watchInstalledWallets,
 } from "../lib/wallet.js";
+import { Identicon } from "./Identicon.js";
 import { ResultSwap } from "./ResultSwap.js";
 import { danger, muted, small } from "./ui.js";
 
@@ -109,7 +111,8 @@ export function WalletPanel({ wallet, onChange, demo = false }: Props) {
   }, [error]);
 
   return (
-    <div ref={root} className="relative">
+    <div ref={root} className="relative flex items-center gap-2">
+      {!wallet && <NetworkBadge />}
       <div ref={trigger}>
         <ResultSwap state={wallet ? "connected" : "disconnected"}>
           <button
@@ -119,16 +122,42 @@ export function WalletPanel({ wallet, onChange, demo = false }: Props) {
             onClick={() => setOpen((o) => !o)}
             className={
               wallet
-                ? "gap-2 bg-surface py-1.5 pr-3.5 pl-1.5 text-xs font-medium"
-                : "bg-fg px-4 py-2 text-xs font-semibold text-bg enabled:hover:bg-white"
+                ? "h-10 gap-[0.5625rem] bg-surface py-0 pr-3 pl-[0.3125rem] text-xs font-medium"
+                : "h-10 bg-fg px-[1.125rem] py-0 text-xs font-semibold text-bg enabled:hover:bg-white"
             }
           >
             {wallet ? (
               <>
-                <Avatar icon={icon} size="sm" />
-                <code className="text-xs" title={wallet.address}>
-                  {middleTruncate(wallet.address, 9, 4)}
-                </code>
+                <span className="grid size-[1.875rem] shrink-0 place-items-center rounded-full bg-well ring-1 ring-line ring-inset">
+                  <Identicon
+                    address={wallet.address}
+                    className="size-[1.125rem]"
+                  />
+                </span>
+                <span className="flex flex-col items-start leading-[1.15]">
+                  <code className="text-xs" title={wallet.address}>
+                    <span className="hidden sm:inline">
+                      {middleTruncate(wallet.address, 12, 4)}
+                    </span>
+                    <span className="sm:hidden">
+                      …{wallet.address.slice(-4)}
+                    </span>
+                  </code>
+                  <span className="hidden items-center gap-[0.3125rem] font-mono text-[0.65625rem] tracking-[0.04em] text-green sm:inline-flex">
+                    <span
+                      className="size-[0.3125rem] rounded-full bg-green"
+                      aria-hidden="true"
+                    />
+                    Preprod
+                  </span>
+                </span>
+                <svg
+                  viewBox="0 0 10 10"
+                  className="size-2.5 fill-none stroke-muted stroke-[1.6]"
+                  aria-hidden="true"
+                >
+                  <path d="M2 3.5 5 6.5 8 3.5" />
+                </svg>
               </>
             ) : (
               "Connect wallet"
@@ -213,20 +242,23 @@ export function WalletPanel({ wallet, onChange, demo = false }: Props) {
   );
 }
 
-function Avatar({
-  icon,
-  size = "md",
-}: {
-  icon: string | undefined;
-  size?: "sm" | "md";
-}) {
-  const box = size === "sm" ? "size-6" : "size-9";
-  const img = size === "sm" ? 14 : 18;
+/** The app's network, beside "Connect wallet" (from `sm`). */
+function NetworkBadge() {
   return (
-    <span
-      className={`grid ${box} shrink-0 place-items-center rounded-full bg-surface-3`}
-    >
-      {icon && <img src={icon} alt="" width={img} height={img} />}
+    <span className="hidden h-7 items-center gap-1.5 rounded-full bg-green/8 px-2.5 font-mono text-[0.65625rem] tracking-[0.04em] text-green sm:inline-flex">
+      <span
+        className="size-[0.3125rem] rounded-full bg-green"
+        aria-hidden="true"
+      />
+      Preprod
+    </span>
+  );
+}
+
+function Avatar({ icon }: { icon: string | undefined }) {
+  return (
+    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-3">
+      {icon && <img src={icon} alt="" width={18} height={18} />}
     </span>
   );
 }

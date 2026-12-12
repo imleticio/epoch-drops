@@ -30,7 +30,6 @@ import {
   listErrorText,
   NO_POSITIONS_TEXT,
   releasedPercent,
-  releasedText,
   scheduleText,
   vestingBlocker,
   withdrawButtonText,
@@ -267,7 +266,7 @@ export function VestingPositions({ wallet, provider, demo = false }: Props) {
               />
             </PaintedPanel>
             <Rows>
-              <Row label="Still locked">
+              <Row label="In contract">
                 {fmt(locked)} {unitLabel}
               </Row>
               <Row label="Positions">{positions.length}</Row>
@@ -330,9 +329,6 @@ function PositionCard({
         )}
       </div>
       <VestingBlocks position={p} />
-      <progress max={100} value={percent} aria-label={releasedText(p)}>
-        {percent}%
-      </progress>
       <dl className="mt-3 divide-y divide-line">
         <Row label="Released">
           {fmt(p.vested)} of {fmt(p.total)} {token}
@@ -340,7 +336,7 @@ function PositionCard({
         <Row label="Withdrawn">
           {fmt(p.withdrawn)} {token}
         </Row>
-        <Row label="Still locked">
+        <Row label="In contract">
           {fmt(p.locked)} {token}
         </Row>
         <Row label="UTxO">

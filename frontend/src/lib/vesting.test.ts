@@ -57,9 +57,9 @@ describe("releasedPercent", () => {
 });
 
 describe("releasedText", () => {
-  it("states released vs total, withdrawn and still locked", () => {
+  it("states released vs total, withdrawn and in contract", () => {
     expect(releasedText(position())).toBe(
-      "250,000 of 1,000,000 EPOCH released (25%) · 100,000 withdrawn · 900,000 still locked",
+      "250,000 of 1,000,000 EPOCH released (25%) · 100,000 withdrawn · 900,000 in contract",
     );
   });
 });
