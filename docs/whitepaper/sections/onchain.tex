@@ -1,3 +1,1042 @@
 \section{On-Chain Protocol}
 \label{sec:onchain}
-% TODO(T2): datum, redeemers, Create/Claim/Close, Merkle proof, claim bitmap, fee enforcement, contracts-library vesting.
+% Sources: spec/epoch-drop.md, on-chain/validators/campaign.ak,
+% on-chain/lib/epoch_drops/{types,encoding,campaign,close}.ak,
+% spec/test-vectors.json. Every listing is copied verbatim; `// ...` marks
+% elided lines.
+
+The rules of a campaign are enforced by the \code{campaign} validator
+introduced in Section~\ref{sec:arch-onchain}. Its two handlers
+(Listing~\ref{lst:validator}) only dispatch on the redeemer; the predicates
+that implement the rules live in four library modules under
+\filepath{on-chain/lib/epoch_drops/}, summarised in
+Table~\ref{tab:onchain-modules}. This section follows those predicates in the
+order in which a campaign uses them: the data types, the campaign NFT,
+\code{Create}, the Merkle tree and the claim bitmap, \code{Claim}, the
+continuity of the campaign UTxO, and \code{Close} with \code{Burn}. The
+validity-interval conditions of the three transactions are collected in
+Section~\ref{sec:onchain-time}, and Section~\ref{sec:onchain-invariants} maps
+the invariants of the specification to the code that enforces them.
+
+\begin{table}[H]
+  \centering
+  \caption{Modules of the on-chain code (from \filepath{on-chain/}).}
+  \label{tab:onchain-modules}
+  \small
+  \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Module & Content \\
+    \midrule
+    \filepath{validators/campaign.ak} & The \code{campaign} validator: the
+      \code{mint} and \code{spend} handlers and the rejection of every other
+      script purpose. \\
+    \filepath{lib/epoch_drops/types.ak} & \code{CampaignDatum},
+      \code{MintAction}, \code{SpendAction} and the constant
+      \code{max_leaves}. \\
+    \filepath{lib/epoch_drops/encoding.ak} & Byte-level encodings shared with
+      the off-chain code: NFT name, claim bitmap, Merkle hashing and proof
+      folding, and the \code{VestingDatum} of a claim. \\
+    \filepath{lib/epoch_drops/campaign.ak} & \code{validate_create},
+      \code{validate_burn}, \code{validate_claim} and their helpers
+      (\code{fee_for}, \code{pays_fee}, \code{pays_continuation},
+      \code{pays_vesting}, \code{datum_is_valid}). \\
+    \filepath{lib/epoch_drops/close.ak} & \code{validate_close}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% =====================================================================
+\subsection{Datum and redeemers}
+\label{sec:onchain-types}
+
+The whole state of a campaign is a single inline datum, the
+\code{CampaignDatum} of Listing~\ref{lst:campaign-datum}, stored in the
+campaign UTxO. Seven of its eight fields are fixed at \code{Create}; only
+\code{claimed} changes afterwards (Section~\ref{sec:onchain-continuity}).
+
+\begin{lstlisting}[language=Aiken,
+  caption={Campaign datum (\filepath{on-chain/lib/epoch_drops/types.ak}).},
+  label={lst:campaign-datum}]
+/// State of a campaign, stored inline in its single UTxO.
+pub type CampaignDatum {
+  /// The creator; signs `Close`.
+  owner: VerificationKeyHash,
+  /// The native token being distributed. Never ADA.
+  reward_token: (PolicyId, AssetName),
+  /// Root of the Merkle tree of `(index, beneficiary, amount)` leaves.
+  merkle_root: ByteArray,
+  /// Number of leaves (beneficiaries), `0 < total_leaves <= max_leaves`.
+  total_leaves: Int,
+  /// Bitmap of claimed indices, most significant bit first.
+  claimed: ByteArray,
+  /// Start of the linear vesting created by each claim (POSIX ms).
+  vesting_start: Int,
+  /// End of the linear vesting created by each claim (POSIX ms).
+  vesting_end: Int,
+  /// Last moment a claim is accepted (POSIX ms).
+  claim_deadline: Int,
+}
+\end{lstlisting}
+
+The datum stores the commitment to the list of beneficiaries, not the list
+itself: \code{merkle_root} is the 32-byte root of the tree described in
+Section~\ref{sec:onchain-merkle}, and \code{claimed} is a bitmap with one bit
+per leaf. The specification motivates the bitmap over a \code{List<Int>} of
+claimed indices: a list grows with every claim and must be traversed on each
+check, so with a few hundred users it would exceed the maximum transaction
+size or the execution budget and leave the tokens locked in the campaign. The
+bitmap has a fixed length of $\lceil N/8 \rceil$ bytes for
+$N = \mathtt{total\_leaves}$. The three times are POSIX milliseconds and are
+compared with the validity interval of each transaction.
+
+The redeemers and the beneficiary cap are defined in the same module
+(Listing~\ref{lst:redeemers}). \code{MintAction} is the redeemer of the
+\code{mint} handler and \code{SpendAction} that of the \code{spend} handler.
+
+\begin{lstlisting}[language=Aiken,
+  caption={Redeemers and the beneficiary cap (\filepath{on-chain/lib/epoch_drops/types.ak}).},
+  label={lst:redeemers}]
+/// Redeemer of the `mint` handler.
+pub type MintAction {
+  /// Create a campaign; `seed` is the one-shot UTxO spent by the transaction.
+  Create { seed: OutputReference }
+  /// Burn the campaign NFT (together with `Close`).
+  Burn
+}
+
+/// Redeemer of the `spend` handler.
+pub type SpendAction {
+  Claim {
+    index: Int,
+    beneficiary: VerificationKeyHash,
+    amount: Int,
+    proof: List<ByteArray>,
+  }
+  Close
+}
+
+/// Maximum number of beneficiaries per campaign (spec "MVP limit").
+pub const max_leaves: Int = 4096
+\end{lstlisting}
+
+On the chain these types are Plutus Data. The golden vectors in
+\filepath{spec/test-vectors.json} fix their encoding, which the off-chain
+encoders must reproduce: \code{CampaignDatum} is \code{Constr 0} over its
+eight fields in the order of Listing~\ref{lst:campaign-datum}, with the
+\code{reward_token} tuple encoded as a Data list \code{[policy, name]};
+\code{OutputReference} is \code{Constr 0 [transaction_id, output_index]}; and
+the constructor indices are \code{Create = 0}, \code{Burn = 1},
+\code{Claim = 0} and \code{Close = 1}.
+
+A \code{Claim} redeemer carries the whole leaf: its position \code{index},
+the beneficiary's 28-byte payment key hash, the allocated \code{amount} and
+the list of sibling hashes \code{proof}. None of these values is trusted on
+its own; they are only accepted if they hash to a leaf that the proof
+connects to \code{merkle_root}.
+
+% =====================================================================
+\subsection{Campaign NFT and its uniqueness}
+\label{sec:onchain-nft}
+
+Each campaign is identified by one NFT minted under the \code{campaign}
+policy. Since the policy ID is the hash of the validator, and the validator
+parameters (\code{platform}, \code{fee_bps}, \code{vesting_hash}) are the
+same for every campaign of a deployment, all campaigns share one policy ID
+and one payment credential. What distinguishes them is the asset name, which
+is derived from a one-shot seed UTxO (Listing~\ref{lst:nft-name}).
+
+\begin{lstlisting}[language=Aiken,
+  caption={Asset name of the campaign NFT (\filepath{on-chain/lib/epoch_drops/encoding.ak}).},
+  label={lst:nft-name}]
+/// Asset name of a campaign NFT, derived from the one-shot seed UTxO spent at
+/// creation: `blake2b_256(transaction_id ++ int_be(output_index, 2))`.
+pub fn nft_name(seed: OutputReference) -> AssetName {
+  blake2b_256(
+    bytearray.concat(
+      seed.transaction_id,
+      bytearray.from_int_big_endian(seed.output_index, 2),
+    ),
+  )
+}
+\end{lstlisting}
+
+The name is the \code{blake2b_256} hash of the 32-byte transaction ID of the
+seed followed by its output index as a 2-byte big-endian integer, so the name
+has 32 bytes. The golden vectors
+include the 2-byte maximum, \code{output_index = 65535}. Uniqueness follows
+from two checks of \code{validate_create} (Listing~\ref{lst:validate-create}):
+the minted token must carry exactly this name, and the seed must be one of
+the inputs of the transaction. A UTxO can be spent only once, so the same
+name can never be minted a second time, and at most one NFT exists per
+campaign (invariant~1 of the specification).
+
+% =====================================================================
+\subsection{Create}
+\label{sec:onchain-create}
+
+\code{Create} is a minting operation: the \code{mint} handler runs with the
+redeemer \code{Create { seed }} and calls \code{validate_create}
+(Listing~\ref{lst:validate-create}). No campaign script input exists yet, so
+the whole check is carried by the policy.
+
+\begin{lstlisting}[language=Aiken,
+  caption={Validation of \code{Create} (\filepath{on-chain/lib/epoch_drops/campaign.ak}).},
+  label={lst:validate-create}]
+/// `mint` — `Create { seed }`. `policy_id` is this script's hash, which is also
+/// the payment credential of every campaign address.
+pub fn validate_create(
+  platform: Address,
+  fee_bps: Int,
+  seed: OutputReference,
+  policy_id: PolicyId,
+  tx: Transaction,
+) -> Bool {
+  let Transaction { inputs, outputs, mint, validity_range, .. } = tx
+  let nft = encoding.nft_name(seed)
+  // Exactly one token of this policy, named after the seed (T2).
+  expect [Pair(minted_name, 1)] = mint
+    |> assets.tokens(policy_id)
+    |> dict.to_pairs()
+  expect minted_name == nft
+  // The seed is spent, so the NFT name can never be minted again.
+  expect list.any(inputs, fn(input) { input.output_reference == seed })
+  // Exactly one output at a campaign address (any stake credential).
+  expect [campaign_output] = list.filter(
+    outputs,
+    fn(output) { is_campaign_address(output, policy_id) },
+  )
+  expect InlineDatum(raw_datum) = campaign_output.datum
+  expect datum: CampaignDatum = raw_datum
+  let (reward_policy, reward_name) = datum.reward_token
+  let total = assets.quantity_of(
+    campaign_output.value,
+    reward_policy,
+    reward_name,
+  )
+  // The upper bound is finite and strictly before the claim deadline (T3, T14).
+  expect Finite(upper) = validity_range.upper_bound.bound_type
+  and {
+    upper < datum.claim_deadline,
+    datum_is_valid(datum, policy_id),
+    total > 0,
+    // Only ADA, the NFT and the reward token; no reference script (T13).
+    assets.quantity_of(campaign_output.value, policy_id, nft) == 1,
+    holds_only(campaign_output.value, [(policy_id, nft), datum.reward_token]),
+    campaign_output.reference_script == None,
+    // The fee is paid on top of `total` (T1).
+    pays_fee(outputs, platform, datum, fee_for(total, fee_bps)),
+  }
+}
+\end{lstlisting}
+
+The function performs the following checks, in order:
+
+\begin{enumerate}
+  \item \textbf{One token under the policy.} The pattern
+    \code{[Pair(minted_name, 1)]} matches only if the transaction mints
+    exactly one token under \code{policy_id} and mints or burns nothing else
+    under it. A single transaction therefore cannot create two campaigns,
+    which rules out two campaigns sharing one fee output (threat T2 of the
+    specification).
+  \item \textbf{Name and seed.} The minted name must equal
+    \code{nft_name(seed)} and the seed must be among the inputs
+    (Section~\ref{sec:onchain-nft}).
+  \item \textbf{One campaign output.} Exactly one output may sit at a
+    campaign address, recognised by \code{is_campaign_address}
+    (Listing~\ref{lst:create-helpers}) through its payment credential
+    \code{Script(policy_id)}; its stake credential is free. That output must
+    carry an inline datum that deserialises as a \code{CampaignDatum}.
+  \item \textbf{Deposit.} \code{total} is defined as the quantity of the
+    reward token actually held by the campaign output and must be positive.
+    The validator cannot see the CSV, so it cannot check that the
+    allocations add up to \code{total}; the off-chain code checks it before
+    building the transaction (Section~\ref{sec:offchain}).
+  \item \textbf{Validity interval.} The upper bound of the validity interval
+    must be \code{Finite} and strictly less than the deadline
+    \code{claim_deadline} (Section~\ref{sec:onchain-time}).
+  \item \textbf{Initial datum.} \code{datum_is_valid}
+    (Listing~\ref{lst:create-helpers}) checks the fields that later checks
+    rely on.
+  \item \textbf{Clean value.} The output must hold exactly one NFT and, by
+    \code{holds_only}, nothing but ADA, the NFT and the reward token. It must
+    not carry a reference script.
+  \item \textbf{Fee.} Some output must pay at least
+    \code{fee_for(total, fee_bps)} reward tokens to \code{platform}
+    (Section~\ref{sec:onchain-fee}).
+\end{enumerate}
+
+The datum checks and the address and value helpers are shown in
+Listing~\ref{lst:create-helpers}.
+
+\begin{lstlisting}[language=Aiken,
+  caption={Initial datum and output checks of \code{Create} (\filepath{on-chain/lib/epoch_drops/campaign.ak}).},
+  label={lst:create-helpers}]
+/// Initial datum checks of `Create` (T3).
+fn datum_is_valid(datum: CampaignDatum, policy_id: PolicyId) -> Bool {
+  let (reward_policy, _) = datum.reward_token
+  and {
+    reward_policy != assets.ada_policy_id,
+    reward_policy != policy_id,
+    bytearray.length(datum.merkle_root) == 32,
+    datum.total_leaves > 0,
+    datum.total_leaves <= max_leaves,
+    datum.claimed == bytearray.replicate(( datum.total_leaves + 7 ) / 8, 0),
+    datum.vesting_start < datum.vesting_end,
+  }
+}
+
+/// Whether `output` sits at a campaign address: payment credential
+/// `Script(policy_id)`, any stake credential.
+pub fn is_campaign_address(output: Output, policy_id: PolicyId) -> Bool {
+  output.address.payment_credential == Script(policy_id)
+}
+
+/// Whether `value` holds nothing but ADA and the listed `(policy, name)`
+/// assets.
+pub fn holds_only(value: Assets, allowed: List<(PolicyId, ByteArray)>) -> Bool {
+  list.all(
+    assets.flatten(value),
+    fn(entry) {
+      let (policy, name, _) = entry
+      policy == assets.ada_policy_id || list.has(allowed, (policy, name))
+    },
+  )
+}
+\end{lstlisting}
+
+\code{datum_is_valid} rejects ADA and the campaign's own policy as the reward
+token, requires a 32-byte root and $0 < N \le 4096$, and requires
+\code{claimed} to be exactly $\lfloor (N+7)/8 \rfloor = \lceil N/8 \rceil$
+zero bytes, so every campaign starts with no leaf claimed and a bitmap of the
+right size. It also requires \code{vesting_start < vesting_end}, which every
+vesting UTxO inherits (Section~\ref{sec:onchain-vesting}). Two things are not
+checked at \code{Create}. The \code{owner} field is not compared with the
+signers of the transaction; it is the key the creator chooses to authorise
+\code{Close}. And no order is imposed between \code{claim_deadline} and the
+vesting window.
+
+\subsubsection{Fee enforcement}
+\label{sec:onchain-fee}
+
+The fee is part of the validity of \code{Create}, not an off-chain
+convention: a campaign that does not pay it cannot be minted. The amount is
+computed by \code{fee_for} and the payment is found by \code{pays_fee}
+(Listing~\ref{lst:fee}).
+
+\begin{lstlisting}[language=Aiken,
+  caption={Fee computation and payment check (\filepath{on-chain/lib/epoch_drops/campaign.ak}).},
+  label={lst:fee}]
+/// Fee owed to the platform for a campaign locking `total` reward tokens:
+/// `ceil(total * fee_bps / 10000)`.
+pub fn fee_for(total: Int, fee_bps: Int) -> Int {
+  ( total * fee_bps + 9999 ) / 10000
+}
+// ...
+/// Whether some output pays at least `fee` of the reward token to `platform`.
+fn pays_fee(
+  outputs: List<Output>,
+  platform: Address,
+  datum: CampaignDatum,
+  fee: Int,
+) -> Bool {
+  let (reward_policy, reward_name) = datum.reward_token
+  list.any(
+    outputs,
+    fn(output) {
+      output.address == platform && assets.quantity_of(
+        output.value,
+        reward_policy,
+        reward_name,
+      ) >= fee
+    },
+  )
+}
+\end{lstlisting}
+
+For a deposit of $\mathit{total}$ reward tokens and the deployed parameter
+$\mathit{fee\_bps} = 50$, the minimum fee is
+\begin{equation}
+  \label{eq:fee}
+  \mathit{fee}(\mathit{total})
+    = \left\lfloor \frac{\mathit{total}\cdot \mathit{fee\_bps} + 9999}{10000} \right\rfloor
+    = \left\lceil \frac{\mathit{total}\cdot \mathit{fee\_bps}}{10000} \right\rceil
+    = \left\lceil \frac{\mathit{total}}{200} \right\rceil ,
+\end{equation}
+where the first form is the integer division of \code{fee_for} (both operands
+are non-negative) and the second is the rounding it implements. The fee is
+0.5\% of the deposit rounded up to the next indivisible unit of the reward
+token, so a campaign can never round its fee down to zero. Some values:
+$\mathit{fee}(1) = 1$, $\mathit{fee}(1001) = \lfloor 60049/10000 \rfloor = 6$
+($\lceil 5.005 \rceil$), and
+$\mathit{fee}(1\,000\,000) = \lfloor 50\,009\,999/10000 \rfloor = 5000$.
+The off-chain function \code{campaignFee} in
+\filepath{off-chain/src/tx/campaign.ts} computes the same expression on
+\code{bigint} values.
+
+Three properties of \code{pays_fee} matter. First, the fee is paid in the
+reward token, not in ADA. Second, it is paid \emph{on top of} \code{total}:
+\code{total} is measured on the campaign output, and the fee must appear in a
+different output at \code{platform}, so the creator spends
+$\mathit{total} + \mathit{fee}(\mathit{total})$ reward tokens. Third, the
+address comparison is on the full \code{platform} address, which is a
+parameter of the script; changing the platform address changes the script
+hash, the policy ID and the campaign address. The check accepts more than
+the minimum (\code{>= fee}). The rule that only one token is minted per
+transaction ensures that one fee output cannot back two campaigns
+(invariant~2 of the specification).
+
+% =====================================================================
+\subsection{Merkle tree and claim bitmap}
+\label{sec:onchain-merkle}
+
+The list of beneficiaries is committed to as a binary Merkle tree whose
+format is fixed byte for byte in the specification and implemented
+identically in Aiken and TypeScript. Listing~\ref{lst:merkle} shows the
+on-chain side.
+
+\begin{lstlisting}[language=Aiken,
+  caption={Merkle hashing, proof folding and tree depth (\filepath{on-chain/lib/epoch_drops/encoding.ak}).},
+  label={lst:merkle}]
+/// Hash of a Merkle leaf:
+/// `blake2b_256(0x00 ++ int_be(index, 4) ++ beneficiary ++ int_be(amount, 16))`.
+/// The `0x00` prefix keeps leaf hashes apart from node hashes.
+pub fn leaf_hash(index: Int, beneficiary: ByteArray, amount: Int) -> ByteArray {
+  blake2b_256(
+    bytearray.concat(
+      #"00",
+      bytearray.concat(
+        bytearray.from_int_big_endian(index, 4),
+        bytearray.concat(beneficiary, bytearray.from_int_big_endian(amount, 16)),
+      ),
+    ),
+  )
+}
+
+/// Hash of an inner Merkle node: `blake2b_256(0x01 ++ left ++ right)`.
+pub fn node_hash(left: ByteArray, right: ByteArray) -> ByteArray {
+  blake2b_256(bytearray.concat(#"01", bytearray.concat(left, right)))
+}
+
+/// Root reached by folding `proof` (siblings from the leaf level up) onto
+/// `leaf`. At each level the bit of `index` says whether the current node is
+/// the left (`0`) or the right (`1`) child.
+pub fn root_from_proof(
+  index: Int,
+  leaf: ByteArray,
+  proof: List<ByteArray>,
+) -> ByteArray {
+  when proof is {
+    [] -> leaf
+    [sibling, ..rest] -> {
+      let parent = if index % 2 == 0 {
+        node_hash(leaf, sibling)
+      } else {
+        node_hash(sibling, leaf)
+      }
+      root_from_proof(index / 2, parent, rest)
+    }
+  }
+}
+
+/// Number of levels above the leaves, `ceil(log2(total_leaves))`, which is the
+/// exact length of every proof. Each level halves the node count, rounding up
+/// because the last node of an odd level is duplicated.
+pub fn tree_depth(total_leaves: Int) -> Int {
+  if total_leaves <= 1 {
+    0
+  } else {
+    1 + tree_depth(( total_leaves + 1 ) / 2)
+  }
+}
+\end{lstlisting}
+
+\paragraph{Leaf encoding.} A leaf is the \code{blake2b_256} hash of a
+49-byte preimage: the prefix byte \code{0x00}, the index as a 4-byte unsigned
+big-endian integer, the 28-byte payment key hash of the beneficiary, and the
+amount as a 16-byte unsigned big-endian integer
+(Figure~\ref{fig:onchain-merkle}b). Fixed-width integers are used instead of
+CBOR because they are simple to reproduce in TypeScript with
+\code{@noble/hashes}. The leaf commits to its own index, so the same
+beneficiary and amount at another position produce a different hash.
+
+\paragraph{Node encoding.} An inner node is
+$\mathrm{blake2b\_256}(\mathtt{0x01} \,\|\, \mathit{left} \,\|\, \mathit{right})$.
+The distinct prefixes \code{0x00} and \code{0x01} separate the domain of
+leaves from that of nodes, so a 64-byte node preimage can never be presented
+as a leaf; the specification adopts them to prevent second-preimage attacks.
+
+\paragraph{Tree shape.} Leaves are placed in index order. When a level has
+an odd number of nodes, the last one is paired with itself. Each level
+therefore halves the node count rounding up, and \code{tree_depth} returns
+$\lceil \log_2 N \rceil$: zero for $N = 1$, where the root is the leaf hash
+itself, and 12 for $N = 4096$.
+
+\paragraph{Proof verification.} A proof is the list of sibling hashes from
+the leaf level up, without direction flags. \code{root_from_proof} recovers
+the direction at level $k$ from bit $k$ of \code{index}: an even index means
+that the current node is the left child, an odd one that it is the right
+child. The index is then halved for the next level. Figure~\ref{fig:onchain-merkle}a
+shows the five-leaf golden tree \code{n5} of
+\filepath{spec/test-vectors.json} and the proof of index~2
+($2 = \mathtt{010}_2$): the leaf is combined first as a left child, then as a
+right child, then as a left child, and the result equals the stored root.
+
+\begin{figure}[ht]
+  \centering
+  \input{figures/onchain-merkle}
+  \caption{Merkle proof verification and claim bitmap. (a)~The golden tree
+    \code{n5} ($N=5$) of \filepath{spec/test-vectors.json}; each hash is
+    shown by its first four bytes. Filled nodes are the path recomputed by
+    \code{root_from_proof} for index~2; nodes with a heavy border are the
+    three siblings $\pi_1,\pi_2,\pi_3$ that form the proof. Dashed edges are
+    the duplication of the last node of an odd level. (b)~The 49-byte
+    preimage of the leaf of index~2 in that tree (beneficiary \code{a2}
+    repeated 28 times, amount $3000 = \mathtt{0xbb8}$). (c)~The one-byte
+    \code{claimed} bitmap of a five-leaf campaign; bits 5--7 (grey) do not
+    correspond to any leaf. The state before the claim is illustrative.
+    Derived from \filepath{on-chain/lib/epoch_drops/encoding.ak}.}
+  \label{fig:onchain-merkle}
+\end{figure}
+
+\paragraph{Alias positions.} The duplication rule creates positions at or
+beyond $N$ that reach the root through a duplicated sibling: with $N = 5$,
+position 5 has leaf 4 as its sibling, so the hash of leaf 4 with the proof of
+leaf 4 also reaches the root when folded from index 5. Two independent rules
+prevent a second payment through such an alias. The leaf hash commits to its
+index, so a leaf for index 5 with the beneficiary and amount of leaf 4 has a
+different hash (the golden vector \code{alias_leaf} records it), and
+\code{validate_claim} rejects any \code{index} outside
+$0 \le \mathit{index} < N$ (Listing~\ref{lst:validate-claim}).
+
+\subsubsection{Claim bitmap}
+\label{sec:onchain-bitmap}
+
+The \code{claimed} field records which leaves have been paid. Bit~$i$ lives
+in byte $\lfloor i/8 \rfloor$, counted from the start of the byte array,
+under the mask $\mathtt{0x80} \gg (i \bmod 8)$; this is the most significant
+bit first layout read by \code{bytearray.test_bit} in the pinned Aiken
+standard library v4.0.0. Index 0 is mask \code{0x80} of byte~0, index 7 mask
+\code{0x01} of byte~0, index 8 mask \code{0x80} of byte~1, and index 4095
+mask \code{0x01} of byte~511; these four cases are golden vectors. The two
+operations are shown in Listing~\ref{lst:bitmap}.
+
+\begin{lstlisting}[language=Aiken,
+  caption={Reading and setting a bit of the claim bitmap (\filepath{on-chain/lib/epoch_drops/encoding.ak}).},
+  label={lst:bitmap}]
+/// Whether index `i` is marked as claimed. Bit `i` lives in byte `i / 8` under
+/// the mask `0x80 >> (i % 8)` (most significant bit first), which is the
+/// layout of the stdlib's `test_bit`.
+pub fn is_claimed(bitmap: ByteArray, i: Int) -> Bool {
+  bytearray.test_bit(bitmap, i)
+}
+
+/// Marks index `i` as claimed. Fails if it is already set, so a caller cannot
+/// silently "set" a bit twice.
+pub fn set_claimed(bitmap: ByteArray, i: Int) -> ByteArray {
+  expect !is_claimed(bitmap, i)
+  let byte_index = i / 8
+  let byte = bytearray.at(bitmap, byte_index)
+  bytearray.concat(
+    bytearray.take(bitmap, byte_index),
+    bytearray.push(
+      bytearray.drop(bitmap, byte_index + 1),
+      byte + math.pow2(7 - i % 8),
+    ),
+  )
+}
+\end{lstlisting}
+
+The standard library has no \code{set_bit}, so \code{set_claimed} rebuilds
+the array: the bytes before $\lfloor i/8 \rfloor$, the modified byte, and the
+bytes after it. The new byte is computed as
+$\mathit{byte} + 2^{7 - (i \bmod 8)}$, an addition rather than a bitwise OR,
+which is correct only because the bit is known to be zero; the
+\code{expect} on the first line guarantees it and makes the function fail on
+a bit that is already set. The native Plutus V3 builtins \code{readBit} and
+\code{writeBits} are not used, because they index bits from the last byte
+and the standard library does not expose them. The length of the bitmap never
+changes, so the datum has the same size after every claim; with
+$N = 4096$ the bitmap is 512 bytes.
+
+Double claims are prevented at two levels. The predicate
+\code{validate_claim} requires that \code{is_claimed} returns
+\code{False} for \code{index}, and the continuation datum that it expects is
+built with \code{set_claimed}, which itself fails on a set bit.
+A claim flips exactly one bit from 0 to 1 and no rule clears a bit, so once
+index~$i$ has been claimed every later \code{Claim} of $i$ fails
+(invariant~4 of the specification).
+
+% =====================================================================
+\subsection{Claim}
+\label{sec:onchain-claim}
+
+\code{Claim} spends the campaign UTxO with the redeemer
+\code{Claim { index, beneficiary, amount, proof }} and is validated by
+\code{validate_claim} (Listing~\ref{lst:validate-claim}). The validator
+receives the datum of the spent UTxO and its output reference
+\code{own_ref}.
+
+\begin{lstlisting}[language=Aiken,
+  caption={Validation of \code{Claim} (\filepath{on-chain/lib/epoch_drops/campaign.ak}).},
+  label={lst:validate-claim}]
+/// `spend` — `Claim { index, beneficiary, amount, proof }`. `datum` is the
+/// datum of the spent campaign UTxO `own_ref`.
+pub fn validate_claim(
+  vesting_hash: ScriptHash,
+  datum: CampaignDatum,
+  index: Int,
+  beneficiary: VerificationKeyHash,
+  amount: Int,
+  proof: List<ByteArray>,
+  own_ref: OutputReference,
+  tx: Transaction,
+) -> Bool {
+  let Transaction { inputs, outputs, validity_range, .. } = tx
+  expect Some(own_input) = transaction.find_input(inputs, own_ref)
+  let own_address = own_input.output.address
+  // Exactly one campaign input (T8).
+  expect [_] = list.filter(
+    inputs,
+    fn(input) {
+      input.output.address.payment_credential == own_address.payment_credential
+    },
+  )
+  let (reward_policy, reward_name) = datum.reward_token
+  // The upper bound is finite and not after the claim deadline (T9, T14).
+  expect Finite(upper) = validity_range.upper_bound.bound_type
+  and {
+    upper <= datum.claim_deadline,
+    // The leaf exists, is unclaimed and is proven against the root (T4, T5,
+    // T6).
+    index >= 0,
+    index < datum.total_leaves,
+    !encoding.is_claimed(datum.claimed, index),
+    amount > 0,
+    list.length(proof) == encoding.tree_depth(datum.total_leaves),
+    encoding.root_from_proof(
+      index,
+      encoding.leaf_hash(index, beneficiary, amount),
+      proof,
+    ) == datum.merkle_root,
+    pays_continuation(
+      outputs,
+      own_input.output,
+      CampaignDatum {
+        ..datum,
+        claimed: encoding.set_claimed(datum.claimed, index),
+      },
+      assets.from_asset(reward_policy, reward_name, amount),
+    ),
+    pays_vesting(
+      outputs,
+      vesting_hash,
+      encoding.claim_vesting_datum(
+        beneficiary,
+        reward_policy,
+        reward_name,
+        amount,
+        datum.vesting_start,
+        datum.vesting_end,
+      ),
+      assets.from_asset(reward_policy, reward_name, amount),
+    ),
+  }
+}
+\end{lstlisting}
+
+The rules are evaluated as follows:
+
+\begin{enumerate}
+  \item \textbf{One campaign input.} The spent input is located by
+    \code{own_ref}, and the transaction may contain no other input with the
+    same payment credential. Without this rule, two claims could be
+    satisfied by one vesting output, because \code{pays_vesting} only asks
+    that \emph{some} output matches (double satisfaction, threat T8).
+  \item \textbf{Deadline.} The upper bound of the validity interval must be
+    \code{Finite} and not later than \code{claim_deadline}.
+  \item \textbf{Leaf position.} $0 \le \mathit{index} < N$ and bit
+    \code{index} of \code{claimed} is zero
+    (Section~\ref{sec:onchain-bitmap}).
+  \item \textbf{Positive amount.} \code{amount > 0}; a zero amount would only
+    create a vesting UTxO holding a zero-value asset.
+  \item \textbf{Proof length.} The proof has exactly
+    \code{tree_depth(total_leaves)} $= \lceil \log_2 N \rceil$ siblings.
+    A shorter or longer proof is rejected before it is folded.
+  \item \textbf{Merkle proof.} Folding \code{proof} onto
+    \code{leaf_hash(index, beneficiary, amount)} must yield
+    \code{merkle_root}. Because \code{amount} and \code{beneficiary} are part
+    of the leaf, a claimant cannot raise the amount or redirect the tokens
+    without invalidating the proof.
+  \item \textbf{Continuation.} The campaign must continue with
+    \code{amount} reward tokens less and bit \code{index} set
+    (Section~\ref{sec:onchain-continuity}).
+  \item \textbf{Vesting output.} Exactly \code{amount} reward tokens must be
+    locked in a vesting UTxO with the datum computed from the leaf and the
+    campaign schedule (Section~\ref{sec:onchain-vesting}).
+\end{enumerate}
+
+No rule involves the signers of the transaction: the beneficiary does not
+need to sign, and anyone may submit a claim on their behalf (Decision~2 of
+the specification). This is safe because the destination of the tokens is
+fully determined by the leaf. The submitter pays the transaction fee and the
+minimum ADA of the vesting output. Figure~\ref{fig:onchain-claim-tx} shows
+the resulting transaction.
+
+\begin{figure}[ht]
+  \centering
+  \input{figures/onchain-claim-tx}
+  \caption{Structure of a \code{Claim} transaction. Accent boxes are UTxOs
+    held by scripts: the campaign UTxO and its continuation at the campaign
+    address $A$, and the new UTxO at the contracts-library linear vesting
+    script. The last line of each script output names the predicate of
+    \filepath{on-chain/lib/epoch_drops/campaign.ak} that requires it. $v$, $T$ and $b$ are the ADA, reward tokens and bitmap of
+    the spent campaign UTxO. Schematic; derived from
+    \filepath{spec/epoch-drop.md} (Transactions, Claim) and the listed
+    predicates.}
+  \label{fig:onchain-claim-tx}
+\end{figure}
+
+\subsubsection{The vesting output}
+\label{sec:onchain-vesting}
+
+Claimed tokens never reach a wallet. They are locked in a UTxO of the
+contracts-library linear vesting validator, whose script hash is the
+\code{vesting_hash} parameter of the \code{campaign} validator. With the
+pinned contracts-library v0.2.0, according to the specification, the hash
+taken from the library's \filepath{plutus.json} is
+\begin{center}
+  \code{22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1}.
+\end{center}
+The
+datum that the vesting UTxO must carry is computed by
+\code{claim_vesting_datum} (Listing~\ref{lst:vesting-datum}) with the
+library's own \code{VestingDatum} type, imported from
+\code{contracts_library/vesting/types}.
+
+\begin{lstlisting}[language=Aiken,
+  caption={The \code{VestingDatum} required by a claim (\filepath{on-chain/lib/epoch_drops/encoding.ak}).},
+  label={lst:vesting-datum}]
+/// Delay between the end of the vesting schedule and the moment its `locker`
+/// may cancel it: 30 days, in POSIX milliseconds (spec Decision 1).
+pub const recovery_delay: Int = 2_592_000_000
+// ...
+/// The exact `VestingDatum` a claim must create (spec "spend — Claim"): the
+/// leaf's beneficiary is both beneficiary and locker, one vested asset, and
+/// recovery 30 days after the end of the schedule.
+pub fn claim_vesting_datum(
+  beneficiary: ByteArray,
+  policy: PolicyId,
+  name: AssetName,
+  amount: Int,
+  vesting_start: Int,
+  vesting_end: Int,
+) -> VestingDatum {
+  VestingDatum {
+    beneficiary: VerificationKey(beneficiary),
+    locker: VerificationKey(beneficiary),
+    vesting: [VestedAsset { policy, name, total: amount }],
+    start_time: vesting_start,
+    end_time: vesting_end,
+    recovery_time: vesting_end + recovery_delay,
+  }
+}
+\end{lstlisting}
+
+The beneficiary of the leaf is both the \code{beneficiary} and the
+\code{locker} of the vesting position, as a \code{VerificationKey}
+credential built from the 28-byte key hash. The schedule is the one fixed in
+the campaign datum, and \code{recovery_time} is \code{vesting_end} plus
+$30 \times 86\,400\,000 = 2\,592\,000\,000$ milliseconds. Hence every vesting
+UTxO has a well-formed schedule, $\mathit{start} < \mathit{end} <
+\mathit{recovery}$: the first inequality comes from \code{datum_is_valid} at
+\code{Create}, the second from the positive delay. A malformed schedule
+would make the UTxO impossible to claim or cancel under the library's rules.
+Since the locker is the beneficiary, the library's \code{Cancel} path, which
+opens only after \code{recovery_time}, gives nobody else any power over the
+tokens (Section~\ref{sec:time-parameters}). \code{pays_vesting}
+(Listing~\ref{lst:pays-vesting}) then requires the output.
+
+\begin{lstlisting}[language=Aiken,
+  caption={Vesting output check (\filepath{on-chain/lib/epoch_drops/campaign.ak}).},
+  label={lst:pays-vesting}]
+/// Some output at `Script(vesting_hash)` with no stake credential, holding only
+/// ADA and `vested`, with exactly `vesting` as its inline datum and no
+/// reference script (T7, T13, T15, T16).
+fn pays_vesting(
+  outputs: List<Output>,
+  vesting_hash: ScriptHash,
+  vesting: VestingDatum,
+  vested: Assets,
+) -> Bool {
+  let vesting_address = address.from_script(vesting_hash)
+  let expected_datum: Data = vesting
+  list.any(
+    outputs,
+    fn(output) {
+      and {
+        output.address == vesting_address,
+        assets.without_lovelace(output.value) == vested,
+        output.datum == InlineDatum(expected_datum),
+        output.reference_script == None,
+      }
+    },
+  )
+}
+\end{lstlisting}
+
+\code{address.from_script} builds an address with no stake credential, and
+the comparison is on the full address, so a submitter cannot attach their own
+stake key to the vesting output and collect the staking rewards of its ADA
+(threat T15). The non-ADA value must equal exactly \code{amount} of the
+reward token, with no other native token. The datum must be inline, which the
+library's validator requires to spend the UTxO later, and equal as Plutus
+Data to the expected \code{VestingDatum}; the golden vectors fix its CBOR so
+that the off-chain encoder of \code{@contracts-library/meshjs} produces the
+same bytes. Withdrawals from the vesting UTxO are outside this validator:
+they are governed by the library's validator and built with its
+\code{claimParts} builder (Section~\ref{sec:offchain}).
+
+% =====================================================================
+\subsection{Continuity of the campaign UTxO}
+\label{sec:onchain-continuity}
+
+Between \code{Create} and \code{Close} the campaign is always one UTxO
+holding the NFT. Every \code{Claim} consumes it and must recreate it, and
+\code{pays_continuation} (Listing~\ref{lst:continuation}) defines what the
+recreated UTxO may differ in.
+
+\begin{lstlisting}[language=Aiken,
+  caption={Campaign continuation check (\filepath{on-chain/lib/epoch_drops/campaign.ak}).},
+  label={lst:continuation}]
+/// Exactly one output at the spent input's full address holding the input's
+/// native tokens minus `claimed` and at least its ADA, with `next` as its
+/// inline datum and no reference script (T11, T12, T13, T15).
+fn pays_continuation(
+  outputs: List<Output>,
+  spent: Output,
+  next: CampaignDatum,
+  claimed: Assets,
+) -> Bool {
+  expect [continuation] = list.filter(
+    outputs,
+    fn(output) { output.address == spent.address },
+  )
+  expect InlineDatum(raw_datum) = continuation.datum
+  let expected_datum: Data = next
+  and {
+    assets.without_lovelace(continuation.value) == assets.without_lovelace(
+      assets.merge(spent.value, assets.negate(claimed)),
+    ),
+    assets.lovelace_of(continuation.value) >= assets.lovelace_of(spent.value),
+    raw_datum == expected_datum,
+    continuation.reference_script == None,
+  }
+}
+\end{lstlisting}
+
+The continuation is identified by the \emph{full} address of the spent UTxO,
+payment and stake credential, and exactly one output may have that address.
+The submitter of a claim therefore cannot move the campaign to an address
+that carries their own stake key. Its native tokens must equal those of the
+spent UTxO minus exactly \code{amount} of the reward token: the NFT stays,
+no token is added and no other token is removed. Its ADA may stay the same
+or grow, but never decrease. Its inline datum must be equal, as Plutus Data,
+to \code{CampaignDatum { ..datum, claimed: set_claimed(datum.claimed, index) }};
+since the record update changes only \code{claimed}, the other seven fields
+cannot be modified by a claim. No reference script may be attached.
+
+Together with the checks of \code{Create}, these rules yield the invariants
+of the campaign state shown in Figure~\ref{fig:onchain-states}: the NFT stays
+at the same full address until \code{Close} burns it; \code{owner},
+\code{reward_token}, \code{merkle_root}, \code{total_leaves},
+\code{vesting_start}, \code{vesting_end} and \code{claim_deadline} never
+change after \code{Create}; the datum and the native-token value never grow,
+because the bitmap has a fixed length and foreign tokens and reference
+scripts are rejected; and reward tokens leave the campaign only in the exact
+amount of a proven leaf or through \code{Close}.
+
+\begin{figure}[ht]
+  \centering
+  \input{figures/onchain-states}
+  \caption{Campaign UTxO across \code{Create}, \code{Claim} and \code{Close}.
+    (a)~States and transitions; $b_k$ and $T_k$ are the bitmap and the
+    reward tokens after $k$ claims, and the loop is the continuation output
+    required by \code{pays_continuation}. (b)~Where the relevant bound of
+    the validity interval of each transaction may lie relative to
+    $d =$ \code{claim_deadline}: a filled dot includes $d$, an open dot
+    excludes it. Schematic; the time axis is not to scale. Derived from
+    \filepath{on-chain/lib/epoch_drops/campaign.ak} and
+    \filepath{on-chain/lib/epoch_drops/close.ak}.}
+  \label{fig:onchain-states}
+\end{figure}
+
+% =====================================================================
+\subsection{Close and Burn}
+\label{sec:onchain-close}
+
+After the claim deadline the owner recovers the reward tokens that were not
+claimed. A \code{Close} transaction spends the campaign UTxO with the
+\code{spend} redeemer \code{Close} and burns the NFT with the \code{mint}
+redeemer \code{Burn}, so both handlers of the validator run in the same
+transaction. The spend side is \code{validate_close}
+(Listing~\ref{lst:validate-close}).
+
+\begin{lstlisting}[language=Aiken,
+  caption={Validation of \code{Close} (\filepath{on-chain/lib/epoch_drops/close.ak}).},
+  label={lst:validate-close}]
+/// `spend` — `Close`. The NFT policy id is the campaign script hash, read from
+/// the payment credential of the spent campaign input.
+pub fn validate_close(
+  datum: CampaignDatum,
+  own_ref: OutputReference,
+  tx: Transaction,
+) -> Bool {
+  let Transaction { inputs, mint, extra_signatories, validity_range, .. } = tx
+  expect Some(own_input) = list.find(
+    inputs,
+    fn(input) { input.output_reference == own_ref },
+  )
+  expect Script(policy_id) = own_input.output.address.payment_credential
+  // The campaign NFT held by the spent input.
+  expect [Pair(nft, 1)] = own_input.output.value
+    |> assets.tokens(policy_id)
+    |> dict.to_pairs()
+  // The lower bound is finite and strictly after the claim deadline (T10, T14).
+  expect Finite(lower) = validity_range.lower_bound.bound_type
+  and {
+    // Signed by the owner (T10).
+    list.has(extra_signatories, datum.owner),
+    lower > datum.claim_deadline,
+    // Exactly this campaign's NFT is burned, nothing else under the policy.
+    dict.to_pairs(assets.tokens(mint, policy_id)) == [Pair(nft, -1)],
+  }
+}
+\end{lstlisting}
+
+The \code{spend} handler has no parameter that names its own policy, so
+\code{validate_close} reads it from the payment credential of the spent
+input, which equals the policy ID by construction
+(Section~\ref{sec:arch-onchain}). It then reads the campaign's NFT from the
+input value: exactly one token under the policy, with quantity one. The
+transaction must be signed by \code{owner}, its validity interval must have
+a \code{Finite} lower bound strictly greater than \code{claim_deadline}, and
+the mint field must burn exactly that NFT and nothing else under the policy.
+The outputs are not constrained: the unclaimed reward tokens and the ADA go
+wherever the owner decides. The UTxO spent by \code{Close} must be a real
+campaign UTxO, since a UTxO without the NFT fails the pattern on its value;
+outputs sent to the campaign address without the NFT (Section~\ref{sec:assets})
+can therefore not be spent through \code{Close}.
+
+The mint side is \code{validate_burn} (Listing~\ref{lst:validate-burn}).
+
+\begin{lstlisting}[language=Aiken,
+  caption={Validation of \code{Burn} (\filepath{on-chain/lib/epoch_drops/campaign.ak}).},
+  label={lst:validate-burn}]
+/// `mint` — `Burn`: exactly `-1` of this policy and nothing else under it.
+pub fn validate_burn(policy_id: PolicyId, tx: Transaction) -> Bool {
+  when tx.mint |> assets.tokens(policy_id) |> dict.to_pairs() is {
+    [Pair(_, -1)] -> True
+    _ -> False
+  }
+}
+\end{lstlisting}
+
+\code{validate_burn} accepts any transaction that burns exactly one token of
+the policy and mints nothing else under it. It does not check the time or the
+signer itself: a token can only be burned by a transaction that also spends
+the UTxO holding it, and the only UTxO that holds a campaign NFT is the
+campaign UTxO, whose \code{spend} handler accepts only a \code{Claim}, which
+requires the NFT in the continuation, or a \code{Close}, which applies the
+owner and deadline checks above. Burning the NFT ends the campaign: no UTxO
+with the NFT remains, so no further \code{Claim} can be built.
+
+% =====================================================================
+\subsection{Time conditions}
+\label{sec:onchain-time}
+
+All three transactions compare the validity interval of the transaction with
+the single instant \code{claim_deadline} of the datum, and each requires the
+compared bound to be \code{Finite}. A validator only sees the interval in
+which the transaction may be included in a block, not the inclusion time
+itself. An unbounded interval would make every time comparison
+meaningless, so the pattern \code{expect Finite(...)} fails on an open bound
+(threat T14). Table~\ref{tab:onchain-time} summarises the conditions, and
+Figure~\ref{fig:onchain-states}b draws them on a time axis.
+
+\begin{table}[H]
+  \centering
+  \caption{Time conditions of the protocol transactions (from
+    \filepath{on-chain/lib/epoch_drops/campaign.ak} and
+    \filepath{on-chain/lib/epoch_drops/close.ak}).}
+  \label{tab:onchain-time}
+  \small
+  \begin{tabularx}{\textwidth}{@{}llX@{}}
+    \toprule
+    Transaction & Condition & Consequence \\
+    \midrule
+    \code{Create} & upper bound \code{Finite}, \code{upper < claim_deadline}
+      & A campaign cannot be created with a deadline that has already
+        passed. \\
+    \code{Claim}  & upper bound \code{Finite}, \code{upper <= claim_deadline}
+      & The transaction can only be included up to the deadline; a claim
+        valid until exactly the deadline is accepted. \\
+    \code{Close}  & lower bound \code{Finite}, \code{lower > claim_deadline}
+      & The transaction can only be included strictly after the
+        deadline. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+The \code{Claim} and \code{Close} conditions are disjoint: a transaction
+included at time $t$ satisfies $t \le \mathit{upper}$ and
+$t \ge \mathit{lower}$, so a valid claim is included no later than the
+deadline and a valid close strictly after it. The owner therefore cannot
+recover tokens while claims are still open, and no claim can be accepted once
+\code{Close} has become possible. The vesting times \code{vesting_start} and
+\code{vesting_end} are not compared with any validity interval by the
+\code{campaign} validator; they only enter the \code{VestingDatum}, where
+the contracts-library validator applies them.
+
+% =====================================================================
+\subsection{Enforced invariants}
+\label{sec:onchain-invariants}
+
+The specification lists nine invariants. Table~\ref{tab:onchain-invariants}
+maps each of them to the on-chain checks described in this section. The
+threats that motivate them, and the tests that exercise each check, are
+discussed in Sections~\ref{sec:testing} and~\ref{sec:security}.
+
+\begin{table}[H]
+  \centering
+  \caption{Invariants of \filepath{spec/epoch-drop.md} and the checks that
+    enforce them.}
+  \label{tab:onchain-invariants}
+  \small
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Invariant & Enforced by \\
+    \midrule
+    1. Uniqueness & \code{validate_create}: one token minted, named
+      \code{nft_name(seed)}, seed spent. \\
+    2. Fee paid & \code{validate_create}: \code{pays_fee} with
+      \code{fee_for(total, fee_bps)}; one token per transaction. \\
+    3. Funds move only by Claim or Close & \code{pays_continuation} (value
+      minus exactly \code{amount}); \code{validate_close} (owner, after the
+      deadline). \\
+    4. Each leaf paid at most once & \code{is_claimed} and
+      \code{set_claimed}; $0 \le \mathit{index} < N$; leaf commits to its
+      index. \\
+    5. Immutable terms & \code{pays_continuation}: datum equal except
+      \code{claimed}, same full address. \\
+    6. Bounded state & \code{datum_is_valid} (bitmap length,
+      $N \le 4096$); \code{holds_only}; no reference scripts. \\
+    7. Vesting only & \code{pays_vesting} with
+      \code{claim_vesting_datum}, address without stake credential. \\
+    8. Bounded time & \code{expect Finite(...)} in \code{validate_create},
+      \code{validate_claim} and \code{validate_close}. \\
+    9. No permanent lock & \code{vesting_start < vesting_end} at
+      \code{Create}; \code{recovery_time = vesting_end + recovery_delay};
+      inline datum; \code{amount > 0}; no foreign tokens. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

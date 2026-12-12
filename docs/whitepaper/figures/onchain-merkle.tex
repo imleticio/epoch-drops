@@ -1,0 +1,120 @@
+% Merkle tree, proof verification and claim bitmap of a campaign.
+% Sources: on-chain/lib/epoch_drops/encoding.ak (leaf_hash, node_hash,
+% root_from_proof, tree_depth, set_claimed) and the golden tree `n5` of
+% spec/test-vectors.json (hashes shown as their first 4 bytes).
+\begin{tikzpicture}[x=1cm,y=1cm,
+    every node/.append style={font=\footnotesize},
+    hnode/.style={draw=black!75,line width=0.5pt,fill=white,align=center,
+      minimum width=1.55cm,minimum height=0.85cm,inner sep=2pt},
+    path/.style={hnode,fill=accent!18},
+    sib/.style={hnode,line width=1.2pt},
+    tag/.style={font=\scriptsize,inner sep=1pt},
+    edge/.style={line width=0.45pt,draw=black!60},
+    pathedge/.style={line width=1.0pt,draw=accent},
+    hx/.style={font=\scriptsize\ttfamily},
+    note/.style={font=\footnotesize,anchor=west,align=left,inner sep=1pt},
+    cell/.style={draw=black!75,line width=0.5pt,minimum height=0.6cm,
+      inner sep=1pt,anchor=south west},
+    panel/.style={font=\footnotesize\bfseries,anchor=west,inner sep=0pt}]
+
+  % ------------------------------------------------------------ (a) tree
+  \node[panel] at (-0.8,5.45) {(a) Merkle tree of the golden vector \texttt{n5} ($N=5$, depth 3), proof of index 2};
+
+  % Leaves (level 0).
+  \node[hnode] (L0) at (0,0)    {$L_0$\\[-1pt]{\scriptsize\ttfamily d70eb9a8}};
+  \node[hnode] (L1) at (1.85,0) {$L_1$\\[-1pt]{\scriptsize\ttfamily 56266329}};
+  \node[path]  (L2) at (3.7,0)  {$L_2$\\[-1pt]{\scriptsize\ttfamily c7a82167}};
+  \node[sib]   (L3) at (5.55,0) {$L_3$\\[-1pt]{\scriptsize\ttfamily 22015427}};
+  \node[hnode] (L4) at (7.4,0)  {$L_4$\\[-1pt]{\scriptsize\ttfamily 551e2726}};
+
+  % Level 1.
+  \node[sib]   (n01) at (0.925,1.5) {$n_{01}$\\[-1pt]{\scriptsize\ttfamily 3d6c143e}};
+  \node[path]  (n23) at (4.625,1.5) {$n_{23}$\\[-1pt]{\scriptsize\ttfamily 37dd51b4}};
+  \node[hnode] (n44) at (7.4,1.5)   {$n_{44}$\\[-1pt]{\scriptsize\ttfamily 3444c27d}};
+
+  % Level 2.
+  \node[path] (n0123) at (2.775,3.0) {$n_{0123}$\\[-1pt]{\scriptsize\ttfamily 8f30f1e4}};
+  \node[sib]  (n4444) at (7.4,3.0)   {$n_{4444}$\\[-1pt]{\scriptsize\ttfamily 2377f907}};
+
+  % Root.
+  \node[path] (root) at (5.0875,4.5) {\texttt{merkle\_root}\\[-1pt]{\scriptsize\ttfamily be2955d6}};
+
+  % Edges (child to parent).
+  \draw[edge] (L0.north) -- (n01.south);
+  \draw[edge] (L1.north) -- (n01.south);
+  \draw[pathedge] (L2.north) -- (n23.south);
+  \draw[edge] (L3.north) -- (n23.south);
+  \draw[edge] ([xshift=-3mm]L4.north) -- ([xshift=-3mm]n44.south);
+  \draw[edge,dashed] ([xshift=3mm]L4.north) -- ([xshift=3mm]n44.south)
+    node[tag,midway,right=1pt]{dup.};
+  \draw[edge] (n01.north) -- (n0123.south);
+  \draw[pathedge] (n23.north) -- (n0123.south);
+  \draw[edge] ([xshift=-3mm]n44.north) -- ([xshift=-3mm]n4444.south);
+  \draw[edge,dashed] ([xshift=3mm]n44.north) -- ([xshift=3mm]n4444.south)
+    node[tag,midway,right=1pt]{dup.};
+  \draw[pathedge] (n0123.north) -- (root.south);
+  \draw[edge] (n4444.north) -- (root.south);
+
+  % Proof tags.
+  \node[tag,anchor=south west] at (L3.north east)    {$\pi_1$};
+  \node[tag,anchor=south west] at (n01.north east)   {$\pi_2$};
+  \node[tag,anchor=south west] at (n4444.north east) {$\pi_3$};
+
+  % Folding of the proof, one line per level (bit k of index 2 = 0b010).
+  \node[note] at (8.75,0.75)
+    {$k{=}0$, bit $0$: $n_{23}=\mathrm{node}(L_2,\pi_1)$};
+  \node[note] at (8.75,2.25)
+    {$k{=}1$, bit $1$: $n_{0123}=\mathrm{node}(\pi_2,n_{23})$};
+  \node[note] at (8.75,3.75)
+    {$k{=}2$, bit $0$: $\mathrm{root}=\mathrm{node}(n_{0123},\pi_3)$};
+
+  % ------------------------------------------------------------ (b) leaf
+  \node[panel] at (-0.8,-1.25) {(b) Preimage of leaf $L_2$ (index 2, amount 3000)};
+  \begin{scope}[shift={(-0.8,-2.75)}]
+    \node[cell,minimum width=1.2cm] (p0) at (0,0)   {\texttt{00}};
+    \node[cell,minimum width=2.7cm] (p1) at (1.2,0) {\texttt{00000002}};
+    \node[cell,minimum width=4.3cm] (p2) at (3.9,0) {\texttt{a2a2a2}\ldots\texttt{a2a2}};
+    \node[cell,minimum width=2.9cm] (p3) at (8.2,0) {\texttt{00}\ldots\texttt{000bb8}};
+    \node[tag,above=1pt] at (p0.north) {prefix};
+    \node[tag,above=1pt] at (p1.north) {\texttt{int\_be(index, 4)}};
+    \node[tag,above=1pt] at (p2.north) {\texttt{beneficiary} (payment key hash)};
+    \node[tag,above=1pt] at (p3.north) {\texttt{int\_be(amount, 16)}};
+    \node[tag,below=1pt] at (p0.south) {1 B};
+    \node[tag,below=1pt] at (p1.south) {4 B};
+    \node[tag,below=1pt] at (p2.south) {28 B};
+    \node[tag,below=1pt] at (p3.south) {16 B};
+    \node[path,minimum width=1.4cm] (leaf) at (13.8,0.3) {$L_2$\\[-1pt]{\scriptsize 32 B}};
+    \draw[ed/flow] (p3.east) -- node[tag,above=1pt]{\texttt{blake2b\_256}} (leaf.west);
+  \end{scope}
+
+  % ------------------------------------------------------------ (c) bitmap
+  \node[panel] at (-0.8,-4.0) {(c) \texttt{claimed} bitmap for $N=5$: $\lceil 5/8\rceil = 1$ byte, most significant bit first};
+  \begin{scope}[shift={(-0.8,-5.6)}]
+    % Masks over the columns.
+    \foreach \m [count=\i from 0] in {80,40,20,10,08,04,02,01} {
+      \node[tag] at (0.4+0.8*\i,0.85) {\texttt{\m}};
+      \node[tag] at (0.4+0.8*\i,-1.65) {$i{=}\i$};
+    }
+    % Before the claim (illustrative state: index 0 already claimed).
+    \foreach \b [count=\i from 0] in {1,0,0,0,0} {
+      \node[cell,minimum width=0.8cm] at (0.8*\i,0) {\b};
+    }
+    \foreach \i in {5,6,7} {
+      \node[cell,minimum width=0.8cm,fill=black!8,text=black!55] at (0.8*\i,0) {0};
+    }
+    % After Claim of index 2.
+    \foreach \b [count=\i from 0] in {1,0,1,0,0} {
+      \ifnum\i=2
+        \node[cell,minimum width=0.8cm,fill=accent!18,line width=1.0pt] at (0.8*\i,-1.0) {\b};
+      \else
+        \node[cell,minimum width=0.8cm] at (0.8*\i,-1.0) {\b};
+      \fi
+    }
+    \foreach \i in {5,6,7} {
+      \node[cell,minimum width=0.8cm,fill=black!8,text=black!55] at (0.8*\i,-1.0) {0};
+    }
+    \node[note] at (6.6,0.3)  {before: \texttt{claimed = \#"80"}};
+    \node[note] at (6.6,-0.7) {after Claim of index 2: \texttt{\#"a0"}\\
+      (byte $2/8=0$, mask \texttt{0x80 >> 2} $=$ \texttt{0x20})};
+  \end{scope}
+\end{tikzpicture}

@@ -1,0 +1,79 @@
+% Claim transaction: inputs, redeemer, outputs and datums.
+% Sources: on-chain/lib/epoch_drops/campaign.ak (validate_claim,
+% pays_continuation, pays_vesting), on-chain/lib/epoch_drops/encoding.ak
+% (claim_vesting_datum, set_claimed) and spec/epoch-drop.md ("Transactions /
+% Claim"). Schematic: v, T and b are symbolic.
+\begin{tikzpicture}[x=1cm,y=1cm,
+    every node/.append style={font=\footnotesize},
+    utxo/.style={draw=black!75,line width=0.5pt,fill=white,align=left,
+      inner sep=4pt,text width=#1},
+    sutxo/.style={utxo=#1,fill=accent!10},
+    txbox/.style={draw=black!85,line width=0.8pt,fill=black!4,align=center,
+      inner sep=5pt,text width=2.5cm},
+    req/.style={font=\scriptsize\itshape,text=black!65},
+    colhead/.style={font=\footnotesize\itshape,text=black!65}]
+
+  % Column headings.
+  \node[colhead] at (2.25,0.35) {Inputs};
+  \node[colhead] at (6.6,0.35) {Transaction};
+  \node[colhead] at (12.05,0.35) {Outputs};
+
+  % ---------------------------------------------------------------- Inputs
+  \node[sutxo=4.2cm,anchor=north] (cin) at (2.25,0)
+    {\textbf{Campaign UTxO} (spent)\\
+     address $A$:\\
+     \quad payment part\\
+     \qquad\texttt{Script(policy\_id)}\\
+     \quad stake part: $s$\\
+     value: $v$ ADA, 1 NFT, $T$ reward\\
+     inline \texttt{CampaignDatum}\\
+     \quad with \texttt{claimed} $=b$};
+  \node[utxo=4.2cm,anchor=north,draw=black!50,dashed] (red)
+    at ([yshift=-3mm]cin.south)
+    {{\scriptsize spend redeemer}\\
+     \texttt{Claim \{ index,}\\
+     \texttt{\ \ beneficiary, amount,}\\
+     \texttt{\ \ proof \}}};
+  \node[utxo=4.2cm,anchor=north] (win) at ([yshift=-6mm]red.south)
+    {\textbf{Submitter's UTxOs}\\
+     ADA for the transaction fee and the vesting output's minimum ADA};
+
+  % ---------------------------------------------------------------- Outputs
+  \node[sutxo=5.9cm,anchor=north] (cout) at (12.05,0)
+    {\textbf{Campaign continuation} (exactly one at $A$)\\
+     same full address $A$ (payment and stake part)\\
+     value: $\ge v$ ADA, 1 NFT, $T-\mathit{amount}$ reward\\
+     inline datum: the input datum with\\
+     \quad\texttt{claimed} $=$ \texttt{set\_claimed}$(b,\mathit{index})$\\
+     no reference script\\
+     {\scriptsize\itshape required by \texttt{pays\_continuation}}};
+  \node[sutxo=5.9cm,anchor=north] (vout) at ([yshift=-3mm]cout.south)
+    {\textbf{Vesting UTxO}\\
+     address \texttt{Script(vesting\_hash)}, no stake part\\
+     value: ADA $+$ exactly $\mathit{amount}$ reward, nothing else\\
+     inline \texttt{VestingDatum}:\\
+     \quad\texttt{beneficiary} $=$ \texttt{locker} $=$\\
+     \qquad\texttt{VerificationKey(beneficiary)}\\
+     \quad\texttt{vesting} $=$ \texttt{[(policy, name, amount)]}\\
+     \quad\texttt{start\_time} $=$ \texttt{vesting\_start}\\
+     \quad\texttt{end\_time} $=$ \texttt{vesting\_end}\\
+     \quad\texttt{recovery\_time} $=$ \texttt{vesting\_end} $+$ 30 days\\
+     no reference script\\
+     {\scriptsize\itshape required by \texttt{pays\_vesting}}};
+  \node[utxo=5.9cm,anchor=north] (chg) at ([yshift=-3mm]vout.south)
+    {\textbf{Change} to the submitter};
+
+  % ---------------------------------------------------------------- Transaction
+  \node[txbox] (tx) at (6.6,-4.3)
+    {\textbf{Claim}\\[3pt]
+     {\scriptsize mint: none}\\[2pt]
+     {\scriptsize validity: upper bound \texttt{Finite} and $\le$ \texttt{claim\_deadline}}\\[2pt]
+     {\scriptsize no beneficiary signature required}};
+
+  % ---------------------------------------------------------------- Arrows
+  \draw[ed/flow] (cin.east) -- ++(0.45,0) |- ([yshift=3mm]tx.west);
+  \draw[ed/flow] (win.east) -- ++(0.45,0) |- ([yshift=-3mm]tx.west);
+  \draw[ed/flow] ([yshift=4mm]tx.east) -- ++(0.35,0) |- (cout.west);
+  \draw[ed/flow] (tx.east) -- ++(0.7,0) |- (vout.west);
+  \draw[ed/flow] ([yshift=-4mm]tx.east) -- ++(0.35,0) |- (chg.west);
+\end{tikzpicture}
