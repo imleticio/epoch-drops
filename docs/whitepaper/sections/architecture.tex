@@ -1,0 +1,319 @@
+\section{Architecture}
+\label{sec:architecture}
+
+Epoch Drops is organised as a monorepo generated with the cardano-init
+scaffold \citep{cardanoinit}. Each component has its own directory and
+\code{Justfile}, and a top-level \code{Justfile} aggregates the build, test,
+format and lint tasks. This section describes the components, the flow of the
+compiled validator from the on-chain build to its consumers, and the way the
+system reaches the chain.
+
+\subsection{Components and data flows}
+\label{sec:components}
+
+Figure~\ref{fig:architecture} shows the components and the data that flows
+between them. Three groups are distinguished. At build time, the
+specification drives the Aiken validator, whose compiled form is written to a
+CIP-57 blueprint. At run time, the web application uses the off-chain package
+to build transactions, a CIP-30 wallet to sign them, and a chain provider to
+read the ledger. On the ledger, the campaign UTxO and the vesting UTxOs live
+at two different script addresses, and a Claim moves value from the first to
+the second.
+
+\begin{figure}[ht]
+  \centering
+  \input{figures/architecture}
+  \caption{Components and data flows of Epoch Drops. Accent boxes are the
+    components written for Epoch Drops and the UTxOs held by their scripts;
+    plain boxes are inputs, third-party components and external services.
+    Solid arrows are data or calls; dashed arrows are type dependencies and
+    value moved on the ledger. The specification also feeds the off-chain
+    package through the shared golden vectors in
+    \filepath{spec/test-vectors.json}, which both sides test against
+    (not drawn). Derived from the README of the repository and the files
+    cited in Section~\ref{sec:architecture}.}
+  \label{fig:architecture}
+\end{figure}
+
+The responsibilities of each directory are summarised in
+Table~\ref{tab:components}.
+
+\begin{table}[H]
+  \centering
+  \caption{Repository components (from \filepath{README.md}).}
+  \label{tab:components}
+  \small
+  \begin{tabularx}{\textwidth}{@{}lX@{}}
+    \toprule
+    Directory & Content \\
+    \midrule
+    \filepath{on-chain/}  & Aiken: the \code{campaign} validator
+      (\filepath{validators/campaign.ak}) and its logic and tests
+      (\filepath{lib/epoch_drops/}). \\
+    \filepath{blueprint/} & \filepath{plutus.json}, written by the on-chain
+      build. \\
+    \filepath{off-chain/} & MeshJS and TypeScript: the pure core in
+      \filepath{src/core/} (encodings, CSV, Merkle tree), the Create, Claim,
+      Close and vesting-withdrawal builders in \filepath{src/tx/}, a test-token
+      CLI and the devnet end-to-end test. \\
+    \filepath{frontend/}  & Vite and React web application: Create, Claim,
+      Vesting and Close views, on preprod. \\
+    \filepath{devnet/}    & Yaci DevKit: a local throwaway chain for
+      end-to-end tests. \\
+    \filepath{spec/}      & Protocol specification and the shared golden
+      vectors (\filepath{test-vectors.json}). \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{On-chain: one validator, two handlers}
+\label{sec:arch-onchain}
+
+The campaign NFT policy needs to know the campaign address, and the campaign
+validator needs to know the NFT policy. Two separately parameterised scripts
+would form a circular dependency that cannot be compiled. Epoch Drops resolves
+it with a single Aiken validator, \code{campaign}, that has a \code{mint} and
+a \code{spend} handler. Because both handlers belong to the same script, the
+policy ID of the NFT equals the script hash of the campaign address, and each
+handler knows the other without cross parameters. Listing~\ref{lst:validator}
+shows the validator; each handler only dispatches on the redeemer to the
+functions that implement the rules, which are described in
+Section~\ref{sec:onchain}.
+
+\begin{lstlisting}[language=Aiken,
+  caption={The \code{campaign} validator and its handlers (\filepath{on-chain/validators/campaign.ak}).},
+  label={lst:validator}]
+validator campaign(platform: Address, fee_bps: Int, vesting_hash: ScriptHash) {
+  mint(redeemer: MintAction, policy_id: PolicyId, tx: Transaction) {
+    when redeemer is {
+      Create { seed } ->
+        logic.validate_create(platform, fee_bps, seed, policy_id, tx)
+      Burn -> logic.validate_burn(policy_id, tx)
+    }
+  }
+
+  spend(
+    datum: Option<CampaignDatum>,
+    redeemer: SpendAction,
+    own_ref: OutputReference,
+    tx: Transaction,
+  ) {
+    expect Some(datum) = datum
+    when redeemer is {
+      Claim { index, beneficiary, amount, proof } ->
+        logic.validate_claim(
+          vesting_hash,
+          datum,
+          index,
+          beneficiary,
+          amount,
+          proof,
+          own_ref,
+          tx,
+        )
+      Close -> validate_close(datum, own_ref, tx)
+    }
+  }
+
+  else(_) {
+    fail
+  }
+}
+\end{lstlisting}
+
+The validator takes three parameters. \code{platform} is the address that
+receives the fee, \code{fee_bps} is the fee in basis points (\code{50}, that
+is 0.5\%), and \code{vesting_hash} is the script hash of the contracts-library
+linear vesting validator to which claims are sent. The \code{else} branch
+rejects any other script purpose. Because the parameters are applied to the
+compiled code, every campaign created with the same three values shares the
+same script hash and address.
+
+The vesting validator itself is not part of the Epoch Drops blueprint. It
+ships precompiled in \code{@contracts-library/meshjs}, and the on-chain
+project depends on \code{contracts-library-aiken} v0.2.0 only for its types,
+so that the \code{campaign} validator can build and compare the exact
+\code{VestingDatum} a claim must produce. The dependency is pinned in
+\filepath{on-chain/aiken.toml} together with the Aiken standard library
+v4.0.0, and the compiler version is fixed to Aiken v1.1.24 (Plutus V3).
+
+\subsection{From validator to blueprint to transaction}
+\label{sec:blueprint-flow}
+
+The blueprint is the contract between the on-chain and off-chain code: the
+off-chain package reads scripts only from \filepath{blueprint/plutus.json}.
+The on-chain \code{build} task compiles the validator and copies the result
+there (Listing~\ref{lst:onchain-build}).
+
+\begin{lstlisting}[language={},
+  caption={On-chain build task (\filepath{on-chain/Justfile}).},
+  label={lst:onchain-build}]
+build:
+    @aiken build
+    @cp -f plutus.json ../blueprint/plutus.json
+\end{lstlisting}
+
+Before every off-chain build, test or CLI run, the script
+\filepath{off-chain/scripts/bundle-blueprint.mjs} inlines that file into a
+generated TypeScript module, so the built library carries the validator with
+it and a browser application that imports the package does not need to supply
+\filepath{plutus.json}. At run time, \code{campaignScript} applies the three
+parameters to the bundled code and derives the policy ID and the campaign
+address (Listing~\ref{lst:campaign-script}). The policy ID and the payment
+credential of the address are the same hash, as required by the
+single-validator design.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Applying the validator parameters (\filepath{off-chain/src/tx/campaign.ts}).},
+  label={lst:campaign-script}]
+/**
+ * Apply `(platform, fee_bps, vesting_hash)` to the bundled `campaign`
+ * validator. Throws if the blueprint lacks it (build the on-chain component).
+ */
+export function campaignScript(
+  params: CampaignParams,
+  network: NetworkInput,
+): CampaignScript {
+  campaignFee(0n, params.feeBps);
+  assertHash(params.vestingHash, "vesting_hash");
+  const code = applyParamsToScript(requireCampaignCompiledCode(), [
+    addressToData(params.platform),
+    params.feeBps,
+    params.vestingHash,
+  ]);
+  const script: PlutusScript = { code, version: LANGUAGE_VERSION };
+  const { networkId } = networkConfig(network);
+  return {
+    script,
+    policyId: resolveScriptHash(code, LANGUAGE_VERSION),
+    address: serializePlutusScript(script, undefined, networkId).address,
+  };
+}
+\end{lstlisting}
+
+Besides the blueprint, the on-chain and off-chain code share a second
+contract: the golden vectors in \filepath{spec/test-vectors.json}. They fix,
+byte for byte, the Merkle leaves, nodes, roots and proofs, the claim bitmap,
+the NFT name, and the CBOR encoding of the \code{VestingDatum}, the campaign
+datum and the redeemers. The Aiken tests embed the same values as constants
+and the TypeScript tests read the file directly, so a divergence between the
+two implementations fails a test on at least one side.
+
+\subsection{Off-chain package}
+\label{sec:arch-offchain}
+
+The off-chain package, \code{epoch-drops-off-chain}, is a TypeScript library
+built on MeshJS (\code{@meshsdk/core} 2.0.1) and importable from a backend or
+a frontend. It is organised in three layers:
+
+\begin{itemize}
+  \item a \emph{pure core} in \filepath{src/core/} (byte encodings, CSV
+    parsing and validation, the Merkle tree, proofs and the campaign JSON)
+    with no network, wallet or I/O access;
+  \item \emph{transaction builders} in \filepath{src/tx/} that take data and
+    return an unsigned transaction without calling a provider;
+  \item \emph{wallet use cases} (\code{createWithWallet},
+    \code{claimWithWallet}, \code{closeWithWallet} and the vesting
+    withdrawal) that build a transaction, have a CIP-30 wallet sign it and
+    submit it.
+\end{itemize}
+
+Helpers that read configuration from the environment or build a wallet from
+a mnemonic live behind a separate \code{epoch-drops-off-chain/node} subpath,
+so they never reach a browser bundle. Hashing for Merkle nodes and NFT names
+uses \code{blake2b_256} from \code{@noble/hashes} 1.8.2, and the vesting
+transactions use the builders of \code{@contracts-library/meshjs} 0.2.0. The
+package is described in detail in Section~\ref{sec:offchain}.
+
+\subsection{Web application}
+\label{sec:arch-frontend}
+
+The web application in \filepath{frontend/} is a Vite and React application
+that imports the off-chain package through a \code{file:} dependency on its
+built output. It connects to a CIP-30 wallet such as Lace and runs on preprod
+only: a wallet on mainnet is refused. Its top bar switches between four
+views, \emph{Create campaign}, \emph{Claim}, \emph{Vesting} and \emph{Close},
+and a \code{?demo} query parameter starts a mode in which Create, Claim and
+Withdraw are simulated with sample data. The configuration reaches the
+browser bundle through four variables only: \code{CARDANO_NETWORK},
+\code{DEMETER_API_KEY}, \code{BLOCKFROST_API_KEY} and \code{PLATFORM_ADDRESS}.
+The platform address is required, because it is a parameter of the campaign
+script: Create and Claim are disabled without it, and a campaign created with
+a different platform address is refused. The application is described in
+Section~\ref{sec:frontend}.
+
+\subsection{Chain access and local devnet}
+\label{sec:chain-access}
+
+Reads from the ledger go through a provider with a Blockfrost-compatible
+API. In the web application, the provider is Demeter \citep{demeter} when a
+\code{DEMETER_API_KEY} is set and Blockfrost otherwise
+(Listing~\ref{lst:provider}); signed transactions are submitted through the
+connected wallet.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Provider selection in the web application (\filepath{frontend/src/lib/provider.ts}).},
+  label={lst:provider}]
+/** A URL selects Mesh's custom-endpoint mode (Demeter); else a project id. */
+export function providerOf(config: ProviderConfig): BlockfrostProvider {
+  return new BlockfrostProvider(
+    config.kind === "demeter" ? config.url : config.projectId,
+  );
+}
+\end{lstlisting}
+
+For development, \filepath{devnet/} runs a private Cardano devnet with Yaci
+DevKit \citep{yacidevkit}: a local node with the Yaci Store indexer, which
+exposes a Blockfrost-compatible API, and a faucet for test wallets. Starting
+it writes \code{INDEXER_URL} to the shared \filepath{.env}; the Node.js
+helpers of the off-chain package then connect to the devnet through a
+\code{YaciProvider} instead of Demeter. Nothing in the off-chain code is
+specific to Yaci; it only reacts to the presence of \code{INDEXER_URL}. The
+devnet end-to-end test (Section~\ref{sec:testing}) runs the complete protocol
+against it with real transactions.
+
+\subsection{Third-party components}
+\label{sec:third-party}
+
+Table~\ref{tab:third-party} lists the components that Epoch Drops uses but
+did not write. The Epoch Drops code comprises the specification, the
+\code{campaign} validator, the off-chain core and transaction builders, the
+golden vectors and tests, and the web application.
+
+\begin{table}[H]
+  \centering
+  \caption{Third-party components and pinned versions (from \filepath{README.md}).}
+  \label{tab:third-party}
+  \small
+  \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{5.0cm}@{}}
+    \toprule
+    Component & Use & Version \\
+    \midrule
+    cardano-init \citep{cardanoinit} & Project scaffold: Justfiles, component
+      layout, devnet and off-chain wiring & Generated in the first commit \\
+    contracts-library \citep{contractslibrary} & Linear vesting validator and
+      its MeshJS builders & \filepath{contracts-library-aiken} v0.2.0,
+      \filepath{@contracts-library/meshjs} 0.2.0; pre-release, not audited \\
+    Aiken stdlib \citep{aikenstdlib} & Standard library for the validator &
+      v4.0.0 \\
+    MeshJS \citep{meshjs} & Transaction building, wallet and provider access &
+      \code{@meshsdk/core} 2.0.1 \\
+    \code{@noble/hashes} \citep{noblehashes} & \code{blake2b_256} for Merkle
+      hashes and NFT names off-chain & 1.8.2 \\
+    Yaci DevKit \citep{yacidevkit} & Local devnet for end-to-end tests &
+      Not stated \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Build and continuous integration}
+\label{sec:build}
+
+The top-level \code{just build} builds the blueprint, the off-chain library
+and the web application in that order, since each consumer reads the output
+of the previous step. \code{just test} runs the Aiken tests, the typecheck and
+unit tests of the off-chain package and the web application, and the devnet
+integration test; \code{just lint} checks formatting with \code{aiken fmt
+--check} and Biome. Continuous integration runs the format check,
+\code{aiken check}, Biome, the typecheck and unit tests of both TypeScript
+packages, and \code{just build}; it does not run the devnet end-to-end test.

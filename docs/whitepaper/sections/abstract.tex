@@ -1,0 +1,28 @@
+\begin{abstract}
+\noindent
+Token airdrops that release a whole allocation on the first day tend to be
+sold immediately, which depresses the price of the token and defeats the
+purpose of rewarding a community. Epoch Drops is a platform for reward
+campaigns with vesting on Cardano that addresses this ``airdrop and dump''
+pattern. A creator deposits a native token together with a list of
+\code{address,amount} pairs; only the 32-byte root of a Merkle tree built
+from that list is stored on-chain, and each beneficiary claims an allocation
+by presenting a Merkle proof. A claim never pays a wallet directly: the
+tokens are locked in a linear vesting UTxO of IOG's contracts-library in the
+beneficiary's name and are released over time. A single Aiken validator,
+\code{campaign}, governs the whole lifecycle (Create, Claim and Close) through
+a \code{mint} and a \code{spend} handler, records claims in a fixed-size
+bitmap that supports up to 4096 beneficiaries in 512 bytes, and enforces a
+platform fee of 0.5\% (\code{fee_bps = 50}) in the reward token when a
+campaign is created. A TypeScript package built on MeshJS constructs every
+transaction, and a React web application drives Create, Claim, Vesting and
+Close from a CIP-30 wallet on the Cardano preprod network, where every step
+of the lifecycle has been executed with real transactions. This document specifies the protocol, describes the
+architecture and its implementation with excerpts of the source code,
+analyses the threats the validator defends against, and presents the revenue
+model of the platform.
+
+\medskip
+\noindent\textbf{Keywords:} Cardano, airdrop, vesting, Merkle proof, Aiken,
+eUTxO, MeshJS, token distribution.
+\end{abstract}

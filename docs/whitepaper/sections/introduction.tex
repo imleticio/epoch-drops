@@ -1,0 +1,123 @@
+\section{Introduction}
+\label{sec:introduction}
+
+Protocols reward their communities with tokens: liquidity providers,
+borrowers, NFT holders, delegators and voters. The usual mechanism, the
+airdrop, transfers each allocation to the recipient's wallet in a single
+step. This section describes why that mechanism tends to fail, which options
+exist to correct it, and the approach Epoch Drops takes.
+
+\subsection{The problem: airdrop and dump}
+\label{sec:problem}
+
+When the whole allocation lands in wallets on the first day, a large part of
+it is sold straight away. The price of the token falls, the community that
+was meant to be rewarded watches its tokens lose value, and the incentive
+disappears. The pattern is consistent across chains and projects:
+
+\begin{itemize}
+  \item For 1INCH, about 40\% of the airdropped tokens were swapped or sent
+    to an exchange within 24 hours, and about 50\% within a week
+    \citep{flipside2021}.
+  \item Selling on an exchange was the recipients' first action after
+    claiming for 65.75\% of Lido tokens, 58.67\% of 1inch, 48.21\% of
+    Optimism, 19.79\% of Arkham and 13.56\% of dYdX. The same study cites
+    75\% of Uniswap airdrop recipients and 61\% of ParaSwap recipients
+    dumping all their tokens within a week \citep{messias2023airdrops}.
+  \item About 41\% of the top 10{,}000 ZKsync airdrop addresses sold
+    everything within 24 hours \citep{nansen2024zksync}.
+  \item A study of 62 airdrops across 6 chains found that 88\% of the
+    tokens launched with airdrops in 2024 lost value, most of them within
+    15 days \citep{keyrock2024airdrops,dlnews2024keyrock}.
+\end{itemize}
+
+These figures describe the behaviour of recipients, not a defect of any
+single token. The common factor is that the reward becomes fully liquid at
+the moment it is received, so the cheapest action for a recipient is to sell
+it.
+
+\subsection{Existing options}
+\label{sec:existing-options}
+
+Releasing rewards gradually, known as vesting, removes the incentive to sell
+everything on the first day. Adding vesting to a distribution today follows
+one of three routes, each with a cost:
+
+\begin{description}
+  \item[Plain airdrops or bulk sends.] They are cheap, but the tokens arrive
+    unlocked, which is exactly the airdrop-and-dump problem.
+  \item[Custodial or operator-run distribution.] Vesting is possible, but the
+    recipients must trust an operator to release the tokens on time.
+  \item[Custom contracts per project.] They are flexible, but every team
+    pays again for development and audits.
+\end{description}
+
+Vesting and claim tools exist on other chains (Streamflow on Solana; Sablier
+and Hedgey on EVM chains), but none of them runs on Cardano. Their pricing
+and the position of Epoch Drops relative to them are discussed in
+Section~\ref{sec:economics}.
+
+\subsection{Approach: Merkle claims into vesting}
+\label{sec:approach}
+
+Epoch Drops combines two mechanisms so that a protocol can distribute a
+native token to many users with vesting by default and without an operator.
+
+\paragraph{Merkle claims.} Storing every allocation on-chain would make the
+campaign state grow with the number of beneficiaries. Instead, the creator's
+list of \code{address,amount} pairs is turned into a Merkle tree and only its
+32-byte root is published in the campaign datum. Each beneficiary later
+presents a Merkle proof of their leaf, which the validator checks against the
+root. Claims are recorded in a fixed-size bitmap of $\lceil N/8 \rceil$ bytes
+for $N$ beneficiaries, so the state of a campaign never grows: 4096
+beneficiaries fit in 512 bytes.
+
+\paragraph{Vesting by default.} A claim never sends tokens to a wallet. The
+validator only accepts a claim that locks exactly the allocated amount in a
+linear vesting UTxO of IOG's contracts-library \citep{contractslibrary}, in
+the beneficiary's name, with the schedule fixed when the campaign was
+created. The beneficiary withdraws the released part over time with the
+library's own validator and builders, so vesting is reused rather than
+reimplemented.
+
+\paragraph{Rules enforced on-chain.} The rules of a campaign live in a single
+validator. Nobody, including the platform, can move the deposited tokens
+anywhere other than the beneficiaries' vesting positions, or back to the
+creator after the claim deadline. The same validator requires the platform
+fee of 0.5\% to be paid when the campaign is created, so the revenue model
+does not depend on an off-chain invoice.
+
+\subsection{Scope and authorship}
+\label{sec:scope}
+
+The project consists of the Epoch Drops protocol specification
+(\filepath{spec/epoch-drop.md}), the \code{campaign} validator written in
+Aiken, the off-chain core and transaction builders written in TypeScript with
+MeshJS, the golden test vectors and tests, and a React web application. The
+project builds on third-party components that were not written by the Epoch
+Drops team: the cardano-init scaffold \citep{cardanoinit}, the
+contracts-library linear vesting validator and its MeshJS builders
+\citep{contractslibrary}, the Aiken standard library \citep{aikenstdlib},
+MeshJS \citep{meshjs}, \code{@noble/hashes} \citep{noblehashes} and Yaci
+DevKit \citep{yacidevkit}. Their versions are listed in
+Section~\ref{sec:third-party}.
+
+The implementation targets the Cardano preprod test network. The
+contracts-library is a pre-release (v0.x) and has not been audited; its
+version is pinned for that reason.
+
+\subsection{Structure of this document}
+\label{sec:structure}
+
+Section~\ref{sec:overview} presents the actors, assets and lifecycle of a
+campaign. Section~\ref{sec:architecture} describes the components of the
+system and how the compiled validator flows from the on-chain build to the
+off-chain code and the web application. Section~\ref{sec:onchain} specifies
+the on-chain protocol in detail. Sections~\ref{sec:offchain}
+and~\ref{sec:frontend} describe the off-chain package and the web
+application. Section~\ref{sec:testing} covers testing,
+Section~\ref{sec:security} the security analysis and
+Section~\ref{sec:deployment} the preprod deployment.
+Section~\ref{sec:economics} presents the business model and its
+profitability, Section~\ref{sec:roadmap} the limitations and roadmap, and
+Section~\ref{sec:conclusion} concludes.

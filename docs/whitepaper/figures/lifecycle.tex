@@ -1,0 +1,44 @@
+% Campaign lifecycle: UTxOs and wallets as boxes, transactions as arrows.
+% Source: spec/epoch-drop.md (sections Transactions, Create, Claim, Close,
+% Vesting). Schematic: no amounts or times are drawn to scale.
+\begin{tikzpicture}[x=1cm,y=1cm,
+    every node/.append style={font=\footnotesize},
+    tx/.style={font=\footnotesize\bfseries,inner sep=1.5pt},
+    note/.style={font=\scriptsize,align=center,inner sep=1.5pt},
+    sidenote/.style={font=\scriptsize,inner sep=2pt,text width=2.9cm}]
+
+  % Row 1: the creator's funds, the campaign UTxO, the vesting UTxOs.
+  \node[ed/box=3.2cm] (creator) at (0,0)
+    {\textbf{Creator wallet}\\seed UTxO\\$\mathit{total}+\mathit{fee}$ reward tokens};
+  \node[ed/accentbox=3.2cm] (campaign) at (6.1,0)
+    {\textbf{Campaign UTxO}\\NFT + unclaimed tokens\\inline \texttt{CampaignDatum}\\(root, bitmap, times)};
+  \node[ed/accentbox=3.2cm] (vesting) at (12.2,0)
+    {\textbf{Vesting UTxO}\\(one per claim)\\\texttt{amount} + ADA\\inline \texttt{VestingDatum}};
+
+  % Row 2: where value ends.
+  \node[ed/box=3.2cm] (platform) at (0,-3.9)
+    {\textbf{Platform address}\\fee $\ge$\\$\lceil \mathit{total}\cdot\mathit{fee\_bps}/10^4\rceil$};
+  \node[ed/box=3.2cm] (owner) at (6.1,-3.9)
+    {\textbf{Owner's outputs}\\unclaimed tokens + ADA\\NFT burned ($-1$)};
+  \node[ed/box=3.2cm] (benef) at (12.2,-3.9)
+    {\textbf{Beneficiary wallet}\\released tokens};
+
+  % Create and its fee output.
+  \draw[ed/flow] (creator) -- node[tx,above]{Create}
+    node[note,below]{signed by creator\\mints $+1$ NFT} (campaign);
+  \draw[ed/flow] (creator) -- node[sidenote,right,align=left]{fee output of\\the same Create} (platform);
+
+  % Claim and the campaign continuation.
+  \draw[ed/flow] (campaign) -- node[tx,above]{Claim}
+    node[note,below]{any submitter\\Merkle proof\\$\le$ \texttt{claim\_deadline}} (vesting);
+  \draw[ed/flow] ([xshift=-6mm]campaign.north) .. controls +(-0.2,1.15) and +(0.2,1.15)
+    .. node[note,above]{continuation: bit $i$ set, $-\mathtt{amount}$} ([xshift=6mm]campaign.north);
+
+  % Close.
+  \draw[ed/flow] (campaign) -- node[sidenote,right,align=left]{\textbf{Close} (with \texttt{Burn})\\signed by owner\\$>$ \texttt{claim\_deadline}} (owner);
+
+  % Vesting claim and the vesting continuation.
+  \draw[ed/flow] (vesting) -- node[sidenote,left,align=right]{\textbf{Vesting claim}\\signed by beneficiary\\\texttt{claimParts}} (benef);
+  \draw[ed/flow] ([xshift=-6mm]vesting.north) .. controls +(-0.2,1.15) and +(0.2,1.15)
+    .. node[note,above]{remaining locked part} ([xshift=6mm]vesting.north);
+\end{tikzpicture}

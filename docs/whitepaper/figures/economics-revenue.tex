@@ -1,0 +1,73 @@
+% Platform revenue versus annual campaign volume, log-log axes, plain TikZ
+% (PGFPlots is not installed). Coordinates are log10 values shifted so that
+% the origin is V = 10^4 USD, R = 10^1 USD:
+%   x = log10(V) - 4,  y = log10(R) - 1.
+% Lines: R = 0.005 V (fee_bps = 50, on-chain/validators/campaign.ak) and, for
+% reference, R = 0.0019 V (Streamflow's 0.19% token fee, docs/pitch.md).
+%   0.5%:  y = x + log10(0.005  * 10^4) - 1 = x + 0.699
+%   0.19%: y = x + log10(0.0019 * 10^4) - 1 = x + 0.279
+% Scenario points (assumptions of Table tab:econ-scenarios):
+%   conservative V = 2.5e5 -> (1.398, 2.097)   R = 1,250
+%   base         V = 5.0e6 -> (2.699, 3.398)   R = 25,000
+%   optimistic   V = 5.0e7 -> (3.699, 4.398)   R = 250,000
+\begin{tikzpicture}[x=2.9cm,y=1.05cm,
+    tick/.style={font=\scriptsize,inner sep=2pt},
+    axislabel/.style={font=\footnotesize,align=center},
+    legend/.style={font=\scriptsize,anchor=west,inner sep=1.5pt}]
+
+  % Grid at every decade.
+  \foreach \i in {1,2,3} \draw[black!12,line width=0.3pt] (\i,0) -- (\i,5);
+  \foreach \j in {1,2,3,4} \draw[black!12,line width=0.3pt] (0,\j) -- (4,\j);
+
+  % Axes frame.
+  \draw[black!75,line width=0.5pt] (0,0) rectangle (4,5);
+
+  % Minor ticks (2..9 within each decade).
+  \foreach \d in {0,1,2,3} {
+    \foreach \m in {2,...,9} {
+      \pgfmathsetmacro{\pos}{\d+log10(\m)}
+      \draw[black!60,line width=0.35pt] (\pos,0) -- ++(0,0.07);
+    }
+  }
+  \foreach \d in {0,1,2,3,4} {
+    \foreach \m in {2,...,9} {
+      \pgfmathsetmacro{\pos}{\d+log10(\m)}
+      \draw[black!60,line width=0.35pt] (0,\pos) -- ++(0.025,0);
+    }
+  }
+
+  % Major ticks and labels.
+  \foreach \i/\lab in {0/10k,1/100k,2/1M,3/10M,4/100M} {
+    \draw[black!75,line width=0.5pt] (\i,0) -- ++(0,0.14);
+    \node[tick,below,yshift=-1.5pt] at (\i,0) {\lab};
+  }
+  \foreach \j/\lab in {0/10,1/100,2/1k,3/10k,4/100k,5/1M} {
+    \draw[black!75,line width=0.5pt] (0,\j) -- ++(0.05,0);
+    \node[tick,left,xshift=-2pt] at (0,\j) {\lab};
+  }
+  \node[axislabel,below] at (2,-0.55)
+    {Annual campaign volume $V$ (USD, logarithmic scale)};
+  \node[axislabel,rotate=90,above] at (-0.23,2.5)
+    {Annual platform revenue $R$ (USD, logarithmic scale)};
+
+  % Revenue lines.
+  \draw[accent,line width=0.9pt] (0,0.699) -- (4,4.699);
+  \draw[black!55,line width=0.6pt,dashed] (0,0.279) -- (4,4.279);
+
+  % Legend (bottom right, below both lines).
+  \draw[accent,line width=0.9pt] (1.92,1.15) -- (2.12,1.15);
+  \node[legend] at (2.14,1.15) {Epoch Drops, 0.5\% ($R = 0.005\,V$)};
+  \draw[black!55,line width=0.6pt,dashed] (1.92,0.75) -- (2.12,0.75);
+  \node[legend] at (2.14,0.75) {Streamflow token fee, 0.19\% (rate only)};
+  \draw[accent,line width=0.6pt,fill=accent!25] (2.02,0.35) circle (2.2pt);
+  \node[legend] at (2.14,0.35) {Scenario, assumed $V$ (Table~\ref{tab:econ-scenarios})};
+
+  % Scenario points.
+  \foreach \px/\py/\name/\val in {1.398/2.097/Conservative/{1{,}250},
+      2.699/3.398/Base/{25{,}000},3.699/4.398/Optimistic/{250{,}000}} {
+    \fill[white] (\px,\py) circle (2.6pt);
+    \draw[accent,line width=0.6pt,fill=accent!25] (\px,\py) circle (2.2pt);
+    \node[font=\scriptsize,anchor=south east,inner sep=1.5pt]
+      at (\px-0.04,\py+0.08) {\name: $R = \val$};
+  }
+\end{tikzpicture}
