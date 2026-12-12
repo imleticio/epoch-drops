@@ -22,7 +22,7 @@ enforced by the validator when the campaign is created.
 
 The full protocol specification is in [`spec/epoch-drop.md`](spec/epoch-drop.md).
 
-[![Epoch Drops — 90-second pitch](docs/assets/video-thumbnail.jpg)](https://youtu.be/l7ZB5BK_0kk)
+[![Epoch Drops — 90-second pitch](https://i.ytimg.com/vi/l7ZB5BK_0kk/maxresdefault.jpg)](https://youtu.be/l7ZB5BK_0kk)
 
 ▶ [Watch the 90-second pitch video](https://youtu.be/l7ZB5BK_0kk)
 
