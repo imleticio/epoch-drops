@@ -1,0 +1,60 @@
+% System architecture: components and data flows.
+% Sources: README.md (Architecture), on-chain/Justfile, on-chain/aiken.toml,
+% off-chain/scripts/bundle-blueprint.mjs, off-chain/package.json,
+% off-chain/src/node.ts, frontend/package.json, frontend/src/lib/provider.ts,
+% off-chain/src/tx/createWithWallet.ts (the wallet submits the signed tx).
+\begin{tikzpicture}[x=1cm,y=1cm,
+    note/.style={ed/label},
+    comp/.style={ed/box=3.0cm},
+    accomp/.style={ed/accentbox=3.0cm}]
+
+  % ---- Third-party dependency shared by both sides
+  \node[comp] (library) at (5.4,2.6)
+    {\textbf{contracts-library} v0.2.0\\linear vesting (third party)};
+
+  % ---- Build time: specification, validator, blueprint
+  \node[comp] (spec) at (0,0)
+    {\textbf{Specification}\\{\scriptsize\texttt{spec/epoch-drop.md}}\\{\scriptsize\texttt{test-vectors.json}}};
+  \node[accomp] (validator) at (5.4,0)
+    {\textbf{\texttt{campaign} validator}\\Aiken, \texttt{on-chain/}\\\texttt{mint} + \texttt{spend}};
+  \node[comp] (blueprint) at (10.8,0)
+    {\textbf{Blueprint}\\{\scriptsize\texttt{blueprint/}}\\{\scriptsize\texttt{plutus.json}} (CIP-57)};
+
+  % ---- Run time: wallet, web application, off-chain package
+  \node[comp] (wallet) at (0,-3.1)
+    {\textbf{CIP-30 wallet}\\e.g.\ Lace on preprod};
+  \node[accomp] (frontend) at (5.4,-3.1)
+    {\textbf{Web application}\\Vite + React\\\texttt{frontend/}};
+  \node[accomp] (offchain) at (10.8,-3.1)
+    {\textbf{Off-chain package}\\MeshJS, \texttt{off-chain/}\\core + tx builders};
+
+  % ---- Ledger and chain provider
+  \node[accomp] (campaignutxo) at (1.8,-6.3)
+    {\textbf{Campaign UTxO}\\campaign script address\\NFT + \texttt{CampaignDatum}};
+  \node[accomp] (vestingutxo) at (6.6,-6.3)
+    {\textbf{Vesting UTxOs}\\vesting script address\\\texttt{VestingDatum}};
+  \node[comp] (provider) at (10.8,-6.3)
+    {\textbf{Chain provider}\\Demeter (default)\\Blockfrost (optional)\\Yaci DevKit (devnet)};
+  \begin{scope}[on background layer]
+    \node[ed/region,fit=(campaignutxo)(vestingutxo)] (chain) {};
+  \end{scope}
+  \node[ed/regionlabel,anchor=north west] at (chain.south west) {Cardano preprod ledger (or local devnet)};
+
+  % ---- Build-time flows
+  \draw[ed/flow] (spec) -- node[note,above=2pt]{specifies} (validator);
+  \draw[ed/flow] (validator) -- node[note,above=2pt]{\texttt{aiken build}} (blueprint);
+  \draw[ed/dashed] (library) -- node[note,right=2pt,align=left]{vesting types\\(\texttt{contracts-library-aiken})} (validator);
+  \draw[ed/flow] (blueprint) -- node[note,left=2pt,align=right]{inlined at build by\\\texttt{bundle-blueprint.mjs}} (offchain);
+  \draw[ed/flow] (library.east) -- ++(5.95,0) node[note,pos=0.5,above=2pt,align=center]{\texttt{claimParts}, vesting script\\(\texttt{@contracts-library/meshjs})}
+    |- (offchain.east);
+
+  % ---- Run-time flows
+  \draw[ed/flow,{Latex[length=1.7mm]}-{Latex[length=1.7mm]}] (wallet) -- node[note,above=2pt]{CIP-30} node[note,below=2pt]{sign} (frontend);
+  \draw[ed/flow] (frontend) -- node[note,above=2pt]{imports} (offchain);
+  \draw[ed/flow] (offchain) -- node[note,right=2pt,align=left]{UTxO and\\parameter\\queries} (provider);
+  \draw[ed/flow] (provider) -- node[note,above=2pt]{reads} (chain.east |- provider);
+  \draw[ed/flow] (wallet.south) -- node[note,right=2pt,align=left]{submit\\signed tx} (wallet.south |- chain.north);
+
+  % ---- Ledger flow
+  \draw[ed/dashed] (campaignutxo) -- node[note,above=2pt]{Claim} (vestingutxo);
+\end{tikzpicture}

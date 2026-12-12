@@ -1,0 +1,14 @@
+# Epoch Drops project document (LaTeX -> PDF).
+# Requires a TeX distribution with latexmk and pdflatex (e.g. TeX Live).
+# The PDF is written to build/epoch-drops.pdf; LaTeX intermediates stay in
+# build/aux/.
+
+# Build the PDF
+build:
+    latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error -outdir=build/aux main.tex
+    cp build/aux/main.pdf build/epoch-drops.pdf
+    @echo 'Wrote docs/whitepaper/build/epoch-drops.pdf'
+
+# Remove the build directory
+clean:
+    rm -rf build

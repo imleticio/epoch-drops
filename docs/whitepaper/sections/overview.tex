@@ -1,0 +1,206 @@
+\section{System Overview}
+\label{sec:overview}
+
+Epoch Drops is a platform for reward campaigns with vesting. A protocol such
+as a DEX, a lending market, an NFT project, a DRep or a stake pool uses it to
+distribute a native token to many users. This section introduces the actors
+and assets involved and follows a campaign through its lifecycle; the precise
+validation rules are given in Section~\ref{sec:onchain}.
+
+\subsection{Actors}
+\label{sec:actors}
+
+Four roles take part in a campaign (Table~\ref{tab:actors}). The distinction
+between the claimant and the submitter is deliberate: a \code{Claim} does not
+require the beneficiary's signature, so a third party may claim on behalf of
+others, while the tokens can still only reach the vesting position of the
+beneficiary named in the Merkle leaf.
+
+\begin{table}[H]
+  \centering
+  \caption{Actors of an Epoch Drops campaign (from \filepath{spec/epoch-drop.md}).}
+  \label{tab:actors}
+  \small
+  \begin{tabularx}{\textwidth}{@{}lX@{}}
+    \toprule
+    Actor & Role \\
+    \midrule
+    Creator   & Creates the campaign: deposits \code{total} reward tokens,
+                pays the fee and signs \code{Close}. Recorded as \code{owner}
+                in the campaign datum. \\
+    Claimant  & Community member listed in the CSV; the beneficiary of a
+                Merkle leaf. \\
+    Submitter & Whoever builds and submits a \code{Claim}: usually the
+                claimant, but anyone may do it. \\
+    Platform  & Receives the creation fee at the \code{platform} address. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Assets}
+\label{sec:assets}
+
+A campaign involves four kinds of on-chain objects
+(Table~\ref{tab:assets}). The campaign NFT identifies the campaign and
+authenticates the single UTxO that holds its state; the reward token is what
+the beneficiaries ultimately receive.
+
+\begin{table}[H]
+  \centering
+  \caption{Assets and UTxOs of a campaign (from \filepath{spec/epoch-drop.md}).}
+  \label{tab:assets}
+  \small
+  \begin{tabularx}{\textwidth}{@{}lX@{}}
+    \toprule
+    Asset & Description \\
+    \midrule
+    Campaign NFT  & Exactly one token per campaign under the \code{campaign}
+                    policy. Its policy ID is the hash of the \code{campaign}
+                    validator, and its asset name is derived from a one-shot
+                    seed UTxO, so each campaign has its own name. \\
+    Reward token  & The native token being distributed, a
+                    \code{(PolicyId, AssetName)} pair. It is never ADA. \\
+    Campaign UTxO & The single UTxO at the campaign address holding the NFT,
+                    the unclaimed reward tokens, some ADA and the inline
+                    \code{CampaignDatum}. \\
+    Vesting UTxO  & One per claim, at the contracts-library linear vesting
+                    script, holding \code{amount} of the reward token for one
+                    beneficiary. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Because any address can receive outputs, anyone can send UTxOs without the
+NFT to the campaign address. Such outputs steal nothing, but the off-chain
+code and the web application only consider the UTxO that holds the campaign
+NFT.
+
+\subsection{Campaign lifecycle}
+\label{sec:lifecycle}
+
+A campaign passes through four transactions: Create, Claim, Vesting claim
+(the withdrawal of released tokens) and Close. Figure~\ref{fig:lifecycle}
+shows how value moves between the parties and the script addresses, and
+Table~\ref{tab:transactions} lists who signs each transaction.
+
+\begin{figure}[ht]
+  \centering
+  \input{figures/lifecycle}
+  \caption{Lifecycle of a campaign. Boxes are UTxOs or wallets; arrows are
+    transactions, annotated with the signer and the main condition checked.
+    Accent boxes are held by scripts: the campaign UTxO by the
+    \code{campaign} validator and each vesting UTxO by the contracts-library
+    linear vesting validator. The loops are continuation outputs that return
+    to the same script address. Schematic; derived from
+    \filepath{spec/epoch-drop.md}.}
+  \label{fig:lifecycle}
+\end{figure}
+
+\paragraph{Create.} The creator uploads the CSV of \code{address,amount}
+pairs. The off-chain code builds the Merkle tree and checks that the sum of
+the CSV equals the deposited \code{total}, because the validator cannot see
+the CSV. The Create transaction spends a seed UTxO of the creator, mints the
+campaign NFT, locks \code{total} reward tokens at the campaign address with
+an inline datum (Merkle root, an all-zero claim bitmap, the vesting schedule
+and the claim deadline), and pays the fee of
+$\lceil \mathit{total} \times \mathit{fee\_bps} / 10000 \rceil$ reward tokens
+to the platform address, on top of the deposit.
+
+\paragraph{Claim.} A beneficiary, or anyone acting for them, presents the
+leaf index, the beneficiary's payment key hash, the amount and the Merkle
+proof. The validator checks the proof against the stored root, checks that
+the leaf has not been claimed yet, sets its bit in the bitmap and requires
+two outputs: the campaign continuation, reduced by exactly \code{amount}, and
+a vesting UTxO holding exactly \code{amount} in the beneficiary's name.
+
+\paragraph{Vesting claim.} As time passes, the beneficiary withdraws the
+part released so far. This transaction is governed entirely by the
+contracts-library linear vesting validator and is built with its
+\code{claimParts} builder; the remainder stays locked in a vesting
+continuation at the same address.
+
+\paragraph{Close.} After the claim deadline, the creator recovers the
+reward tokens that were not claimed. The NFT is burned in the same
+transaction, which ends the campaign.
+
+\begin{table}[ht]
+  \centering
+  \caption{Transactions of the protocol (from \filepath{spec/epoch-drop.md}).}
+  \label{tab:transactions}
+  \small
+  \begin{tabularx}{\textwidth}{@{}llX@{}}
+    \toprule
+    Transaction & Signed by & Effect \\
+    \midrule
+    Create        & Creator & Spends the seed, mints the NFT, locks
+                              \code{total} at the campaign address and pays
+                              the fee to \code{platform}. \\
+    Claim         & Anyone (usually the claimant) & Verifies the Merkle proof,
+                              sets the bit, takes \code{amount} out of the
+                              campaign and locks it in the beneficiary's
+                              vesting UTxO. \\
+    Vesting claim & Beneficiary & Withdraws what has been released so far
+                              (contracts-library \code{claimParts}). \\
+    Close         & Owner & After \code{claim_deadline}, burns the NFT and
+                              recovers what was not claimed. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Time parameters}
+\label{sec:time-parameters}
+
+Three instants are fixed in the campaign datum when the campaign is created,
+and a fourth is derived from them for each vesting UTxO
+(Table~\ref{tab:time}). All are POSIX times in milliseconds. The protocol
+requires \code{vesting_start < vesting_end}, and the Create transaction must
+be valid only before \code{claim_deadline}; it does not impose an order
+between the claim deadline and the vesting window.
+
+\begin{table}[H]
+  \centering
+  \caption{Time parameters of a campaign (from \filepath{spec/epoch-drop.md}).}
+  \label{tab:time}
+  \small
+  \begin{tabularx}{\textwidth}{@{}lX@{}}
+    \toprule
+    Parameter & Meaning \\
+    \midrule
+    \code{vesting_start}  & Start of the linear vesting created by each claim. \\
+    \code{vesting_end}    & End of the linear vesting; everything is released
+                            from this instant. \\
+    \code{claim_deadline} & Last moment a claim is accepted; \code{Close} is
+                            only valid strictly after it. \\
+    \code{recovery_time}  & Set in every vesting datum to
+                            \code{vesting_end} plus 30 days. After it, the
+                            locker (the beneficiary) may cancel the vesting
+                            UTxO and sweep what remains. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Since the locker of every vesting UTxO is the beneficiary, the
+contracts-library \code{Cancel} path adds no power over the tokens: when it
+opens, everything is already released and the beneficiary could withdraw it
+anyway.
+
+\subsection{Proof distribution}
+\label{sec:proof-distribution}
+
+The full tree and every proof are published as a JSON file alongside the
+campaign. In the web application, a successful Create offers a
+\emph{Download campaign JSON} button; that file holds every proof and the
+campaign identifier (the NFT), and the creator shares it with the
+beneficiaries. In the Claim view, a beneficiary loads the file or a URL to
+it, and the application looks up the connected wallet's proof by its payment
+key hash and checks on-chain whether the leaf has already been claimed.
+
+\subsection{Scope of the current version}
+\label{sec:mvp-scope}
+
+The current version caps a campaign at 4096 beneficiaries, runs on the
+Cardano preprod network, and keeps each campaign in a single UTxO. The last
+choice keeps the protocol simple but serialises claims: concurrent claims
+contend for the same UTxO and the ones that lose the race must be retried.
+These limits and the planned work to lift them are discussed in
+Section~\ref{sec:roadmap}.

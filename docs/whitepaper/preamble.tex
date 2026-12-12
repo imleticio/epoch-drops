@@ -1,0 +1,148 @@
+% Preamble of the Epoch Drops document. Compiled with pdflatex (no shell-escape).
+% Only packages available in a basic TeX Live installation are used.
+
+% ---------------------------------------------------------------- Layout
+\usepackage[a4paper,margin=2.5cm,headheight=14pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage{lmodern}
+\usepackage{textcomp}
+\usepackage{microtype}
+\usepackage{parskip}
+\setlength{\parskip}{0.55em plus 0.2em minus 0.1em}
+
+% ---------------------------------------------------------------- Maths, tables, floats
+\usepackage{amsmath,amssymb}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf,skip=6pt]{caption}
+\usepackage{subcaption}
+
+% ---------------------------------------------------------------- Colour and figures
+\usepackage[table]{xcolor}
+\definecolor{accent}{RGB}{31,78,121}      % restrained blue for headings and links
+\definecolor{codebg}{RGB}{248,248,248}
+\definecolor{codeframe}{RGB}{210,210,210}
+\definecolor{codecomment}{RGB}{105,105,105}
+\definecolor{codekeyword}{RGB}{31,78,121}
+\definecolor{codestring}{RGB}{125,60,20}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,shapes.geometric}
+% PGFPlots is not part of the installed TeX distribution (TeX Live basic).
+% Quantitative charts are drawn with plain TikZ until `pgfplots` is installed.
+
+% ---------------------------------------------------------------- Running headers
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textsc{Epoch Drops}}
+\fancyhead[R]{\small\nouppercase{\leftmark}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\small\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+% ---------------------------------------------------------------- Code listings
+\usepackage{listings}
+\usepackage{upquote}
+
+\lstdefinelanguage{Aiken}{
+  morekeywords={validator,fn,pub,type,const,use,when,is,if,else,expect,let,
+    test,fail,trace,and,or,opaque,via,todo,as},
+  morekeywords=[2]{mint,spend,True,False,Some,None,Void},
+  sensitive=true,
+  morecomment=[l]{//},
+  morestring=[b]",
+}
+
+\lstdefinelanguage{TypeScript}{
+  morekeywords={abstract,any,as,async,await,boolean,break,case,catch,class,
+    const,continue,declare,default,do,else,enum,export,extends,false,finally,
+    for,from,function,if,implements,import,in,instanceof,interface,keyof,let,
+    new,null,number,of,private,protected,public,readonly,return,satisfies,
+    static,string,super,switch,this,throw,true,try,type,typeof,undefined,var,
+    void,while,bigint},
+  sensitive=true,
+  morecomment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  morestring=[b]",
+  morestring=[b]',
+  morestring=[b]`,
+}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{codekeyword},
+  keywordstyle=[2]\color{codekeyword},
+  commentstyle=\color{codecomment}\itshape,
+  stringstyle=\color{codestring},
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  framesep=4pt,
+  xleftmargin=6pt,
+  xrightmargin=6pt,
+  breaklines=true,
+  breakatwhitespace=false,
+  postbreak=\mbox{\textcolor{codecomment}{$\hookrightarrow$}\space},
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  tabsize=2,
+  numbers=none,
+  captionpos=t,
+  abovecaptionskip=4pt,
+  belowcaptionskip=4pt,
+  aboveskip=8pt,
+  belowskip=8pt,
+  upquote=true,
+  literate={→}{{$\rightarrow$}}1 {—}{{---}}1 {–}{{--}}1 {≤}{{$\le$}}1
+           {≥}{{$\ge$}}1 {×}{{$\times$}}1 {…}{{\ldots}}1 {•}{{$\bullet$}}1,
+}
+\renewcommand{\lstlistingname}{Listing}
+\renewcommand{\lstlistlistingname}{List of Listings}
+
+% Repository path in monospace; breaks after `/', `.' and `-' (defined below,
+% after the url package is loaded).
+% Identifier from the code (validator, function, field) in running text.
+\DeclareRobustCommand{\code}[1]{\texttt{\detokenize{#1}}}
+
+% ---------------------------------------------------------------- Bibliography
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hyphens]{url}
+\urlstyle{tt}
+\DeclareUrlCommand{\filepathurl}{\urlstyle{tt}}
+\DeclareRobustCommand{\filepath}[1]{\filepathurl{#1}}
+\Urlmuskip=0mu plus 1mu
+
+% ---------------------------------------------------------------- Hyperlinks (last)
+\usepackage[bookmarksnumbered]{hyperref}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=accent,
+  citecolor=accent,
+  urlcolor=accent,
+  pdftitle={Epoch Drops: Reward Campaigns with Vesting on Cardano},
+  pdfauthor={Leonel, Joel},
+}
+\usepackage{bookmark}
+
+% ---------------------------------------------------------------- Shared TikZ styles
+\tikzset{
+  ed/box/.style={draw=black!75,line width=0.5pt,fill=white,align=center,
+    font=\footnotesize,inner sep=4pt,minimum height=0.95cm,text width=#1,
+    execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}},
+  ed/box/.default=3.1cm,
+  ed/accentbox/.style={ed/box=#1,fill=accent!10},
+  ed/accentbox/.default=3.1cm,
+  ed/flow/.style={-{Latex[length=1.7mm]},line width=0.55pt,draw=black!80},
+  ed/dashed/.style={-{Latex[length=1.7mm]},line width=0.5pt,draw=black!65,dashed},
+  ed/label/.style={font=\scriptsize,align=center,fill=white,inner sep=1.5pt},
+  ed/region/.style={draw=black!35,line width=0.4pt,dashed,rounded corners=1pt,
+    inner sep=7pt},
+  ed/regionlabel/.style={font=\scriptsize\itshape,text=black!65,anchor=north west,
+    inner sep=2pt},
+}

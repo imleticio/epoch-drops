@@ -1,0 +1,45 @@
+% Epoch Drops: project document (protocol, architecture, implementation and
+% business model). Build with `just -f docs/whitepaper/Justfile build`.
+\documentclass[11pt,a4paper]{article}
+
+\input{preamble}
+
+\title{%
+  \textbf{Epoch Drops}\\[0.4em]
+  \Large Reward Campaigns with Vesting on Cardano\\[0.6em]
+  \normalsize Protocol, Architecture, Implementation and Business Model}
+\author{Leonel (\href{https://github.com/imleticio}{@imleticio})
+  \and Joel (\href{https://github.com/senkuch4n}{@senkuch4n})}
+\date{\today}
+
+\begin{document}
+
+\begin{titlepage}
+  \maketitle
+  \thispagestyle{empty}
+  \input{sections/abstract}
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+
+\input{sections/introduction}
+\input{sections/overview}
+\input{sections/architecture}
+\input{sections/onchain}
+\input{sections/offchain}
+\input{sections/frontend}
+\input{sections/testing}
+\input{sections/security}
+\input{sections/deployment}
+\input{sections/economics}
+\input{sections/roadmap}
+\input{sections/conclusion}
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
