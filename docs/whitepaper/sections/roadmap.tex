@@ -1,3 +1,92 @@
 \section{Limitations and Roadmap}
 \label{sec:roadmap}
-% TODO(T4): current limits and planned work.
+
+The current version deliberately keeps the protocol small: one campaign is
+one UTxO, vesting is linear, and the fee is fixed by the deployed
+parameters. This section states the limits that follow from those choices
+and from the state of the project, and the planned work to lift them.
+
+\subsection{Current limitations}
+\label{sec:limitations}
+
+\paragraph{One claim per block.} A campaign is a single UTxO, and every
+Claim spends it and recreates it with one more bit set. At most one claim
+per campaign can therefore be included in a block. The specification
+estimates the resulting ceiling at about 180 claims per hour with blocks of
+about 20 seconds, so 4096 beneficiaries are covered in about 23 hours under
+perfect ordering. In practice concurrent claimants contend for the same
+UTxO and all but one of their transactions fail; the web application
+retries a failed claim up to three times (Section~\ref{sec:frontend}).
+
+\paragraph{Cap of 4096 beneficiaries.} The claim bitmap has a fixed size of
+512 bytes, which bounds a campaign to 4096 leaves
+(Section~\ref{sec:onchain}). Larger distributions must be split into
+several campaigns; as shown in Section~\ref{sec:econ-formula}, the split
+does not change the total fee beyond rounding.
+
+\paragraph{Linear vesting only.} Every claim creates a linear vesting UTxO
+of the contracts-library with the schedule fixed at creation. Step-wise
+release is not supported.
+
+\paragraph{No pause.} Once created, a campaign accepts claims until its
+claim deadline; it cannot be paused.
+
+\paragraph{Fixed fee.} The rate is a validator parameter
+(\code{fee_bps = 50}) and is paid in the reward token. All campaigns under
+the deployed parameters pay the same rate to the same address, and the fee
+creates a treasury of heterogeneous tokens (Section~\ref{sec:econ-treasury}).
+
+\paragraph{State of the deployment.} The system runs on the Cardano preprod
+network only; the web application refuses a wallet on mainnet, and the URL
+of a hosted instance is still to be determined.
+
+\paragraph{Third-party dependency.} Every vesting position is held by the
+contracts-library linear vesting validator, which is a pre-release (v0.x)
+and has not been audited; its version is pinned to v0.2.0
+(Section~\ref{sec:third-party}). The specification also records a reported,
+not yet verified, issue in the library's \code{cancelParts} builder, which
+is said to accept \code{validFrom} equal to the recovery time while the
+chain requires it to be strictly greater.
+
+\subsection{Roadmap}
+\label{sec:roadmap-items}
+
+The planned work is listed in Table~\ref{tab:roadmap}, in the order given
+by the specification and the pitch. None of the items has a date yet; the
+only fixed milestone is the hackathon submission on 13 December.
+
+\begin{table}[H]
+  \centering
+  \caption{Roadmap (from \filepath{spec/epoch-drop.md}, \filepath{README.md}
+    and \filepath{docs/pitch.md}).}
+  \label{tab:roadmap}
+  \small
+  \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{3.6cm}X@{}}
+    \toprule
+    & Item & Description and limitation addressed \\
+    \midrule
+    1 & Batch claim & A relayer spends the campaign input once, creates one
+      vesting output per beneficiary and marks several bits in one
+      transaction. It keeps the rule of one campaign input per transaction,
+      but needs a new redeemer and must map each leaf to a distinct vesting
+      output (for example by output index), so that one output cannot
+      satisfy two leaves. Addresses the one-claim-per-block limit. \\
+    2 & Sharding & A campaign is split into $K$ UTxOs, each holding a
+      subtree with its own root and bitmap. Allows concurrent claims and
+      more than 4096 recipients. \\
+    3 & Per-epoch steps & Release tokens epoch by epoch instead of
+      linearly. \\
+    4 & Pause & Pause a campaign through the contracts-library Settings. \\
+    5 & Configurable fee & Since the fee is already a validator parameter:
+      lower tiers, a fee set per campaign, or a fee paid in ADA. Addresses
+      the fixed rate and the treasury risk of
+      Section~\ref{sec:econ-treasury}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Batch claim and sharding change the throughput of a campaign without
+changing its economics: the fee is still charged once, at creation, on the
+total. The configurable fee is the only roadmap item that changes the
+revenue model, and it is also the one that removes the main financial risk
+identified in Section~\ref{sec:economics}.

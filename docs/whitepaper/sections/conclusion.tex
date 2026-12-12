@@ -1,3 +1,32 @@
 \section{Conclusion}
 \label{sec:conclusion}
-% TODO(T4): closing summary.
+
+Airdrops that release a whole allocation at once are largely sold within
+days, as the studies cited in Section~\ref{sec:problem} show. Epoch Drops
+answers that pattern on Cardano by combining two mechanisms: Merkle claims,
+which keep the on-chain state of a campaign to a 32-byte root and a
+fixed-size bitmap, and vesting by default, which sends every claim to a
+linear vesting UTxO of IOG's contracts-library in the beneficiary's name
+instead of to a wallet. A single Aiken validator, \code{campaign}, enforces
+the whole lifecycle, so neither the creator nor the platform can divert the
+deposited tokens, and every step from Create to the final withdrawal and
+Close has been executed with real transactions on preprod
+(Section~\ref{sec:deployment}).
+
+The business model follows from the same validator. A fee of 0.5\%
+(\code{fee_bps = 50}), paid in the reward token on top of the deposit, is a
+condition for a campaign to exist, so revenue is collected without
+invoices and grows linearly with campaign volume, while every network fee
+of the lifecycle is borne by the party that submits the transaction. The
+platform breaks even at an annual volume of two hundred times its fixed
+costs (Section~\ref{sec:econ-breakeven}); whether that volume is reached is
+not yet measured. The main risks are commercial and financial rather than
+technical: a rate above that of comparable tools on other chains, and a
+treasury held in customers' tokens.
+
+The roadmap addresses the remaining limits: batch claims and sharding for
+throughput and size, per-epoch steps and pausing for flexibility, and a
+configurable fee, including one in ADA, for pricing and treasury risk.
+With those in place, Epoch Drops offers Cardano projects a way to reward
+their communities in which the reward lasts as long as the vesting
+schedule, not as long as the first trade.

@@ -1,3 +1,505 @@
 \section{Business Model and Profitability}
 \label{sec:economics}
-% TODO(T4): revenue formula, scenarios, competitors and chart.
+
+Epoch Drops earns a fixed percentage of every campaign that is created with
+it. This section describes who pays and why, how the fee is enforced, how
+revenue scales with campaign volume, which costs the platform bears, and how
+the offer compares with the vesting tools available on other chains. The
+repository contains no measured campaign volume yet; every figure below is
+therefore either taken from the repository and its cited sources or
+explicitly labelled as an assumption, with its arithmetic shown.
+
+\subsection{Customers and value proposition}
+\label{sec:econ-customers}
+
+The customers of Epoch Drops are the organisations that distribute a native
+token to many people. Table~\ref{tab:econ-segments} lists the five segments
+identified in the pitch of the project, with the campaign each of them
+typically runs.
+
+\begin{table}[H]
+  \centering
+  \caption{Customer segments and typical campaigns (from
+    \filepath{docs/pitch.md}, ``Who pays, and why'').}
+  \label{tab:econ-segments}
+  \small
+  \begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{4.6cm}X@{}}
+    \toprule
+    Customer & Typical campaign & What the campaign gains from vesting \\
+    \midrule
+    DEXs              & Liquidity-mining and trading rewards &
+      Rewards for liquidity are released over time instead of being sold
+      on the same venue on the first day. \\
+    Lending protocols & Rewards for suppliers and borrowers &
+      Reward tokens stay locked for the vesting window, so the incentive
+      lasts beyond the claim. \\
+    NFT projects      & Token drops to holders &
+      A drop to many holders without per-holder contracts or a custodian. \\
+    DReps             & Rewards for the people who delegate their vote &
+      A recurring reward to delegators, enforced by a validator rather
+      than by the DRep's own operations. \\
+    Stake pools       & Extra rewards for delegators &
+      Same as for DReps, with delegators as beneficiaries. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+The reason to pay is the same for all five segments. A customer obtains
+vesting for its community without writing, auditing or operating its own
+contracts, and without asking the recipients to trust an intermediary,
+because the rules of the campaign are enforced by the \code{campaign}
+validator (Section~\ref{sec:onchain}). The token is protected from the
+first-day selling documented in Section~\ref{sec:problem}, and the reward
+keeps the community engaged for the whole vesting period. DReps and stake
+pools are specific to Cardano's governance and staking model and already
+reward their communities, which makes them natural customers.
+
+Beneficiaries are not customers in the revenue sense. They pay nothing to
+the platform; a claimer pays only the network fee and the minimum ADA of the
+vesting output it creates (Section~\ref{sec:econ-costs}).
+
+\subsection{Revenue mechanism: a fee enforced by the validator}
+\label{sec:econ-fee}
+
+The only source of revenue is a platform fee of 0.5\% of each campaign,
+paid in the reward token when the campaign is created. Three properties
+define it.
+
+\begin{description}
+  \item[Rate.] The validator is parameterised with \code{fee_bps = 50}, that
+    is 50 basis points or 0.5\% (Section~\ref{sec:arch-onchain}).
+  \item[Currency.] The fee is paid in the reward token of the campaign, so a
+    creator needs no asset other than the token it is already
+    distributing.
+  \item[On top of the deposit.] The fee is added to the deposit rather than
+    deducted from it, so every beneficiary receives the full amount on the
+    list.
+\end{description}
+
+The fee is not an invoice that can be ignored: a campaign cannot exist
+unless its Create transaction pays the fee. Listing~\ref{lst:econ-fee} shows
+the two functions that implement the rule in the on-chain library. The
+amount owed is $\lceil \mathit{total} \cdot \mathit{fee\_bps} / 10000
+\rceil$, computed in integer arithmetic by adding $9999$ before the
+division, and \code{pays_fee} requires at least one output to the
+\code{platform} address holding that many reward tokens.
+
+\begin{lstlisting}[language=Aiken,
+  caption={Fee computation and fee check (\filepath{on-chain/lib/epoch_drops/campaign.ak}).},
+  label={lst:econ-fee}]
+/// Fee owed to the platform for a campaign locking `total` reward tokens:
+/// `ceil(total * fee_bps / 10000)`.
+pub fn fee_for(total: Int, fee_bps: Int) -> Int {
+  ( total * fee_bps + 9999 ) / 10000
+}
+
+/// Whether some output pays at least `fee` of the reward token to `platform`.
+fn pays_fee(
+  outputs: List<Output>,
+  platform: Address,
+  datum: CampaignDatum,
+  fee: Int,
+) -> Bool {
+  let (reward_policy, reward_name) = datum.reward_token
+  list.any(
+    outputs,
+    fn(output) {
+      output.address == platform && assets.quantity_of(
+        output.value,
+        reward_policy,
+        reward_name,
+      ) >= fee
+    },
+  )
+}
+\end{lstlisting}
+
+The check is the last conjunct of \code{validate_create}, where
+\code{total} is the quantity of the reward token locked in the campaign
+output:
+
+\begin{lstlisting}[language=Aiken,
+  caption={The fee condition inside \code{validate_create} (\filepath{on-chain/lib/epoch_drops/campaign.ak}).},
+  label={lst:econ-fee-call}]
+    // The fee is paid on top of `total` (T1).
+    pays_fee(outputs, platform, datum, fee_for(total, fee_bps)),
+\end{lstlisting}
+
+The off-chain package mirrors the same formula, so that the web application
+previews exactly the fee that the validator will demand
+(Listing~\ref{lst:econ-fee-ts}); the Create builder refuses to build a
+transaction when the wallet holds less than $\mathit{total} +
+\mathit{fee}$ of the reward token.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Fee constant and computation off-chain (\filepath{off-chain/src/tx/campaign.ts}, abridged).},
+  label={lst:econ-fee-ts}]
+/** The platform fee in basis points: 0.5% (spec "Parameters"). */
+export const CAMPAIGN_FEE_BPS = 50;
+
+/** `ceil(total * fee_bps / 10000)`, as the validator computes it (T1). */
+export function campaignFee(total: bigint, feeBps: number): bigint {
+  // ... argument checks ...
+  return (total * BigInt(feeBps) + 9999n) / 10000n;
+}
+\end{lstlisting}
+
+Two further rules protect the revenue. Exactly one token is minted under
+the campaign policy per transaction, so one fee output cannot back two
+campaigns (threat T2), and Create transactions that omit the fee, underpay
+it or send it to another address are rejected by threat-named tests such as
+\code{t01_create_without_fee_output_fails}
+(Sections~\ref{sec:testing} and~\ref{sec:security}). Because
+\code{platform} and \code{fee_bps} are parameters of the validator, they
+fix its script hash: every campaign created under the deployed parameters
+(Section~\ref{sec:deployment}) pays the same rate to the same address, and a
+different rate produces a different script and campaign address.
+
+\subsection{Revenue formula}
+\label{sec:econ-formula}
+
+For one campaign that distributes $T$ base units of a reward token, the fee
+is
+\begin{equation}
+  f(T) = \left\lceil \frac{T \cdot \mathit{fee\_bps}}{10^4} \right\rceil
+       = \left\lceil 0.005\,T \right\rceil ,
+  \qquad 0 \le f(T) - 0.005\,T < 1 ,
+  \label{eq:econ-fee}
+\end{equation}
+and the creator deposits $D = T + f(T)$. Measured against the creator's
+total outlay, the fee is $f/D \approx 0.005/1.005 \approx 0.4975\%$; measured
+against the amount distributed, it is $0.5\%$ plus a rounding term of less
+than one base unit.
+
+Revenue is collected in kind, as a basket of reward tokens. Valuing each fee
+at the price $p_i$ of its token when campaign $i$ is created, the revenue of
+a period with campaigns $i = 1,\dots,n$ is
+\begin{equation}
+  R = \sum_{i=1}^{n} p_i\, f(T_i) \;\approx\; 0.005 \sum_{i=1}^{n} p_i\, T_i
+    = 0.005\, V ,
+  \label{eq:econ-revenue}
+\end{equation}
+where $V$ is the value of all campaigns of the period. Revenue is linear in
+$V$: it grows with the number and the size of campaigns and does not depend
+on the number of beneficiaries or claims. The repository contains no token
+prices, so $R$ in a currency is only defined once $p_i$ is known; the
+rounding term adds less than one base unit per campaign.
+
+A consequence of the linearity concerns the cap of 4096 beneficiaries per
+campaign (Section~\ref{sec:mvp-scope}). A distribution to more recipients has
+to be split into several campaigns, but the total fee is unchanged except
+for the rounding of each part, since $f$ is proportional to $T$.
+
+\subsection{Worked examples}
+\label{sec:econ-examples}
+
+\paragraph{Illustrative campaign.} The pitch of the project uses a
+hypothetical campaign of ten million tokens (Table~\ref{tab:econ-example}).
+The fee is $0.005 \times 10{,}000{,}000 = 50{,}000$ tokens and the creator
+deposits $10{,}050{,}000$ tokens in total.
+
+\begin{table}[H]
+  \centering
+  \caption{Illustrative campaign with hypothetical amounts (from
+    \filepath{docs/pitch.md}, ``Revenue model'').}
+  \label{tab:econ-example}
+  \small
+  \begin{tabular}{@{}lr@{}}
+    \toprule
+    & Tokens \\
+    \midrule
+    Campaign total (sum of the CSV)   & 10{,}000{,}000 \\
+    Platform fee (0.5\%)              & 50{,}000 \\
+    Creator deposits in total         & 10{,}050{,}000 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Preprod demonstration.} The demonstration Create on preprod
+(Section~\ref{sec:deployment}) locked 1{,}500 EPOCHTEST for two
+beneficiaries and paid a fee of 8 EPOCHTEST to the platform address:
+$0.005 \times 1500 = 7.5$, rounded up to 8 by Equation~\eqref{eq:econ-fee}.
+The rounding raises the effective rate of this small campaign to
+$8/1500 \approx 0.53\%$; for large campaigns it is negligible. EPOCHTEST is a
+test token without market value, so this transaction demonstrates the
+mechanism, not revenue.
+
+\paragraph{Size of existing Cardano programmes.} Several Cardano projects
+have already distributed rewards over time with other tools. Two of them
+state their size in tokens: the Orcfax ISPO distributed 100 million FACT
+with a 6-month vesting through Tosidrop \citep{orcfaxispo}, and the Minswap
+fair-launch stake-pool offering distributed 125 million tokens
+\citep{minswapfiso}. Liqwid distributed 60\% of the LQ supply linearly over
+3 years \citep{liqwidtokenomics}, and Iagon runs a liquidity-provider rewards
+programme \citep{iagonlspo}; the absolute sizes of the last two are not
+recorded in the repository. As a hypothetical sizing exercise only, a
+distribution of 100 million FACT through Epoch Drops would carry a fee of
+$0.005 \times 10^8 = 500{,}000$ FACT, and one of 125 million tokens a fee of
+$625{,}000$ tokens. These programmes did not use Epoch Drops, and they would
+have required several campaigns each if they had more than 4096
+recipients; the figures indicate the scale of distributions that already
+take place, not demand for the platform.
+
+\subsection{Revenue scenarios}
+\label{sec:econ-scenarios}
+
+Since no campaign volume has been measured, Table~\ref{tab:econ-scenarios}
+derives annual revenue from Equation~\eqref{eq:econ-revenue} for three sets
+of inputs. The number of campaigns per year and their average value are
+\emph{assumptions} (A1 and A2), chosen only to span two orders of magnitude;
+the fee rate is the deployed \code{fee_bps = 50}. Values are in US dollars
+at the price of each reward token when its campaign is created.
+
+\begin{table}[H]
+  \centering
+  \caption{Annual revenue scenarios. Inputs marked A are assumptions, not
+    estimates or measurements; the rate is taken from the deployed
+    validator parameters.}
+  \label{tab:econ-scenarios}
+  \small
+  \begin{tabular}{@{}lrrr@{}}
+    \toprule
+    & Conservative & Base & Optimistic \\
+    \midrule
+    A1: campaigns per year, $n$            & 10 & 50 & 200 \\
+    A2: average campaign value, $\bar v$ (USD) & 25{,}000 & 100{,}000 & 250{,}000 \\
+    Annual volume, $V = n\,\bar v$ (USD)   & 250{,}000 & 5{,}000{,}000 & 50{,}000{,}000 \\
+    Fee rate (\code{fee_bps = 50})         & 0.5\% & 0.5\% & 0.5\% \\
+    Annual revenue, $R = 0.005\,V$ (USD)    & 1{,}250 & 25{,}000 & 250{,}000 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The arithmetic of each column is $R = 0.005 \times n \times \bar v$: $0.005
+\times 10 \times 25{,}000 = 1{,}250$; $0.005 \times 50 \times 100{,}000 =
+25{,}000$; $0.005 \times 200 \times 250{,}000 = 250{,}000$.
+Figure~\ref{fig:econ-revenue} draws the same relation over four orders of
+magnitude of volume, together with the 0.19\% token fee of Streamflow
+\citep{streamflowcosts} for reference. The figures are revenue at creation
+prices; what the platform finally realises also depends on the treasury
+risk discussed in Section~\ref{sec:econ-treasury}.
+
+\begin{figure}[ht]
+  \centering
+  \input{figures/economics-revenue}
+  \caption{Annual platform revenue as a function of annual campaign volume,
+    on logarithmic axes. The solid line is
+    Equation~\eqref{eq:econ-revenue} with \code{fee_bps = 50}; the dashed
+    line applies only the 0.19\% token-fee component of Streamflow's vesting
+    pricing \citep{streamflowcosts}, without its fixed SOL charge. Points are
+    the scenarios of Table~\ref{tab:econ-scenarios}, whose volumes are
+    assumptions. Revenue is valued at creation prices and ignores
+    the rounding term of Equation~\eqref{eq:econ-fee}.}
+  \label{fig:econ-revenue}
+\end{figure}
+
+\subsection{Operating costs}
+\label{sec:econ-costs}
+
+The cost structure of the platform is light, because the network fees of
+every transaction in the lifecycle are paid by the party that submits it
+(Table~\ref{tab:econ-costs}). The platform does not submit any transaction
+of the campaign lifecycle, so its marginal on-chain cost per campaign is
+zero.
+
+\begin{table}[H]
+  \centering
+  \caption{Who bears each cost (from \filepath{README.md},
+    \filepath{spec/epoch-drop.md} and \filepath{off-chain/src/tx/create.ts}).
+    No amounts in ADA or currency are recorded in the repository.}
+  \label{tab:econ-costs}
+  \small
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.4cm}lX@{}}
+    \toprule
+    Cost & Borne by & Notes \\
+    \midrule
+    Create: network fee, minimum ADA of the campaign and fee outputs &
+      Creator & Paid from the creator's wallet UTxOs, together with
+      $\mathit{total} + \mathit{fee}$ reward tokens. \\
+    Claim: network fee, minimum ADA of the vesting output & Submitter &
+      Usually the claimant; anyone may submit. \\
+    Vesting claim: network fee & Beneficiary & Built with the
+      contracts-library \code{claimParts}. \\
+    Close: network fee & Owner & Recovers the unclaimed tokens and the
+      ADA of the campaign UTxO. \\
+    Chain provider & Platform & Demeter by default, Blockfrost as
+      fallback (Section~\ref{sec:chain-access}); the hosted web application
+      uses the key of whoever hosts it. Price not stated. \\
+    Hosting of the web application & Platform & The hosted URL is still
+      to be determined (Section~\ref{sec:deployment}). Price not stated. \\
+    Treasury operations & Platform & Network and exchange fees to
+      consolidate or convert the fee tokens; not stated. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+The fee output also carries the minimum ADA that the ledger requires of
+every output holding a native token. That ADA comes from the creator's
+wallet and accrues to the platform address together with the fee; its
+amount depends on the protocol parameters and is not recorded in the
+repository, so it is not counted as revenue here.
+
+The platform's costs are therefore fixed rather than proportional to
+volume: the chain provider, hosting, and development and maintenance.
+Before a mainnet launch, an audit is a further fixed cost to consider: the
+contracts-library on which every vesting position depends is pre-release and
+not audited (Section~\ref{sec:third-party}), and the repository does not
+report an audit of the \code{campaign} validator either.
+
+\subsection{Break-even}
+\label{sec:econ-breakeven}
+
+With fixed annual costs $C$ and revenue $R = 0.005\,V$, the platform breaks
+even at the annual campaign volume
+\begin{equation}
+  V^{*} = \frac{C}{0.005} = 200\,C .
+  \label{eq:econ-breakeven}
+\end{equation}
+Every dollar of annual cost therefore requires two hundred dollars of
+campaign volume. Because $C$ is not stated in the repository,
+Table~\ref{tab:econ-breakeven} evaluates Equation~\eqref{eq:econ-breakeven}
+for three cost levels that are \emph{assumptions} (A3), chosen to bracket a
+small team running a hosted application; they are not a budget.
+
+\begin{table}[H]
+  \centering
+  \caption{Break-even volume for assumed annual costs. The number of
+    campaigns uses the base-scenario average value of
+    Table~\ref{tab:econ-scenarios} (assumption A2).}
+  \label{tab:econ-breakeven}
+  \small
+  \begin{tabular}{@{}rrr@{}}
+    \toprule
+    A3: annual fixed cost & Break-even volume & Campaigns needed \\
+    $C$ (USD) & $V^{*} = 200\,C$ (USD) & at $\bar v = 100{,}000$ USD \\
+    \midrule
+    5{,}000   & 1{,}000{,}000  & 10 \\
+    25{,}000  & 5{,}000{,}000  & 50 \\
+    100{,}000 & 20{,}000{,}000 & 200 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Read together with Table~\ref{tab:econ-scenarios}, the conservative
+scenario ($R = 1{,}250$ USD) does not cover even the lowest cost level, the
+base scenario ($R = 25{,}000$ USD) covers the middle one exactly, and the
+optimistic scenario ($R = 250{,}000$ USD) covers the highest one with a
+margin of $250{,}000 - 100{,}000 = 150{,}000$ USD. Profitability thus
+depends on reaching a volume of the order of millions of dollars per year;
+with near-zero marginal cost per campaign, every campaign above $V^{*}$
+contributes almost entirely to margin.
+
+\subsection{Treasury risk of a fee in the reward token}
+\label{sec:econ-treasury}
+
+Charging in the reward token removes friction for the creator, but it gives
+the platform a treasury made of a basket of its customers' tokens rather
+than of ADA. Revenue valued at creation prices
+(Equation~\ref{eq:econ-revenue}) may differ from what can finally be
+realised for four reasons:
+
+\begin{itemize}
+  \item \emph{Price risk.} The value of each fee follows the price of its
+    token, and Section~\ref{sec:problem} documents that most tokens
+    launched with airdrops in 2024 lost value within weeks
+    \citep{keyrock2024airdrops,dlnews2024keyrock}.
+  \item \emph{Liquidity risk.} A token may have little or no market, so its
+    fee cannot be converted at the reference price, or at all.
+  \item \emph{Conflict with the value proposition.} Selling a customer's
+    token immediately after its campaign is created is the behaviour Epoch
+    Drops exists to prevent; a platform that dumps its fees works against
+    its own customers.
+  \item \emph{Concentration.} A few large campaigns can dominate the
+    basket, so the treasury inherits the risk of a single token.
+\end{itemize}
+
+The roadmap already contains the structural mitigation: the fee is a
+parameter of the validator, and the planned configurable fee includes a fee
+paid in ADA (Section~\ref{sec:roadmap}). Until then, a treasury policy can
+reduce the exposure. Such a policy is not implemented in the repository and
+is listed here as a proposal: converting fees gradually rather than at
+creation, in line with the vesting the platform sells; valuing illiquid
+tokens at zero when forecasting; and reporting the basket by token so that
+concentration is visible.
+
+\subsection{Competitive position}
+\label{sec:econ-competitors}
+
+Vesting and claim tools exist on other chains, but none of them runs on
+Cardano. Table~\ref{tab:econ-competitors} compares their published pricing
+with that of Epoch Drops.
+
+\begin{table}[H]
+  \centering
+  \caption{Pricing of vesting and claim tools (from \filepath{docs/pitch.md},
+    ``Market and comparison'', and the cited pages). The last column applies
+    only the percentage component, where one exists, to the 10{,}000{,}000-token
+    campaign of Table~\ref{tab:econ-example}.}
+  \label{tab:econ-competitors}
+  \small
+  \begin{tabularx}{\textwidth}{@{}llXl@{}}
+    \toprule
+    Tool & Chain & Pricing & On 10M tokens \\
+    \midrule
+    Streamflow \citep{streamflowcosts} & Solana & Vesting: 0.16--0.21 SOL
+      plus a 0.19\% token fee; airdrop claims paid by the recipient &
+      19{,}000 tokens + SOL \\
+    Sablier \citep{sablierpricing} & EVM & Flat interface fees: about
+      \$0.99 per withdrawal, up to \$1.99 per airdrop claim &
+      No percentage \\
+    Hedgey \citep{hedgeyvesting} & EVM & Vesting and claims, free & 0 \\
+    Epoch Drops & Cardano & 0.5\% in the reward token
+      (\code{fee_bps = 50}), enforced by the validator; claimers pay only
+      network fees and minimum ADA & 50{,}000 tokens \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+The rate of 0.5\% is above what these tools charge: about 2.6 times the
+0.19\% token fee of Streamflow, which in turn adds a fixed SOL charge, while
+Hedgey offers a free tier and Sablier charges flat amounts per action. It is
+nonetheless in the same range as a percentage fee, and it buys what those
+tools do not offer on Cardano: a distribution native to the chain, with
+Merkle claims for up to 4096 recipients per campaign, no operator in the
+loop, vesting by default through the contracts-library validator, and a fee
+paid in the token being distributed. The higher price is the trade-off on
+which the business model rests. Because the fee is a validator parameter,
+lower or configurable tiers can be introduced without changing the
+protocol, at the cost of a new script hash per tier.
+
+Within Cardano, the alternatives are those of
+Section~\ref{sec:existing-options}: plain airdrops or bulk sends, which are
+cheap but unlocked; custodial or operator-run distribution, which requires
+trust; and custom contracts per project, which require development and an
+audit each time. The Orcfax distribution, for example, ran through
+Tosidrop \citep{orcfaxispo}.
+
+\subsection{Go-to-market}
+\label{sec:econ-gtm}
+
+The facts that shape the launch are recorded in the repository: the platform
+runs on preprod only, the hosted URL of the web application is still to be
+determined, and the contracts-library is not audited. A path to revenue
+therefore starts with a mainnet deployment, a hosted application and an
+audit decision (Section~\ref{sec:econ-costs}). The steps that follow are
+the plan derived from the pitch, not completed activities.
+
+\begin{enumerate}
+  \item \emph{Segments with recurring campaigns first.} DReps and stake
+    pools already reward their delegators and do so repeatedly, so a single
+    integration produces several campaigns over time. DEXs and lending
+    protocols follow, since their liquidity and borrowing rewards are also
+    periodic.
+  \item \emph{Low onboarding cost.} A campaign is launched from one CSV and
+    one transaction in a web application with a CIP-30 wallet; the creator
+    needs no asset other than the reward token, and beneficiaries need no
+    account, only the campaign JSON or a link to it
+    (Section~\ref{sec:proof-distribution}).
+  \item \emph{Evidence from the problem.} The selling figures of
+    Section~\ref{sec:problem} and the existing Cardano programmes with
+    vesting (Section~\ref{sec:econ-examples}) are the argument presented to
+    projects that are about to distribute a token.
+  \item \emph{Price as a lever.} Configurable tiers and a fee in ADA
+    (Section~\ref{sec:roadmap}) allow a lower rate for large or recurring
+    customers, if the 0.5\% rate proves to be a barrier.
+\end{enumerate}
