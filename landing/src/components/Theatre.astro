@@ -18,6 +18,7 @@ import Identicon from "./Identicon.astro";
 import Rows from "./Rows.astro";
 import SectionHead from "./SectionHead.astro";
 import Stamp from "./Stamp.astro";
+import TrafficLights from "./TrafficLights.astro";
 
 const MESH: Record<Mesh, string> = {
   teal: "mesh-teal",
@@ -125,7 +126,8 @@ const campaign = `${SCRIPT_HASH.slice(0, 6)}…${SCRIPT_HASH.slice(-6)}`;
       }
       <div class="win">
         <div class="wbar" aria-hidden="true">
-          <i></i><i></i><i></i>&nbsp;Epoch Drops · Preprod · simulated
+          <TrafficLights />
+          <span class="ml-1">Epoch Drops · Preprod · simulated</span>
           <span class="apptabs" data-wtabs>
             {APP_TABS.map((tab, i) => <span class:list={[i === 0 && "on"]}>{tab}</span>)}
           </span>
@@ -463,12 +465,6 @@ const campaign = `${SCRIPT_HASH.slice(0, 6)}…${SCRIPT_HASH.slice(-6)}`;
     border-bottom: 1px solid var(--color-line);
     font: 0.75rem var(--font-mono);
     color: var(--color-muted);
-  }
-  .wbar > i {
-    width: 9px;
-    height: 9px;
-    border-radius: 9999px;
-    background: var(--color-surface-3);
   }
   .apptabs {
     display: none;

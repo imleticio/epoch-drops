@@ -1,20 +1,23 @@
 ---
-// What sits between two sections, by kind (content.ts TRANSITIONS): a few
-// loud typographic signs and quiet editorial indices.
-//   sign  — oversized display words drifting past, faster while the page
-//           scrolls (scripts/marquee.ts)
+// What sits between two sections, by kind (content.ts TRANSITIONS), each
+// kind once:
+//   sign  — oversized display words drifting past
 //   code  — the flow sketched as code beside "( 02 )" and the section name
-//   facts — the section's index over a slow marquee of on-chain facts
+//   tapes — two tapes crossing in an X: the on-chain facts on a violet tape
+//           over a dark brand tape running the other way
 //   stat  — one giant outlined figure with its caption
-//   index — a hairline, "( 06 )", the section name and a meta note
-// Marquees carry their words once as text and once more, hidden, to loop.
-// Signs reveal as they enter view (motion.ts); without the script or under
-// reduced motion they are shown still. The theatre's pause holds them all.
+// The sign and the tapes drift faster while the page scrolls
+// (scripts/marquee.ts); their loop copies are hidden, the words read once
+// (the tapes' facts as a list). Signs reveal as they enter view (motion.ts);
+// without the script or under reduced motion all of it stands still. The
+// theatre's pause holds it all.
 import {
   CODE_SIGN,
+  CODE_SIGN_LABEL,
   FACTS,
   SIGN_PHRASES,
   STAT_SIGN,
+  TAPE_WORDS,
   TRANSITIONS,
 } from "../lib/content";
 
@@ -25,14 +28,15 @@ interface Props {
 
 const t = TRANSITIONS.find((x) => x.to === Astro.props.to);
 if (!t) throw new Error(`No section transition for "${Astro.props.to}"`);
-const counter = `( ${t.index} )`;
+/** Brand words repeated so one loop copy outruns the widest screen. */
+const tapeWords = Array.from({ length: 4 }, () => TAPE_WORDS).flat();
 ---
 
 <div class="pt-section" data-transition={t.to} data-kind={t.kind}>
   {
     t.kind === "sign" && (
-      <div class="marquee sign" data-marquee data-sign>
-        <div class="track" data-track>
+      <div class="marquee sign" data-marquee>
+        <div class="track" data-drift="1">
           {[false, true].map((copy) => (
             <p
               class="group"
@@ -69,43 +73,53 @@ const counter = `( ${t.index} )`;
           ))}
         </pre>
         <div class="lg:text-right">
-          <p class="paren">{counter}</p>
-          <p class="name">{t.label}</p>
-          <p class="meta">{t.meta}</p>
+          <p class="paren">( {CODE_SIGN_LABEL.index} )</p>
+          <p class="name">{CODE_SIGN_LABEL.label}</p>
+          <p class="meta">{CODE_SIGN_LABEL.meta}</p>
         </div>
       </div>
     )
   }
 
   {
-    t.kind === "facts" && (
-      <>
-        <div class="page index">
-          <p class="m-0 flex items-baseline gap-4">
-            <span class="counter">{counter}</span>
-            <span class="label">{t.label}</span>
-          </p>
-          <p class="meta hidden sm:block">{t.meta}</p>
-        </div>
-        <div class="marquee facts" data-marquee>
-          <div class="track">
-            {[false, true].map((copy) => (
-              <p
-                class="group"
-                data-copy={copy ? "" : undefined}
-                aria-hidden={copy ? "true" : undefined}
-              >
-                {FACTS.map((fact) => (
+    t.kind === "tapes" && (
+      <div class="tapes">
+        <ul class="sr-only">
+          {FACTS.map((fact) => (
+            <li>
+              <b>{fact.value}</b> {fact.label}
+            </li>
+          ))}
+        </ul>
+        <div class="tape back" data-tape="back" aria-hidden="true">
+          <div class="track" data-drift="-1">
+            {[0, 1].map(() => (
+              <p class="group">
+                {tapeWords.map((word) => (
                   <span>
-                    {fact}
-                    <i aria-hidden="true">·</i>
+                    {word}
+                    <i>✦</i>
                   </span>
                 ))}
               </p>
             ))}
           </div>
         </div>
-      </>
+        <div class="tape front grain" data-tape="front" aria-hidden="true">
+          <div class="track" data-drift="1">
+            {[0, 1].map(() => (
+              <p class="group">
+                {FACTS.map((fact) => (
+                  <span>
+                    <b>{fact.value}</b> {fact.label}
+                    <i>✦</i>
+                  </span>
+                ))}
+              </p>
+            ))}
+          </div>
+        </div>
+      </div>
     )
   }
 
@@ -120,18 +134,6 @@ const counter = `( ${t.index} )`;
           <span class="figure">{STAT_SIGN.figure}</span>
           <span class="caption">{STAT_SIGN.caption}</span>
         </p>
-      </div>
-    )
-  }
-
-  {
-    t.kind === "index" && (
-      <div class="page index">
-        <p class="m-0 flex items-baseline gap-4">
-          <span class="counter">{counter}</span>
-          <span class="label">{t.label}</span>
-        </p>
-        <p class="meta">{t.meta}</p>
       </div>
     )
   }
@@ -182,22 +184,75 @@ const counter = `( ${t.index} )`;
     color: var(--color-faint);
   }
 
-  /* facts: mono, slow, CSS-driven. */
-  .facts {
-    margin-top: 18px;
+  /* ── Crossed tapes ── */
+  /* The tapes' tilt. A narrow screen needs more for the X to read. */
+  .tapes {
+    --tilt: 5deg;
+    position: relative;
+    height: clamp(10.5rem, 17vw, 15rem);
+    overflow: hidden;
   }
-  .facts .track {
-    animation: var(--animate-marquee);
+  .tape {
+    position: absolute;
+    top: 50%;
+    left: -10%;
+    display: flex;
+    align-items: center;
+    width: 120%;
+    overflow: hidden;
   }
-  .facts .group span {
-    padding-right: 1.25rem;
-    font: 0.8rem var(--font-mono);
+  .tape .track {
+    position: relative;
+    z-index: 1;
+  }
+  .tape i {
+    display: inline-block;
+    margin: 0 0.9em;
+    font-style: normal;
+  }
+  /* Back: a dark brand tape, mono, running the other way. */
+  .back {
+    height: 2.75rem;
+    border-block: 1px solid var(--color-line-strong);
+    background: var(--color-surface);
+    opacity: 0.85;
+    transform: translateY(-50%) rotate(var(--tilt));
+  }
+  .back .group {
+    font: 0.72rem var(--font-mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
     color: var(--color-muted);
   }
-  .facts .group i {
-    padding-left: 1.25rem;
-    font-style: normal;
+  .back i {
     color: var(--color-faint);
+  }
+  /* Front: the facts on a violet tape. Only the indigo and electric mesh
+     stops, so the text keeps AA contrast all along it (≥ 4.5:1). */
+  .front {
+    height: clamp(3.5rem, 5vw, 4.5rem);
+    border-block: 1px solid var(--color-line-strong);
+    background: linear-gradient(
+      100deg,
+      var(--color-mesh-indigo),
+      var(--color-mesh-electric) 50%,
+      var(--color-mesh-indigo)
+    );
+    transform: translateY(-50%) rotate(calc(-1 * var(--tilt)));
+  }
+  .front .group {
+    font-size: clamp(1.125rem, 2.2vw, 1.875rem);
+    letter-spacing: -0.02em;
+    color: rgb(245 245 245 / 0.9);
+  }
+  .front b {
+    font-weight: 600;
+    color: var(--color-fg);
+  }
+  .front i {
+    font-size: 0.55em;
+    vertical-align: middle;
+    color: var(--color-fg);
   }
 
   /* ── Code sign ── */
@@ -274,33 +329,17 @@ const counter = `( ${t.index} )`;
     letter-spacing: -0.02em;
     color: var(--color-muted);
   }
+  @media (min-width: 48rem) {
+    .tapes {
+      --tilt: 2.5deg;
+    }
+  }
   @media (min-width: 64rem) {
     .stat-line {
       grid-template-columns: auto 1fr;
     }
   }
 
-  /* ── Quiet index ── */
-  .index {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 24px;
-    align-items: baseline;
-    justify-content: space-between;
-    padding-top: 16px;
-    border-top: 1px solid var(--color-line-strong);
-  }
-  .counter {
-    font: 0.75rem var(--font-mono);
-    white-space: nowrap;
-    color: var(--color-muted);
-  }
-  .label {
-    font-size: 1.05rem;
-    font-weight: 500;
-    letter-spacing: -0.02em;
-    color: var(--color-fg);
-  }
   .meta {
     margin: 0;
     font: 0.75rem var(--font-mono);

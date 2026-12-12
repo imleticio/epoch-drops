@@ -309,76 +309,33 @@ export const GUARANTEES: Guarantee[] = [
 ];
 
 // ── Section transitions ──────────────────────────────────────────────────────
-// What sits between two sections (`to` is the next section's id). A few loud
-// signs, the rest quiet editorial indices:
+// What sits between two sections (`to` is the next section's id), each kind
+// once:
 //   sign  — an oversized marquee of display words, drifting with the scroll
 //   code  — a mono code snippet beside the next section's index and name
-//   facts — the next section's index over a marquee of on-chain facts
+//   tapes — two tapes crossing in an X: on-chain facts over a brand line
 //   stat  — one giant figure with its caption
-//   index — a hairline, "( 06 )", the next section's name and a meta note
 
-export type TransitionKind = "sign" | "code" | "facts" | "stat" | "index";
+export type TransitionKind = "sign" | "code" | "tapes" | "stat";
 
 export interface Transition {
   to: string;
   kind: TransitionKind;
-  /** The next section's number, shown as "( 02 )". */
-  index: string;
-  label: string;
-  meta: string;
 }
 
 export const TRANSITIONS: Transition[] = [
-  {
-    to: "theatre",
-    kind: "sign",
-    index: "01",
-    label: "The product",
-    meta: "CSV in, vesting positions out",
-  },
-  {
-    to: "problem",
-    kind: "code",
-    index: "02",
-    label: "The problem",
-    meta: "Why rewards should vest",
-  },
-  {
-    to: "live",
-    kind: "facts",
-    index: "03",
-    label: "On-chain facts",
-    meta: "What the validator guarantees",
-  },
-  {
-    to: "security",
-    kind: "index",
-    index: "04",
-    label: "Security",
-    meta: "Claims settle on-chain",
-  },
-  {
-    to: "proof",
-    kind: "stat",
-    index: "05",
-    label: "Proof",
-    meta: "Real transactions · Preprod",
-  },
-  {
-    to: "team",
-    kind: "index",
-    index: "06",
-    label: "Team",
-    meta: "Two builders · open source",
-  },
-  {
-    to: "launch",
-    kind: "index",
-    index: "07",
-    label: "Launch",
-    meta: "Run your own campaign",
-  },
+  { to: "theatre", kind: "sign" },
+  { to: "problem", kind: "code" },
+  { to: "live", kind: "tapes" },
+  { to: "proof", kind: "stat" },
 ];
+
+/** The code sign's section index, name and note (it leads into Problem). */
+export const CODE_SIGN_LABEL = {
+  index: "02",
+  label: "The problem",
+  meta: "Why rewards should vest",
+};
 
 /**
  * The hero → theatre sign: phrases of display words, each part solid or an
@@ -452,11 +409,17 @@ export const STAT_SIGN = {
   right: "4,096 bits · one per holder",
 };
 
-/** Facts for the marquee, each checked by the validator or the deployment. */
-export const FACTS = [
-  "0.5% fee enforced on-chain",
-  "up to 4,096 claims in 512 B",
-  "Merkle root, one proof per holder",
-  "Live on Cardano Preprod",
-  "Linear vesting via IOG contracts-library",
+/**
+ * The front tape's facts, each a bold value and a lighter label, checked by
+ * the validator or the deployment.
+ */
+export const FACTS: { value: string; label: string }[] = [
+  { value: "0.5%", label: "fee enforced on-chain" },
+  { value: "4,096", label: "claims in 512 B" },
+  { value: "1 root", label: "one proof per holder" },
+  { value: "Preprod", label: "live on Cardano" },
+  { value: "Linear", label: "vesting via IOG contracts-library" },
 ];
+
+/** The back tape's brand line. */
+export const TAPE_WORDS = ["Epoch Drops", "Airdrops that vest", "On-chain"];

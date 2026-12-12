@@ -150,15 +150,12 @@ describe("built landing page", () => {
     expect(theatre).toMatch(/<button[^>]*aria-label="Pause animations"/);
   });
 
-  it("varies the transitions: three signs, a facts marquee, quiet indices", () => {
+  it("varies the transitions: a sign, a code sign, crossed tapes, a stat", () => {
     const order = [
       ["theatre", "sign"],
       ["problem", "code"],
-      ["live", "facts"],
-      ["security", "index"],
+      ["live", "tapes"],
       ["proof", "stat"],
-      ["team", "index"],
-      ["launch", "index"],
     ];
     const between: Record<string, string> = {};
     let previous = html.indexOf('id="hero-title"');
@@ -173,47 +170,74 @@ describe("built landing page", () => {
       previous = html.indexOf(`id="${id}"`);
     }
     const kinds = [...html.matchAll(/data-kind="([a-z]+)"/g)].map((m) => m[1]);
-    expect(kinds.filter((k) => k === "code")).toHaveLength(1);
-    expect(kinds.filter((k) => k === "stat")).toHaveLength(1);
-    expect(kinds.filter((k) => k === "index")).toHaveLength(3);
-    // The dot bands are gone.
-    expect(html).not.toContain("data-band");
+    expect(kinds).toEqual(["sign", "code", "tapes", "stat"]);
+    // No quiet hairline indices, no dot bands.
+    for (const gone of ["( 03 )", "( 04 )", "( 06 )", "( 07 )", "data-band"]) {
+      expect(html).not.toContain(gone);
+    }
 
-    // Two marquees (the sign and the facts): real text once, copies hidden.
-    const marquees = [...html.matchAll(/<div[^>]*data-marquee[^>]*>/g)];
-    expect(marquees).toHaveLength(2);
-    for (const [tag] of marquees) expect(tag).not.toContain("aria-hidden");
+    // The sign marquee: real text once, its loop copy hidden.
     expect(between.theatre).toMatch(/data-copy[^>]*aria-hidden="true"/);
     expect(between.theatre).toContain("Airdrops that");
-    expect(between.live).toMatch(/data-copy[^>]*aria-hidden="true"/);
-    expect(between.live).toContain("0.5% fee enforced on-chain");
-    expect(between.live).toContain("up to 4,096 claims in 512 B");
 
     // The code sign: decorative code, a real index and section name.
     expect(between.problem).toMatch(/<pre[^>]*aria-hidden="true"/);
     expect(between.problem).toContain("epochDrops");
     expect(between.problem).toMatch(/\( 02 \)[\s\S]*The problem/);
 
+    // Crossed tapes: both tapes are decoration; the facts are read once, as
+    // a list of value + label.
+    const tapes = [
+      ...between.live.matchAll(/<div[^>]*data-tape="[a-z]+"[^>]*>/g),
+    ];
+    expect(tapes).toHaveLength(2);
+    for (const [tag] of tapes) expect(tag).toContain('aria-hidden="true"');
+    const list = between.live.match(/<ul[^>]*>([\s\S]*?)<\/ul>/);
+    expect(list?.[0]).not.toContain("aria-hidden");
+    const items = [
+      ...(list?.[1] ?? "").matchAll(/<li[^>]*>([\s\S]*?)<\/li>/g),
+    ].map((m) =>
+      m[1]
+        .replace(/<[^>]+>/g, "")
+        .replace(/\s+/g, " ")
+        .trim(),
+    );
+    expect(items).toEqual([
+      "0.5% fee enforced on-chain",
+      "4,096 claims in 512 B",
+      "1 root one proof per holder",
+      "Preprod live on Cardano",
+      "Linear vesting via IOG contracts-library",
+    ]);
+
     // The stat sign.
     expect(between.proof).toContain("512 B");
     expect(between.proof).toContain("hold every claim of 4,096 holders");
-
-    // Quiet editorial indices.
-    expect(between.security).toMatch(/\( 04 \)[\s\S]*Security/);
-    expect(between.team).toMatch(/\( 06 \)[\s\S]*Team/);
-    expect(between.launch).toMatch(/\( 07 \)[\s\S]*Launch/);
   });
 
-  it("drops a section's eyebrow where its transition already names it", () => {
+  it("shows each section's eyebrow unless the code sign names it", () => {
     const section = (id: string) =>
       html.match(
         new RegExp(`<section[^>]*id="${id}"[\\s\\S]*?</section>`),
       )?.[0] ?? "";
-    for (const id of ["problem", "security", "team"]) {
-      expect(section(id), id).not.toContain("data-eyebrow");
-    }
-    for (const id of ["theatre", "proof"]) {
+    expect(section("problem")).not.toContain("data-eyebrow");
+    for (const id of ["theatre", "security", "proof", "team"]) {
       expect(section(id), id).toContain("data-eyebrow");
+    }
+  });
+
+  it("draws every window's chrome dots as macOS traffic lights", () => {
+    const trios = [
+      ...html.matchAll(/<span[^>]*data-traffic[^>]*>([\s\S]*?)<\/span>/g),
+    ];
+    // The app shot and the theatre window.
+    expect(trios).toHaveLength(2);
+    for (const [trio, dots] of trios) {
+      expect(trio).toContain('aria-hidden="true"');
+      const kinds = [...dots.matchAll(/<i[^>]*class="([a-z]+)"/g)].map(
+        (m) => m[1],
+      );
+      expect(kinds).toEqual(["close", "min", "zoom"]);
     }
   });
 

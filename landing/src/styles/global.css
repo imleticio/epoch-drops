@@ -72,7 +72,6 @@
   --animate-march: march 0.6s linear infinite;
   --animate-halftone: halftone 0.9s linear infinite;
   --animate-float: float 14s ease-in-out infinite;
-  --animate-marquee: marquee 60s linear infinite;
   --animate-wipe: wipe 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 
   @keyframes glow {
@@ -90,13 +89,6 @@
   @keyframes halftone {
     to {
       background-position: 7px 7px;
-    }
-  }
-
-  /* The facts marquee: the track holds the facts twice, so -50% loops. */
-  @keyframes marquee {
-    to {
-      transform: translateX(-50%);
     }
   }
 
@@ -325,6 +317,14 @@
   :root {
     color-scheme: dark;
     line-height: 1.5;
+
+    /* macOS traffic lights for the window chrome of the app pictures
+       (TrafficLights.astro). A deliberate exception to design/system.md: the
+       page's only colours not taken from the app's tokens. */
+    --traffic-close: #ff5f57;
+    --traffic-min: #febc2e;
+    --traffic-zoom: #28c840;
+    --traffic-edge: rgb(0 0 0 / 0.2);
   }
 
   @media (prefers-reduced-motion: no-preference) {

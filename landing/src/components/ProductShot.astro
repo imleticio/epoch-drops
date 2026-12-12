@@ -6,6 +6,7 @@ import { DEMO, DEMO_ROWS, type Mesh } from "../lib/content";
 import { shotDot } from "../lib/scenes";
 import DotMatrix from "./DotMatrix.astro";
 import Stamp from "./Stamp.astro";
+import TrafficLights from "./TrafficLights.astro";
 
 const CARDS: [string, string, Mesh][] = [
   ["Upload beneficiaries", "A CSV of addresses and amounts.", "teal"],
@@ -29,7 +30,7 @@ const needed = (DEMO.total + DEMO.fee).toLocaleString("en-US");
   <div class="tilt" aria-hidden="true">
     <!-- Window chrome only: the page keeps a single header. -->
     <div class="chrome">
-      <i></i><i></i><i></i><span>Create campaign · Preprod</span>
+      <TrafficLights /><span>Create campaign · Preprod</span>
     </div>
     <div class="grid gap-4 px-6.5 lg:grid-cols-[1fr_380px]">
       <div>
@@ -136,12 +137,6 @@ const needed = (DEMO.total + DEMO.fee).toLocaleString("en-US");
     padding-inline: 26px;
     font: 0.75rem var(--font-mono);
     color: var(--color-faint);
-  }
-  .chrome i {
-    width: 9px;
-    height: 9px;
-    border-radius: 9999px;
-    background: var(--color-surface-3);
   }
   .chrome span {
     margin-left: 12px;
