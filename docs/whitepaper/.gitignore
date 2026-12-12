@@ -1,0 +1,14 @@
+# LaTeX build output and intermediates
+build/
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.lof
+*.lol
+*.lot
+*.out
+*.synctex.gz
+*.toc
