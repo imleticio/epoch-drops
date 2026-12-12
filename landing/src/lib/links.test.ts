@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   APP_FALLBACK_URL,
+  ARZIUM_URL,
   DEV_APP_URL,
   GITHUB_URL,
   resolveAppUrl,
@@ -26,6 +27,12 @@ describe("resolveAppUrl", () => {
   it("falls back to the local web app in dev", () => {
     expect(DEV_APP_URL).toBe("http://localhost:5173");
     expect(resolveAppUrl("", true)).toBe(DEV_APP_URL);
+  });
+});
+
+describe("ARZIUM_URL", () => {
+  it("points to the Arzium site", () => {
+    expect(ARZIUM_URL).toBe("https://arzium.com.ar");
   });
 });
 

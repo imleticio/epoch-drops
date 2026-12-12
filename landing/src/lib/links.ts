@@ -11,6 +11,8 @@ export const APP_FALLBACK_URL = `${GITHUB_URL}#frontend`;
 export const DEV_APP_URL = "http://localhost:5173";
 export const CONTRACTS_LIBRARY_URL =
   "https://github.com/input-output-hk/contracts-library";
+/** The studio that built Epoch Drops. */
+export const ARZIUM_URL = "https://arzium.com.ar";
 
 /** The "Launch app" target: PUBLIC_APP_URL, else a fallback (blank = unset). */
 export function resolveAppUrl(value: string | undefined, dev: boolean): string {
