@@ -15,6 +15,64 @@ enforced by the validator when the campaign is created.
 
 The full protocol specification is in [`spec/epoch-drop.md`](spec/epoch-drop.md).
 
+## Try it
+
+- **Web app:** <https://app.epochdrop.arzium.com.ar>
+- **Landing page:** <https://epochdrop.arzium.com.ar>
+- **Demo video:** TBD
+- **What you need:** [Lace](https://www.lace.io) (or another CIP-30 wallet)
+  set to Cardano Preprod, and some tADA from the
+  [testnet faucet](https://docs.cardano.org/cardano-testnets/tools/faucet).
+
+## Evidence
+
+**Verified on Cardano preprod from the web app:**
+
+| Step | Transaction |
+|---|---|
+| Mint test reward token | [`9d08affeeb1faeffb49b800b9dfcfab87243b2cadad668ad3727024391b3c939`](https://preprod.cardanoscan.io/transaction/9d08affeeb1faeffb49b800b9dfcfab87243b2cadad668ad3727024391b3c939) |
+| Create campaign (0.5% fee paid on-chain to the platform) | [`7055a67e5a80c658d7f06de7cb1cb5d9d31b9f64d5126d6939d921e6ee416043`](https://preprod.cardanoscan.io/transaction/7055a67e5a80c658d7f06de7cb1cb5d9d31b9f64d5126d6939d921e6ee416043) |
+| Claim into contracts-library vesting | [`193576791fa8fa230fa1f367880e08cc8ee912df00b19c414ddc48c2d9d6c812`](https://preprod.cardanoscan.io/transaction/193576791fa8fa230fa1f367880e08cc8ee912df00b19c414ddc48c2d9d6c812) |
+| Partial withdraw (56 of 100 released) | [`ed69ddddafa59d3ce9ce245af28a3a6eae80075fc8061279be2929bcc9ddb655`](https://preprod.cardanoscan.io/transaction/ed69ddddafa59d3ce9ce245af28a3a6eae80075fc8061279be2929bcc9ddb655) |
+| Final withdraw | [`b65786ac701367f8c41648bf85d5fae461449c91d161a8988e7e498d8d34d1d8`](https://preprod.cardanoscan.io/transaction/b65786ac701367f8c41648bf85d5fae461449c91d161a8988e7e498d8d34d1d8) |
+| Close campaign (NFT burned, unclaimed tokens back) | [`9173c82a901c0987114ed7895724206efcb588d117adee9cda2eba66f2da00c5`](https://preprod.cardanoscan.io/transaction/9173c82a901c0987114ed7895724206efcb588d117adee9cda2eba66f2da00c5) |
+
+The test token was minted with the `mint-test-token` command; the other five
+steps were signed in the web app with Lace. The script hash, policy ID,
+addresses and the details of each transaction are under
+[Deployment (preprod)](#deployment-preprod).
+
+### Attacks rejected by the node (devnet)
+
+| Threat | Attack | Result |
+|---|---|---|
+| T15 | Claim whose vesting output carries the submitter's stake credential | rejected (PlutusV3 script failure) |
+| T13 | Claim whose campaign continuation carries an extra foreign token | rejected |
+| T7 | Claim that sends the tokens to the beneficiary's wallet instead of vesting | rejected |
+| T6 | Claim for more than the leaf amount | rejected |
+| T10 | Close by the owner before the deadline | rejected |
+| T10 | Close by a non-owner after the deadline | rejected |
+| control | Honest Claim and honest Close built the same way | accepted |
+
+The tampered transactions are built without local script evaluation, so the
+node's phase-2 validation is what judges them, and each rejection leaves the
+campaign UTxO unchanged. Measured on a Yaci devnet: 8 tests passed in 166 s
+([`off-chain/src/attacks.integration.test.ts`](off-chain/src/attacks.integration.test.ts)).
+To run it, start a persistent devnet (see [Testing](#testing)), then
+`cd off-chain && CARDANO_INIT_REQUIRE_DEVNET=1 npx vitest run src/attacks.integration.test.ts`.
+
+Other evidence:
+
+- **Threat model:** 16 threats (T1–T16) in
+  [`spec/epoch-drop.md`](spec/epoch-drop.md), each with tests named after it.
+- **Golden vectors** shared by the Aiken and the TypeScript tests:
+  [`spec/test-vectors.json`](spec/test-vectors.json).
+- **Devnet end-to-end test** of the whole protocol:
+  [`off-chain/src/campaign.integration.test.ts`](off-chain/src/campaign.integration.test.ts).
+- **Test counts:** `aiken check` runs 116 checks; the off-chain suite runs
+  258 tests (plus the devnet end-to-end test, skipped when no devnet is
+  running); the frontend suite runs 219 tests.
+
 ## Team
 
 | Name   | GitHub                                       |
@@ -23,6 +81,11 @@ The full protocol specification is in [`spec/epoch-drop.md`](spec/epoch-drop.md)
 | Joel   | [@senkuch4n](https://github.com/senkuch4n)   |
 
 ## How it works
+
+Streaming tools are built around per-recipient streams; Epoch Drops
+commits up to 4,096 allocations to one Merkle root in a single campaign UTxO,
+and every claim lands in contracts-library linear vesting — an airdrop that
+can't be dumped on day one.
 
 | Step | Signed by | What happens |
 |---|---|---|
@@ -122,7 +185,7 @@ app runs on **preprod only**.
 Connect a CIP-30 wallet first. Use Lace (or another CIP-30 wallet) set to
 Cardano Preprod ("Cardano Preproducción" in a Spanish-language Lace); a
 wallet on mainnet is refused with a message asking you to switch. The top
-bar switches between three views:
+bar switches between four views:
 
 - **Create campaign.** Paste or upload a CSV of `address,amount`. Invalid
   rows are reported per line (bad address, mainnet address, duplicate,
@@ -145,10 +208,9 @@ bar switches between three views:
   claims, with how much has been released, withdrawn and is still locked.
   **Withdraw** takes what has been released so far, using the
   contracts-library's `claimParts`.
-
-Closing a campaign after its claim deadline is not in the web app; it is
-covered by the off-chain Close builder (`src/tx/close.ts`) and the devnet
-end-to-end test.
+- **Close.** After the claim deadline, the campaign owner loads the campaign
+  JSON (or types the campaign id) and closes it: the NFT is burned and the
+  unclaimed tokens go back to the owner's wallet.
 
 Configuration comes from the root `.env` (a `frontend/.env` overrides it):
 
@@ -226,6 +288,11 @@ A step-by-step script, with what each screen shows, is in
   index is rejected → after the vesting end, the beneficiary withdraws with
   contracts-library's `claimParts` → after the claim deadline, the owner
   Closes the campaign, burning the NFT. It takes about 3 minutes.
+- **Devnet attacks.**
+  [`off-chain/src/attacks.integration.test.ts`](off-chain/src/attacks.integration.test.ts)
+  submits tampered Claim and Close transactions and checks that the node
+  rejects them (see [Evidence](#evidence)); run it the same way as the
+  end-to-end test below.
 
 The most reliable way to run the end-to-end test is against a persistent
 devnet:
@@ -269,23 +336,14 @@ just -f off-chain/Justfile deploy-info --platform <addr_test1…>   # or set PLA
 
 | Item | Value |
 |---|---|
-| `campaign` script hash | `e87a1ac5bff63619796e83faa14e58cdf4fd43f5efbafcdd9d1320e6` |
-| Campaign NFT policy ID (= script hash) | `e87a1ac5bff63619796e83faa14e58cdf4fd43f5efbafcdd9d1320e6` |
+| `campaign` script hash = campaign NFT policy ID | `e87a1ac5bff63619796e83faa14e58cdf4fd43f5efbafcdd9d1320e6` |
 | Campaign script address | [`addr_test1wr585xk9hlmrvxted6pl4g2wtrxlfl2r7hhm4lxan5fjpesh7svzu`](https://preprod.cardanoscan.io/address/addr_test1wr585xk9hlmrvxted6pl4g2wtrxlfl2r7hhm4lxan5fjpesh7svzu) |
 | Vesting script hash (contracts-library v0.2.0) | `22de5b9b3db7c2e9f7cef943d5c8a6e667193114328c9676276a8bb1` |
 | Vesting script address | [`addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq`](https://preprod.cardanoscan.io/address/addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq) |
 | Platform fee address | [`addr_test1qrsymkftlqnekwm9490kfge46hj72dv3efutfxsazr0tqcpn0h4t7qv6s6huge5dcm9yxhk4vgwvqg8k3uffk5uxyyaqalfpqu`](https://preprod.cardanoscan.io/address/addr_test1qrsymkftlqnekwm9490kfge46hj72dv3efutfxsazr0tqcpn0h4t7qv6s6huge5dcm9yxhk4vgwvqg8k3uffk5uxyyaqalfpqu) |
 | Platform fee | 0.5% (`fee_bps = 50`), paid in the reward token at Create |
-| Demo test-token mint tx | [`9d08affeeb1faeffb49b800b9dfcfab87243b2cadad668ad3727024391b3c939`](https://preprod.cardanoscan.io/transaction/9d08affeeb1faeffb49b800b9dfcfab87243b2cadad668ad3727024391b3c939) |
-| Demo Create tx | [`7055a67e5a80c658d7f06de7cb1cb5d9d31b9f64d5126d6939d921e6ee416043`](https://preprod.cardanoscan.io/transaction/7055a67e5a80c658d7f06de7cb1cb5d9d31b9f64d5126d6939d921e6ee416043) |
-| Demo Claim tx | [`193576791fa8fa230fa1f367880e08cc8ee912df00b19c414ddc48c2d9d6c812`](https://preprod.cardanoscan.io/transaction/193576791fa8fa230fa1f367880e08cc8ee912df00b19c414ddc48c2d9d6c812) |
-| Demo Withdraw tx (partial, 56 of 100) | [`ed69ddddafa59d3ce9ce245af28a3a6eae80075fc8061279be2929bcc9ddb655`](https://preprod.cardanoscan.io/transaction/ed69ddddafa59d3ce9ce245af28a3a6eae80075fc8061279be2929bcc9ddb655) |
-| Demo Withdraw tx (final, 44) | [`b65786ac701367f8c41648bf85d5fae461449c91d161a8988e7e498d8d34d1d8`](https://preprod.cardanoscan.io/transaction/b65786ac701367f8c41648bf85d5fae461449c91d161a8988e7e498d8d34d1d8) |
-| Demo Close tx | [`9173c82a901c0987114ed7895724206efcb588d117adee9cda2eba66f2da00c5`](https://preprod.cardanoscan.io/transaction/9173c82a901c0987114ed7895724206efcb588d117adee9cda2eba66f2da00c5) |
-| Hosted web app | <https://app.epochdrop.arzium.com.ar> |
-| Landing page | <https://epochdrop.arzium.com.ar> |
 
-The demo mint created 1,000,000,000 EPOCHTEST, a test token, with
+The demo transactions are listed under [Evidence](#evidence). The demo mint created 1,000,000,000 EPOCHTEST, a test token, with
 `mint-test-token`. The demo Create locked 1,500 EPOCHTEST for 2 beneficiaries
 at the campaign address, minted the campaign NFT under policy `e87a1ac5…`, and paid the 0.5% fee (8 EPOCHTEST,
 `ceil(7.5)`) to the platform address. The demo Claim moved one beneficiary's
@@ -308,7 +366,8 @@ a different campaign, created in
 [`fe7905b6…`](https://preprod.cardanoscan.io/transaction/fe7905b6fa76943d321c4ba1c19ab255084098ecdb845088c0106591cdf0ead6)
 (NFT `ae430575…`), whose 100 EPOCHTEST nobody claimed: after its claim deadline
 it burned that NFT (-1 under policy `e87a1ac5…`) and returned the 100 to the
-owner. All six transactions in the table were made from the web app with Lace.
+owner. The Create, Claim, both Withdraws and the Close were signed in the web
+app with Lace.
 
 ### Deploying to Netlify
 
