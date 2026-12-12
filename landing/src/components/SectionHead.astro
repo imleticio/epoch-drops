@@ -1,8 +1,9 @@
 ---
 // A section's eyebrow, title (its last words in violet italics) and lede,
-// centered above the content.
+// centered above the content. Sections whose transition already names them
+// leave the eyebrow out.
 interface Props {
-  eyebrow: string;
+  eyebrow?: string;
   titleId: string;
   title: string;
   accent?: string;
@@ -12,10 +13,16 @@ const { eyebrow, titleId, title, accent } = Astro.props;
 ---
 
 <div class="reveal mx-auto mb-16 max-w-[51rem] text-center">
-  <span
-    class="mb-4.5 inline-block font-mono text-xs tracking-[0.14em] text-muted uppercase"
-    >{eyebrow}</span
-  >
+  {
+    eyebrow && (
+      <span
+        class="mb-4.5 inline-block font-mono text-xs tracking-[0.14em] text-muted uppercase"
+        data-eyebrow
+      >
+        {eyebrow}
+      </span>
+    )
+  }
   <h2
     id={titleId}
     class="m-0 text-[clamp(2.75rem,7vw,5.25rem)] leading-[0.92] tracking-[-0.055em]"

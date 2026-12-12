@@ -73,7 +73,7 @@
   --animate-halftone: halftone 0.9s linear infinite;
   --animate-float: float 14s ease-in-out infinite;
   --animate-marquee: marquee 60s linear infinite;
-  --animate-dot-on: dot-on 0.5s ease-out backwards;
+  --animate-wipe: wipe 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 
   @keyframes glow {
     50% {
@@ -100,10 +100,10 @@
     }
   }
 
-  /* A claim-bitmap dot lighting up from the unlit control tone. */
-  @keyframes dot-on {
+  /* A sign revealed left to right as it comes into view. */
+  @keyframes wipe {
     from {
-      background-color: var(--color-surface-3);
+      clip-path: inset(0 100% 0 0);
     }
   }
 

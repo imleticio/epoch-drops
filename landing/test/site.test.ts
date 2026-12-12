@@ -150,35 +150,71 @@ describe("built landing page", () => {
     expect(theatre).toMatch(/<button[^>]*aria-label="Pause animations"/);
   });
 
-  it("puts a labelled transition before every section after the hero", () => {
+  it("varies the transitions: three signs, a facts marquee, quiet indices", () => {
     const order = [
-      ["theatre", "01", "The product"],
-      ["problem", "02", "The problem"],
-      ["live", "03", "On-chain facts"],
-      ["security", "04", "Security"],
-      ["proof", "05", "Proof"],
-      ["team", "06", "Team"],
-      ["launch", "07", "Launch"],
+      ["theatre", "sign"],
+      ["problem", "code"],
+      ["live", "facts"],
+      ["security", "index"],
+      ["proof", "stat"],
+      ["team", "index"],
+      ["launch", "index"],
     ];
+    const between: Record<string, string> = {};
     let previous = html.indexOf('id="hero-title"');
-    for (const [id, index, label] of order) {
+    for (const [id, kind] of order) {
       const at = html.indexOf(`data-transition="${id}"`);
       expect(at, id).toBeGreaterThan(previous);
       expect(at, id).toBeLessThan(html.indexOf(`id="${id}"`));
-      const divider = html.slice(at, html.indexOf(`id="${id}"`));
-      // The label is real text; the dot band and marquee are decoration.
-      expect(divider).toMatch(new RegExp(`${index}[\\s\\S]*?${label}`));
-      for (const deco of divider.matchAll(
-        /<div[^>]*data-(band|marquee)[^>]*>/g,
-      )) {
-        expect(deco[0]).toContain('aria-hidden="true"');
-      }
+      between[id] = html.slice(at, html.indexOf(`id="${id}"`));
+      expect(between[id], id).toMatch(
+        new RegExp(`^data-transition="${id}"[^>]*data-kind="${kind}"`),
+      );
       previous = html.indexOf(`id="${id}"`);
     }
-    const marquees = [...html.matchAll(/data-marquee[\s>]/g)];
-    expect(marquees).toHaveLength(1);
-    expect(html).toContain("0.5% fee enforced on-chain");
-    expect(html).toContain("up to 4,096 claims in 512 B");
+    const kinds = [...html.matchAll(/data-kind="([a-z]+)"/g)].map((m) => m[1]);
+    expect(kinds.filter((k) => k === "code")).toHaveLength(1);
+    expect(kinds.filter((k) => k === "stat")).toHaveLength(1);
+    expect(kinds.filter((k) => k === "index")).toHaveLength(3);
+    // The dot bands are gone.
+    expect(html).not.toContain("data-band");
+
+    // Two marquees (the sign and the facts): real text once, copies hidden.
+    const marquees = [...html.matchAll(/<div[^>]*data-marquee[^>]*>/g)];
+    expect(marquees).toHaveLength(2);
+    for (const [tag] of marquees) expect(tag).not.toContain("aria-hidden");
+    expect(between.theatre).toMatch(/data-copy[^>]*aria-hidden="true"/);
+    expect(between.theatre).toContain("Airdrops that");
+    expect(between.live).toMatch(/data-copy[^>]*aria-hidden="true"/);
+    expect(between.live).toContain("0.5% fee enforced on-chain");
+    expect(between.live).toContain("up to 4,096 claims in 512 B");
+
+    // The code sign: decorative code, a real index and section name.
+    expect(between.problem).toMatch(/<pre[^>]*aria-hidden="true"/);
+    expect(between.problem).toContain("epochDrops");
+    expect(between.problem).toMatch(/\( 02 \)[\s\S]*The problem/);
+
+    // The stat sign.
+    expect(between.proof).toContain("512 B");
+    expect(between.proof).toContain("hold every claim of 4,096 holders");
+
+    // Quiet editorial indices.
+    expect(between.security).toMatch(/\( 04 \)[\s\S]*Security/);
+    expect(between.team).toMatch(/\( 06 \)[\s\S]*Team/);
+    expect(between.launch).toMatch(/\( 07 \)[\s\S]*Launch/);
+  });
+
+  it("drops a section's eyebrow where its transition already names it", () => {
+    const section = (id: string) =>
+      html.match(
+        new RegExp(`<section[^>]*id="${id}"[\\s\\S]*?</section>`),
+      )?.[0] ?? "";
+    for (const id of ["problem", "security", "team"]) {
+      expect(section(id), id).not.toContain("data-eyebrow");
+    }
+    for (const id of ["theatre", "proof"]) {
+      expect(section(id), id).toContain("data-eyebrow");
+    }
   });
 
   it("labels the live counters as simulated", () => {

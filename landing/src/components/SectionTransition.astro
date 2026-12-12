@@ -1,109 +1,145 @@
 ---
-// The band between two sections: a mono label on a hairline leading into the
-// next section, over a slice of a claim bitmap whose claimed bits light up
-// left to right as it scrolls into view (or, once, a slow marquee of on-chain
-// facts). The label is text; the band and the marquee are decoration. Without
-// the script or under reduced motion the dots are simply lit and the marquee
-// stands still; the theatre's pause button holds both.
-import { FACTS, TRANSITIONS } from "../lib/content";
-import { bandDots } from "../lib/scenes";
+// What sits between two sections, by kind (content.ts TRANSITIONS): a few
+// loud typographic signs and quiet editorial indices.
+//   sign  — oversized display words drifting past, faster while the page
+//           scrolls (scripts/marquee.ts)
+//   code  — the flow sketched as code beside "( 02 )" and the section name
+//   facts — the section's index over a slow marquee of on-chain facts
+//   stat  — one giant outlined figure with its caption
+//   index — a hairline, "( 06 )", the section name and a meta note
+// Marquees carry their words once as text and once more, hidden, to loop.
+// Signs reveal as they enter view (motion.ts); without the script or under
+// reduced motion they are shown still. The theatre's pause holds them all.
+import {
+  CODE_SIGN,
+  FACTS,
+  SIGN_PHRASES,
+  STAT_SIGN,
+  TRANSITIONS,
+} from "../lib/content";
 
 interface Props {
   /** The id of the section this transition leads into. */
   to: string;
 }
 
-const COLS = 96;
-/** Columns kept on narrow screens, so the dots keep their spacing. */
-const NARROW_COLS = 48;
-const ROWS = 4;
-const SWEEP_MS = 900;
-
 const t = TRANSITIONS.find((x) => x.to === Astro.props.to);
 if (!t) throw new Error(`No section transition for "${Astro.props.to}"`);
-const dots = bandDots(COLS, ROWS, SWEEP_MS);
+const counter = `( ${t.index} )`;
 ---
 
-<div class="page pt-section" data-transition={t.to}>
-  <div class="flex items-center gap-4">
-    <p class="label">
-      <span class="text-fg">{t.index} — {t.label}</span>
-      <span class="hidden sm:inline"> · {t.note}</span>
-    </p>
-    <span class="h-px flex-1 bg-line-strong" aria-hidden="true"></span>
-  </div>
+<div class="pt-section" data-transition={t.to} data-kind={t.kind}>
   {
-    t.marquee ? (
-      <div class="marquee" data-marquee aria-hidden="true">
-        <div class="track">
-          {[...FACTS, ...FACTS].map((fact) => (
-            <span>
-              {fact}
-              <i>·</i>
-            </span>
+    t.kind === "sign" && (
+      <div class="marquee sign" data-marquee data-sign>
+        <div class="track" data-track>
+          {[false, true].map((copy) => (
+            <p
+              class="group"
+              data-copy={copy ? "" : undefined}
+              aria-hidden={copy ? "true" : undefined}
+            >
+              {SIGN_PHRASES.map((parts) => (
+                <span class="phrase">
+                  {parts.map(([text, accent]) =>
+                    accent ? <em>{text}</em> : text,
+                  )}
+                  <span class="glyph" aria-hidden="true">
+                    ✦
+                  </span>
+                </span>
+              ))}
+            </p>
           ))}
         </div>
       </div>
-    ) : (
-      <div class="band light" data-band aria-hidden="true">
-        {dots.map((d) => (
-          <i
-            class:list={[d.claimed && "c", d.col >= NARROW_COLS && "w"]}
-            style={d.claimed ? `--c:${d.color};--delay:${d.delay}ms` : undefined}
-          />
-        ))}
+    )
+  }
+
+  {
+    t.kind === "code" && (
+      <div class="page grid items-end gap-8 lg:grid-cols-[1fr_auto] lg:gap-16">
+        <pre class="code enter" aria-hidden="true">
+          {CODE_SIGN.map((line, i) => (
+            <span class="line" style={`--i:${i}`}>
+              {line.map(([kind, text]) => (
+                <span class={kind}>{text}</span>
+              ))}
+            </span>
+          ))}
+        </pre>
+        <div class="lg:text-right">
+          <p class="paren">{counter}</p>
+          <p class="name">{t.label}</p>
+          <p class="meta">{t.meta}</p>
+        </div>
+      </div>
+    )
+  }
+
+  {
+    t.kind === "facts" && (
+      <>
+        <div class="page index">
+          <p class="m-0 flex items-baseline gap-4">
+            <span class="counter">{counter}</span>
+            <span class="label">{t.label}</span>
+          </p>
+          <p class="meta hidden sm:block">{t.meta}</p>
+        </div>
+        <div class="marquee facts" data-marquee>
+          <div class="track">
+            {[false, true].map((copy) => (
+              <p
+                class="group"
+                data-copy={copy ? "" : undefined}
+                aria-hidden={copy ? "true" : undefined}
+              >
+                {FACTS.map((fact) => (
+                  <span>
+                    {fact}
+                    <i aria-hidden="true">·</i>
+                  </span>
+                ))}
+              </p>
+            ))}
+          </div>
+        </div>
+      </>
+    )
+  }
+
+  {
+    t.kind === "stat" && (
+      <div class="page stat enter">
+        <div class="flex justify-between gap-4 font-mono text-xs tracking-[0.14em] text-muted uppercase">
+          <span>{STAT_SIGN.left}</span>
+          <span class="text-right">{STAT_SIGN.right}</span>
+        </div>
+        <p class="stat-line">
+          <span class="figure">{STAT_SIGN.figure}</span>
+          <span class="caption">{STAT_SIGN.caption}</span>
+        </p>
+      </div>
+    )
+  }
+
+  {
+    t.kind === "index" && (
+      <div class="page index">
+        <p class="m-0 flex items-baseline gap-4">
+          <span class="counter">{counter}</span>
+          <span class="label">{t.label}</span>
+        </p>
+        <p class="meta">{t.meta}</p>
       </div>
     )
   }
 </div>
 
 <style>
-  .label {
-    margin: 0;
-    font: 0.75rem var(--font-mono);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--color-muted);
-  }
-  .band {
-    display: grid;
-    grid-template-columns: repeat(48, minmax(0, 1fr));
-    row-gap: 8px;
-    margin-top: 18px;
-  }
-  .band i {
-    justify-self: center;
-    width: 4px;
-    height: 4px;
-    border-radius: 9999px;
-    background: var(--color-surface-3);
-  }
-  .band i.w {
-    display: none;
-  }
-  .band i.c {
-    background: var(--c);
-  }
-  /* Lit as it scrolls into view (motion.ts adds .in), left to right. */
-  @media (prefers-reduced-motion: no-preference) {
-    :global(.js) .band:not(.in) i.c {
-      background: var(--color-surface-3);
-    }
-    :global(.js) .band.in i.c {
-      animation: var(--animate-dot-on);
-      animation-delay: var(--delay);
-    }
-  }
-  @media (min-width: 48rem) {
-    .band {
-      grid-template-columns: repeat(96, minmax(0, 1fr));
-    }
-    .band i.w {
-      display: block;
-    }
-  }
+  /* ── Marquees ── */
   .marquee {
-    margin-top: 18px;
     overflow: hidden;
     mask-image: linear-gradient(
       90deg,
@@ -116,17 +152,182 @@ const dots = bandDots(COLS, ROWS, SWEEP_MS);
   .track {
     display: flex;
     width: max-content;
+  }
+  .group {
+    display: flex;
+    flex: none;
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  /* sign: solid display words and italic violet accents, a small glyph
+     between phrases. */
+  .sign .group {
+    font-size: clamp(4rem, 10vw, 10rem);
+    font-weight: 600;
+    line-height: 1.05;
+    letter-spacing: -0.055em;
+    color: var(--color-fg);
+  }
+  .sign em {
+    padding-right: 0.06em;
+    font-weight: 400;
+    color: var(--color-violet);
+  }
+  .sign .glyph {
+    display: inline-block;
+    margin: 0 0.45em;
+    font-size: 0.3em;
+    vertical-align: middle;
+    color: var(--color-faint);
+  }
+
+  /* facts: mono, slow, CSS-driven. */
+  .facts {
+    margin-top: 18px;
+  }
+  .facts .track {
     animation: var(--animate-marquee);
   }
-  .track span {
+  .facts .group span {
     padding-right: 1.25rem;
     font: 0.8rem var(--font-mono);
-    white-space: nowrap;
     color: var(--color-muted);
   }
-  .track i {
+  .facts .group i {
     padding-left: 1.25rem;
     font-style: normal;
     color: var(--color-faint);
   }
+
+  /* ── Code sign ── */
+  .code {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    overflow: hidden;
+    white-space: normal;
+    font: clamp(0.66rem, 1.7vw, 0.95rem) / 1.85 var(--font-mono);
+    color: var(--color-fg);
+  }
+  /* Markup whitespace collapses; each token keeps its own spaces. */
+  .line > span {
+    white-space: pre-wrap;
+  }
+  .com {
+    color: var(--color-faint);
+  }
+  .kw {
+    color: var(--color-violet);
+  }
+  .fn {
+    color: var(--color-cyan);
+  }
+  .num {
+    color: var(--color-amber);
+  }
+  .str {
+    color: var(--color-green);
+  }
+  .pun {
+    color: var(--color-muted);
+  }
+  .paren {
+    margin: 0;
+    font-size: clamp(3.5rem, 8vw, 7rem);
+    font-weight: 300;
+    line-height: 0.9;
+    letter-spacing: -0.04em;
+    white-space: nowrap;
+    color: var(--color-fg);
+  }
+  .name {
+    margin: 10px 0 0;
+    font-size: clamp(1.5rem, 3vw, 2.25rem);
+    font-style: italic;
+    letter-spacing: -0.03em;
+    color: var(--color-violet);
+  }
+
+  /* ── Stat sign ── */
+  .stat-line {
+    display: grid;
+    gap: 12px 40px;
+    align-items: end;
+    margin: 14px 0 0;
+  }
+  .figure {
+    font-size: clamp(7rem, 22vw, 20rem);
+    font-weight: 600;
+    line-height: 0.82;
+    letter-spacing: -0.065em;
+    white-space: nowrap;
+    color: transparent;
+    -webkit-text-stroke: 1.5px
+      color-mix(in srgb, var(--color-fg) 60%, transparent);
+  }
+  .caption {
+    max-width: 22ch;
+    padding-bottom: 0.4em;
+    font-size: clamp(1.15rem, 2vw, 1.5rem);
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    color: var(--color-muted);
+  }
+  @media (min-width: 64rem) {
+    .stat-line {
+      grid-template-columns: auto 1fr;
+    }
+  }
+
+  /* ── Quiet index ── */
+  .index {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 24px;
+    align-items: baseline;
+    justify-content: space-between;
+    padding-top: 16px;
+    border-top: 1px solid var(--color-line-strong);
+  }
+  .counter {
+    font: 0.75rem var(--font-mono);
+    white-space: nowrap;
+    color: var(--color-muted);
+  }
+  .label {
+    font-size: 1.05rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    color: var(--color-fg);
+  }
+  .meta {
+    margin: 0;
+    font: 0.75rem var(--font-mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+  .code + div .meta {
+    margin-top: 12px;
+  }
+
+  /* ── Reveals (motion.ts adds .in) ── */
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.js) .enter:not(.in) :is(.line, .figure) {
+      clip-path: inset(0 100% 0 0);
+    }
+    :global(.js) .enter.in .line {
+      animation: var(--animate-wipe);
+      animation-delay: calc(var(--i) * 110ms);
+    }
+    :global(.js) .enter.in .figure {
+      animation: var(--animate-wipe);
+      animation-duration: 1.4s;
+    }
+  }
 </style>
+
+<script>
+  import "../scripts/marquee";
+</script>

@@ -2,7 +2,6 @@
 // each picture's end state with them, and the client scripts reuse them to
 // animate, so both always agree.
 import { DEMO, type Tone } from "./content";
-import { rampColor } from "./rail";
 
 /** The app's dot palette, in order along a row. */
 export const PALETTE: Tone[] = ["amber", "danger", "violet", "cyan"];
@@ -117,38 +116,4 @@ export function raceShares(day: number): { dump: number; vest: number } {
     dump: day >= 1 ? 100 : 0,
     vest: Math.round((Math.min(RACE.days, day) / RACE.days) * 100),
   };
-}
-
-export interface BandDot {
-  col: number;
-  row: number;
-  /** A claimed bit: lit in the ramp colour once the band lights up. */
-  claimed: boolean;
-  color: string;
-  /** When the dot lights, in ms after the band comes into view. */
-  delay: number;
-}
-
-/**
- * A section transition's dot band: a slice of a claim bitmap, `cols` × `rows`
- * row by row, claimed bits coloured along the rail ramp and lighting left to
- * right over `sweepMs`.
- */
-export function bandDots(
-  cols: number,
-  rows: number,
-  sweepMs: number,
-): BandDot[] {
-  const bits = claimBits(cols * rows);
-  return bits.map((claimed, k) => {
-    const col = k % cols;
-    const t = col / Math.max(1, cols - 1);
-    return {
-      col,
-      row: Math.floor(k / cols),
-      claimed,
-      color: rampColor(t),
-      delay: Math.round(t * sweepMs),
-    };
-  });
 }

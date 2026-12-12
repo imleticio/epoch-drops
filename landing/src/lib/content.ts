@@ -309,57 +309,148 @@ export const GUARANTEES: Guarantee[] = [
 ];
 
 // ── Section transitions ──────────────────────────────────────────────────────
-// The band between two sections: its index and label lead into the next
-// section (`to` is that section's id). One of them carries the facts marquee.
+// What sits between two sections (`to` is the next section's id). A few loud
+// signs, the rest quiet editorial indices:
+//   sign  — an oversized marquee of display words, drifting with the scroll
+//   code  — a mono code snippet beside the next section's index and name
+//   facts — the next section's index over a marquee of on-chain facts
+//   stat  — one giant figure with its caption
+//   index — a hairline, "( 06 )", the next section's name and a meta note
+
+export type TransitionKind = "sign" | "code" | "facts" | "stat" | "index";
 
 export interface Transition {
   to: string;
+  kind: TransitionKind;
+  /** The next section's number, shown as "( 02 )". */
   index: string;
   label: string;
-  note: string;
-  marquee?: boolean;
+  meta: string;
 }
 
 export const TRANSITIONS: Transition[] = [
   {
     to: "theatre",
+    kind: "sign",
     index: "01",
     label: "The product",
-    note: "CSV in, vesting positions out",
+    meta: "CSV in, vesting positions out",
   },
   {
     to: "problem",
+    kind: "code",
     index: "02",
     label: "The problem",
-    note: "why rewards should vest",
+    meta: "Why rewards should vest",
   },
   {
     to: "live",
+    kind: "facts",
     index: "03",
     label: "On-chain facts",
-    note: "what the validator guarantees",
-    marquee: true,
+    meta: "What the validator guarantees",
   },
   {
     to: "security",
+    kind: "index",
     index: "04",
     label: "Security",
-    note: "claims settle on-chain",
+    meta: "Claims settle on-chain",
   },
   {
     to: "proof",
+    kind: "stat",
     index: "05",
     label: "Proof",
-    note: "real transactions on Preprod",
+    meta: "Real transactions · Preprod",
   },
-  { to: "team", index: "06", label: "Team", note: "who built it" },
+  {
+    to: "team",
+    kind: "index",
+    index: "06",
+    label: "Team",
+    meta: "Two builders · open source",
+  },
   {
     to: "launch",
+    kind: "index",
     index: "07",
     label: "Launch",
-    note: "run your own campaign",
+    meta: "Run your own campaign",
   },
 ];
+
+/**
+ * The hero → theatre sign: phrases of display words, each part solid or an
+ * italic violet accent.
+ */
+export const SIGN_PHRASES: [string, boolean][][] = [
+  [
+    ["Airdrops that ", false],
+    ["vest", true],
+  ],
+  [
+    ["No dump on ", false],
+    ["day one", true],
+  ],
+  [
+    ["One root, ", false],
+    ["every", true],
+    [" holder", false],
+  ],
+];
+
+/**
+ * The theatre → problem code sign: the flow sketched as code (not a real
+ * SDK). Each line is [token kind, text] pairs.
+ */
+export type CodeToken = "com" | "kw" | "fn" | "id" | "num" | "str" | "pun";
+export const CODE_SIGN: [CodeToken, string][][] = [
+  [["com", "// the whole flow, sketched"]],
+  [
+    ["kw", "const "],
+    ["id", "drop"],
+    ["pun", " = "],
+    ["kw", "await "],
+    ["id", "epochDrops"],
+    ["pun", "."],
+    ["fn", "create"],
+    ["pun", "({"],
+  ],
+  [
+    ["id", "  holders"],
+    ["pun", ": "],
+    ["num", "4_096"],
+    ["pun", ", "],
+    ["id", "vest"],
+    ["pun", ": "],
+    ["str", '"30d"'],
+    ["pun", ", "],
+    ["id", "fee"],
+    ["pun", ": "],
+    ["str", '"0.5%"'],
+    ["pun", ","],
+  ],
+  [["pun", "});"]],
+  [
+    ["kw", "await "],
+    ["id", "drop"],
+    ["pun", "."],
+    ["fn", "claim"],
+    ["pun", "("],
+    ["id", "proof"],
+    ["pun", "); "],
+    ["com", "// → vesting UTxO, not a wallet"],
+  ],
+];
+
+/** The security → proof stat sign. */
+export const STAT_SIGN = {
+  figure: "512 B",
+  caption: "hold every claim of 4,096 holders — the campaign state never grows",
+  left: "Claim bitmap",
+  right: "4,096 bits · one per holder",
+};
 
 /** Facts for the marquee, each checked by the validator or the deployment. */
 export const FACTS = [
