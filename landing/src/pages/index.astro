@@ -6,6 +6,7 @@ import Hero from "../components/Hero.astro";
 import LiveCounters from "../components/LiveCounters.astro";
 import Problem from "../components/Problem.astro";
 import Proof from "../components/Proof.astro";
+import SectionTransition from "../components/SectionTransition.astro";
 import Security from "../components/Security.astro";
 import Team from "../components/Team.astro";
 import Theatre from "../components/Theatre.astro";
@@ -19,12 +20,19 @@ import Base from "../layouts/Base.astro";
   <Header />
   <main id="main" tabindex="-1" class="focus:outline-none">
     <Hero />
+    <SectionTransition to="theatre" />
     <Theatre />
+    <SectionTransition to="problem" />
     <Problem />
+    <SectionTransition to="live" />
     <LiveCounters />
+    <SectionTransition to="security" />
     <Security />
+    <SectionTransition to="proof" />
     <Proof />
+    <SectionTransition to="team" />
     <Team />
+    <SectionTransition to="launch" />
     <FinalCta />
   </main>
   <Footer />

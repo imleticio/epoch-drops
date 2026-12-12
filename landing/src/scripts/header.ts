@@ -97,6 +97,7 @@ if (header && button && sheet) {
   const setOpen = (open: boolean, returnFocus = false) => {
     button.setAttribute("aria-expanded", String(open));
     sheet.hidden = !open;
+    header.classList.toggle("menu-open", open);
     icon("open", !open);
     icon("close", open);
     if (open) sheet.querySelector("a")?.focus();

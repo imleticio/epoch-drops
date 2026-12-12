@@ -59,6 +59,10 @@
   --radius-panel: 1.5rem;
   --radius-field: 1rem;
 
+  /* Landing rhythm: the space above every section and section transition
+     (pt-section / mt-section). */
+  --spacing-section: clamp(2.5rem, 4vw, 3.5rem);
+
   --font-sans:
     "Helvetica Neue", Helvetica, "Inter", "Segoe UI", Roboto, Arial, sans-serif;
   --font-mono:
@@ -68,6 +72,8 @@
   --animate-march: march 0.6s linear infinite;
   --animate-halftone: halftone 0.9s linear infinite;
   --animate-float: float 14s ease-in-out infinite;
+  --animate-marquee: marquee 60s linear infinite;
+  --animate-dot-on: dot-on 0.5s ease-out backwards;
 
   @keyframes glow {
     50% {
@@ -84,6 +90,20 @@
   @keyframes halftone {
     to {
       background-position: 7px 7px;
+    }
+  }
+
+  /* The facts marquee: the track holds the facts twice, so -50% loops. */
+  @keyframes marquee {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  /* A claim-bitmap dot lighting up from the unlit control tone. */
+  @keyframes dot-on {
+    from {
+      background-color: var(--color-surface-3);
     }
   }
 

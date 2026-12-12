@@ -1,0 +1,132 @@
+---
+// The band between two sections: a mono label on a hairline leading into the
+// next section, over a slice of a claim bitmap whose claimed bits light up
+// left to right as it scrolls into view (or, once, a slow marquee of on-chain
+// facts). The label is text; the band and the marquee are decoration. Without
+// the script or under reduced motion the dots are simply lit and the marquee
+// stands still; the theatre's pause button holds both.
+import { FACTS, TRANSITIONS } from "../lib/content";
+import { bandDots } from "../lib/scenes";
+
+interface Props {
+  /** The id of the section this transition leads into. */
+  to: string;
+}
+
+const COLS = 96;
+/** Columns kept on narrow screens, so the dots keep their spacing. */
+const NARROW_COLS = 48;
+const ROWS = 4;
+const SWEEP_MS = 900;
+
+const t = TRANSITIONS.find((x) => x.to === Astro.props.to);
+if (!t) throw new Error(`No section transition for "${Astro.props.to}"`);
+const dots = bandDots(COLS, ROWS, SWEEP_MS);
+---
+
+<div class="page pt-section" data-transition={t.to}>
+  <div class="flex items-center gap-4">
+    <p class="label">
+      <span class="text-fg">{t.index} — {t.label}</span>
+      <span class="hidden sm:inline"> · {t.note}</span>
+    </p>
+    <span class="h-px flex-1 bg-line-strong" aria-hidden="true"></span>
+  </div>
+  {
+    t.marquee ? (
+      <div class="marquee" data-marquee aria-hidden="true">
+        <div class="track">
+          {[...FACTS, ...FACTS].map((fact) => (
+            <span>
+              {fact}
+              <i>·</i>
+            </span>
+          ))}
+        </div>
+      </div>
+    ) : (
+      <div class="band light" data-band aria-hidden="true">
+        {dots.map((d) => (
+          <i
+            class:list={[d.claimed && "c", d.col >= NARROW_COLS && "w"]}
+            style={d.claimed ? `--c:${d.color};--delay:${d.delay}ms` : undefined}
+          />
+        ))}
+      </div>
+    )
+  }
+</div>
+
+<style>
+  .label {
+    margin: 0;
+    font: 0.75rem var(--font-mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+  .band {
+    display: grid;
+    grid-template-columns: repeat(48, minmax(0, 1fr));
+    row-gap: 8px;
+    margin-top: 18px;
+  }
+  .band i {
+    justify-self: center;
+    width: 4px;
+    height: 4px;
+    border-radius: 9999px;
+    background: var(--color-surface-3);
+  }
+  .band i.w {
+    display: none;
+  }
+  .band i.c {
+    background: var(--c);
+  }
+  /* Lit as it scrolls into view (motion.ts adds .in), left to right. */
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.js) .band:not(.in) i.c {
+      background: var(--color-surface-3);
+    }
+    :global(.js) .band.in i.c {
+      animation: var(--animate-dot-on);
+      animation-delay: var(--delay);
+    }
+  }
+  @media (min-width: 48rem) {
+    .band {
+      grid-template-columns: repeat(96, minmax(0, 1fr));
+    }
+    .band i.w {
+      display: block;
+    }
+  }
+  .marquee {
+    margin-top: 18px;
+    overflow: hidden;
+    mask-image: linear-gradient(
+      90deg,
+      transparent,
+      black 8%,
+      black 92%,
+      transparent
+    );
+  }
+  .track {
+    display: flex;
+    width: max-content;
+    animation: var(--animate-marquee);
+  }
+  .track span {
+    padding-right: 1.25rem;
+    font: 0.8rem var(--font-mono);
+    white-space: nowrap;
+    color: var(--color-muted);
+  }
+  .track i {
+    padding-left: 1.25rem;
+    font-style: normal;
+    color: var(--color-faint);
+  }
+</style>

@@ -307,3 +307,65 @@ export const GUARANTEES: Guarantee[] = [
     mesh: "blue",
   },
 ];
+
+// ── Section transitions ──────────────────────────────────────────────────────
+// The band between two sections: its index and label lead into the next
+// section (`to` is that section's id). One of them carries the facts marquee.
+
+export interface Transition {
+  to: string;
+  index: string;
+  label: string;
+  note: string;
+  marquee?: boolean;
+}
+
+export const TRANSITIONS: Transition[] = [
+  {
+    to: "theatre",
+    index: "01",
+    label: "The product",
+    note: "CSV in, vesting positions out",
+  },
+  {
+    to: "problem",
+    index: "02",
+    label: "The problem",
+    note: "why rewards should vest",
+  },
+  {
+    to: "live",
+    index: "03",
+    label: "On-chain facts",
+    note: "what the validator guarantees",
+    marquee: true,
+  },
+  {
+    to: "security",
+    index: "04",
+    label: "Security",
+    note: "claims settle on-chain",
+  },
+  {
+    to: "proof",
+    index: "05",
+    label: "Proof",
+    note: "real transactions on Preprod",
+  },
+  { to: "team", index: "06", label: "Team", note: "who built it" },
+  {
+    to: "launch",
+    index: "07",
+    label: "Launch",
+    note: "run your own campaign",
+  },
+];
+
+/** Facts for the marquee, each checked by the validator or the deployment. */
+export const FACTS = [
+  "0.5% fee enforced on-chain",
+  "up to 4,096 claims in 512 B",
+  "Merkle root, one proof per holder",
+  "Live on Cardano Preprod",
+  "Linear vesting via IOG contracts-library",
+];

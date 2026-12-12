@@ -169,8 +169,8 @@ const rail = (n: number) => Array.from({ length: n }, () => null);
   .site-header {
     border-bottom: 1px solid var(--color-line);
     background: color-mix(in srgb, var(--color-bg) 82%, transparent);
-    backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
     transition: background-color 0.2s ease-out;
   }
   .bar {
@@ -349,15 +349,22 @@ const rail = (n: number) => Array.from({ length: n }, () => null);
       height: 72px;
     }
     /* Condensed once the page scrolls: 56px, more opaque, shorter chip. */
-    .site-header.is-scrolled {
-      background: color-mix(in srgb, var(--color-bg) 88%, transparent);
-    }
     .is-scrolled .bar {
       height: 56px;
     }
     .is-scrolled .long {
       display: none;
     }
+  }
+  /* Scrolled, or with the menu open: near-opaque glass over a hairline, so
+     the content passing underneath never reads through the nav. */
+  .site-header.is-scrolled,
+  .site-header.menu-open {
+    border-bottom-color: var(--color-line-strong);
+    background: color-mix(in srgb, var(--color-bg) 92%, transparent);
+    /* Prefixed first: the CSS minifier keeps only the last of the pair. */
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    backdrop-filter: blur(16px) saturate(140%);
   }
 </style>
 

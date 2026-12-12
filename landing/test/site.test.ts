@@ -150,6 +150,37 @@ describe("built landing page", () => {
     expect(theatre).toMatch(/<button[^>]*aria-label="Pause animations"/);
   });
 
+  it("puts a labelled transition before every section after the hero", () => {
+    const order = [
+      ["theatre", "01", "The product"],
+      ["problem", "02", "The problem"],
+      ["live", "03", "On-chain facts"],
+      ["security", "04", "Security"],
+      ["proof", "05", "Proof"],
+      ["team", "06", "Team"],
+      ["launch", "07", "Launch"],
+    ];
+    let previous = html.indexOf('id="hero-title"');
+    for (const [id, index, label] of order) {
+      const at = html.indexOf(`data-transition="${id}"`);
+      expect(at, id).toBeGreaterThan(previous);
+      expect(at, id).toBeLessThan(html.indexOf(`id="${id}"`));
+      const divider = html.slice(at, html.indexOf(`id="${id}"`));
+      // The label is real text; the dot band and marquee are decoration.
+      expect(divider).toMatch(new RegExp(`${index}[\\s\\S]*?${label}`));
+      for (const deco of divider.matchAll(
+        /<div[^>]*data-(band|marquee)[^>]*>/g,
+      )) {
+        expect(deco[0]).toContain('aria-hidden="true"');
+      }
+      previous = html.indexOf(`id="${id}"`);
+    }
+    const marquees = [...html.matchAll(/data-marquee[\s>]/g)];
+    expect(marquees).toHaveLength(1);
+    expect(html).toContain("0.5% fee enforced on-chain");
+    expect(html).toContain("up to 4,096 claims in 512 B");
+  });
+
   it("labels the live counters as simulated", () => {
     expect(html).toContain(
       "Simulated: a 2,000,000-token campaign vesting linearly over 30 days",
