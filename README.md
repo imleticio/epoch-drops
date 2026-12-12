@@ -258,9 +258,17 @@ just -f off-chain/Justfile deploy-info --platform <addr_test1…>   # or set PLA
 | Vesting script address | [`addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq`](https://preprod.cardanoscan.io/address/addr_test1wq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvg0mmkaq) |
 | Platform fee address | [`addr_test1qrsymkftlqnekwm9490kfge46hj72dv3efutfxsazr0tqcpn0h4t7qv6s6huge5dcm9yxhk4vgwvqg8k3uffk5uxyyaqalfpqu`](https://preprod.cardanoscan.io/address/addr_test1qrsymkftlqnekwm9490kfge46hj72dv3efutfxsazr0tqcpn0h4t7qv6s6huge5dcm9yxhk4vgwvqg8k3uffk5uxyyaqalfpqu) |
 | Platform fee | 0.5% (`fee_bps = 50`), paid in the reward token at Create |
-| Demo Create tx | pending |
-| Demo Claim tx | pending |
+| Demo Create tx | [`7055a67e5a80c658d7f06de7cb1cb5d9d31b9f64d5126d6939d921e6ee416043`](https://preprod.cardanoscan.io/transaction/7055a67e5a80c658d7f06de7cb1cb5d9d31b9f64d5126d6939d921e6ee416043) |
+| Demo Claim tx | [`193576791fa8fa230fa1f367880e08cc8ee912df00b19c414ddc48c2d9d6c812`](https://preprod.cardanoscan.io/transaction/193576791fa8fa230fa1f367880e08cc8ee912df00b19c414ddc48c2d9d6c812) |
 | Hosted frontend URL | TBD |
+
+The demo Create locked 1,500 EPOCHTEST (a test token minted with
+`mint-test-token`) for 2 beneficiaries at the campaign address, minted the
+campaign NFT under policy `e87a1ac5…`, and paid the 0.5% fee (8 EPOCHTEST,
+`ceil(7.5)`) to the platform address. The demo Claim moved one beneficiary's
+500 EPOCHTEST into a vesting UTxO at the vesting script address (no stake
+credential, inline `VestingDatum`) and left 1,000 EPOCHTEST plus the NFT in
+the campaign continuation at the same campaign address.
 
 ## Limitations and roadmap
 
