@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { DEMO } from "./content";
+import { DEMO, STATS } from "./content";
 import {
+  cardShare,
   chartPos,
   claimBits,
   cursorDay,
@@ -12,6 +13,8 @@ import {
   sellablePoints,
   sellableShare,
   shotDot,
+  stillHeld,
+  stillHeldPoints,
   vestDot,
 } from "./scenes";
 
@@ -60,6 +63,43 @@ describe("sellable share", () => {
       [0, 0],
       [30, 100],
     ]);
+  });
+});
+
+describe("stillHeld", () => {
+  it("starts with every token held and drops by the sourced 65.8% on day 1", () => {
+    expect(stillHeld(0)).toBe(100);
+    expect(parseFloat(STATS[0].figure)).toBe(65.8);
+    expect(stillHeld(1)).toBeCloseTo(100 - 65.8, 10);
+  });
+
+  it("then decays gently to about 15% by day 30", () => {
+    expect(stillHeld(30)).toBeCloseTo(15, 10);
+    for (let d = 0; d < 30; d += 0.5) {
+      expect(stillHeld(d + 0.5), `day ${d + 0.5}`).toBeLessThanOrEqual(
+        stillHeld(d),
+      );
+    }
+  });
+
+  it("clamps before day 0 and after day 30", () => {
+    expect(stillHeld(-3)).toBe(100);
+    expect(stillHeld(45)).toBe(stillHeld(30));
+  });
+
+  it("samples one point a day for the line", () => {
+    const points = stillHeldPoints();
+    expect(points).toHaveLength(31);
+    expect(points[0]).toEqual([0, 100]);
+    expect(points[30][0]).toBe(30);
+    expect(points[30][1]).toBeCloseTo(15, 10);
+  });
+});
+
+describe("cardShare", () => {
+  it("reads still held for the dump card, sellable for the vest card", () => {
+    expect(cardShare("dump", 12)).toBe(stillHeld(12));
+    expect(cardShare("vest", 12)).toBe(sellableShare("vest", 12));
   });
 });
 

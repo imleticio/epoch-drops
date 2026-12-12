@@ -1,14 +1,17 @@
 ---
 // How much of the drop its holders can sell, day by day: a step (all at
 // once) or a ramp (vesting) on the same axes, with a day cursor the Problem
-// script moves. Text sits in HTML around the SVG so it stays readable at any
-// width. Decorative: the card carries a text alternative.
+// script moves. The all-at-once chart also draws how much recipients still
+// hold, which its cursor dot rides; a legend tells the two lines apart. Text
+// sits in HTML around the SVG so it stays readable at any width. Decorative:
+// the card carries a text alternative.
 import {
+  cardShare,
   chartPos,
   SELLABLE,
   type SellMode,
   sellablePoints,
-  sellableShare,
+  stillHeldPoints,
 } from "../lib/scenes";
 
 interface Props {
@@ -16,16 +19,25 @@ interface Props {
   /** The day the cursor shows without motion. */
   day: number;
   tone: "danger" | "violet";
+  /** The y axis label. */
+  axis: string;
   annotation: string;
 }
 
-const { mode, day, tone, annotation } = Astro.props;
+const { mode, day, tone, axis, annotation } = Astro.props;
 const SHARES = [100, 50, 0];
 const DAYS = [0, SELLABLE.days / 2, SELLABLE.days];
-const corners = sellablePoints(mode).map(([d, s]) => chartPos(d, s));
-const line = corners.map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join(" ");
+const path = (points: [number, number][]) =>
+  points
+    .map(([d, s], i) => {
+      const p = chartPos(d, s);
+      return `${i ? "L" : "M"}${p.x} ${p.y}`;
+    })
+    .join(" ");
+const line = path(sellablePoints(mode));
 const area = `${line} L100 100 L0 100 Z`;
-const at = chartPos(day, sellableShare(mode, day));
+const held = mode === "dump" ? path(stillHeldPoints()) : null;
+const at = chartPos(day, cardShare(mode, day));
 ---
 
 <div
@@ -34,7 +46,23 @@ const at = chartPos(day, sellableShare(mode, day));
   aria-hidden="true"
   style={`--tone:var(--color-${tone});--x:${at.x};--y:${at.y}`}
 >
-  <p class="axis">Sellable share of the drop</p>
+  <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+    <p class="axis">{axis}</p>
+    {
+      held && (
+        <p class="legend" data-legend>
+          <span>
+            <i class="key held" />
+            Still held by recipients
+          </span>
+          <span>
+            <i class="key" />
+            Sellable
+          </span>
+        </p>
+      )
+    }
+  </div>
   <div class="plot">
     {
       SHARES.map((share) => (
@@ -45,7 +73,8 @@ const at = chartPos(day, sellableShare(mode, day));
     }
     <svg viewBox="0 0 100 100" preserveAspectRatio="none">
       <path class="area" d={area}></path>
-      <path class="line" d={line}></path>
+      <path class:list={["line", held && "context"]} d={line}></path>
+      {held && <path class="line held" d={held} />}
     </svg>
     <span class="cursor" data-cursor></span>
     <span class="dot" data-dot></span>
@@ -113,6 +142,42 @@ const at = chartPos(day, sellableShare(mode, day));
     stroke-linejoin: round;
     vector-effect: non-scaling-stroke;
   }
+  /* With a still-held line, the sellable step steps back as context. */
+  .line.context {
+    stroke-width: 1.5;
+    opacity: 0.6;
+  }
+  .line.held {
+    stroke: var(--color-amber);
+    stroke-width: 3;
+  }
+  [data-chart="dump"] .area {
+    fill: color-mix(in srgb, var(--tone) 12%, transparent);
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin: 0;
+    font: 0.7rem var(--font-mono);
+    color: var(--color-fg);
+  }
+  .legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .key {
+    width: 14px;
+    height: 2px;
+    background: var(--tone);
+    opacity: 0.6;
+  }
+  .key.held {
+    height: 3px;
+    background: var(--color-amber);
+    opacity: 1;
+  }
   /* The day cursor: a hairline across the plot and a dot on the curve,
      both moved with transforms (--x, --y in % of the plot). */
   .cursor,
@@ -148,6 +213,9 @@ const at = chartPos(day, sellableShare(mode, day));
     border-radius: 9999px;
     background: var(--tone);
   }
+  [data-chart="dump"] .dot::before {
+    background: var(--color-amber);
+  }
   .chart[data-jump] :is(.cursor, .dot) {
     transition: none;
   }
@@ -157,9 +225,9 @@ const at = chartPos(day, sellableShare(mode, day));
     font: 0.75rem/1.3 var(--font-mono);
     color: var(--color-fg);
   }
-  /* Pinned beside the jump on day 1. */
+  /* Pinned beside the drop on day 1, between the step and the held line. */
   .note.dump {
-    top: 10px;
+    top: 26%;
     left: calc(100% / 30 + 10px);
   }
   /* In the empty space above the ramp. */

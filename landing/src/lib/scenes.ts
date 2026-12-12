@@ -1,7 +1,7 @@
 // Pure layout helpers for the animated product pictures. The server renders
 // each picture's end state with them, and the client scripts reuse them to
 // animate, so both always agree.
-import { DEMO, type Tone } from "./content";
+import { DEMO, STATS, type Tone } from "./content";
 
 /** The app's dot palette, in order along a row. */
 export const PALETTE: Tone[] = ["amber", "danger", "violet", "cyan"];
@@ -114,6 +114,41 @@ export function sellablePoints(mode: SellMode): [number, number][] {
         [0, 0],
         [SELLABLE.days, 100],
       ];
+}
+
+// Still held by recipients when the drop lands all at once. Only day 1 is
+// sourced: Messias, Yaish & Livshits found 65.8% of Lido's airdrop went to an
+// exchange as the first action (STATS[0], cited on the page). Past day 1 the
+// curve is illustrative: a gentle exponential decay toward HELD_FLOOR,
+// reaching HELD_ON_LAST_DAY on the last vesting day.
+const SOLD_ON_DAY_1 = Number.parseFloat(STATS[0].figure);
+const HELD_ON_DAY_1 = 100 - SOLD_ON_DAY_1;
+const HELD_ON_LAST_DAY = 15;
+const HELD_FLOOR = 12;
+const HELD_DECAY =
+  Math.log((HELD_ON_DAY_1 - HELD_FLOOR) / (HELD_ON_LAST_DAY - HELD_FLOOR)) /
+  (SELLABLE.days - 1);
+
+/** The share of an all-at-once drop still held by recipients on `day` (%). */
+export function stillHeld(day: number): number {
+  const d = Math.min(SELLABLE.days, Math.max(0, day));
+  if (d <= 1) return 100 - SOLD_ON_DAY_1 * d;
+  return (
+    HELD_FLOOR + (HELD_ON_DAY_1 - HELD_FLOOR) * Math.exp(-HELD_DECAY * (d - 1))
+  );
+}
+
+/** The still-held line as [day, share %], one point a day. */
+export function stillHeldPoints(): [number, number][] {
+  return Array.from({ length: SELLABLE.days + 1 }, (_, d) => [d, stillHeld(d)]);
+}
+
+/**
+ * The share a card reads out and its cursor dot rides: still held for the
+ * all-at-once card, sellable for the vesting one.
+ */
+export function cardShare(mode: SellMode, day: number): number {
+  return mode === "dump" ? stillHeld(day) : sellableShare(mode, day);
 }
 
 /** A day and share as % of the plot box (x from the left, y from the top). */

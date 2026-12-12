@@ -234,8 +234,9 @@ describe("built landing page", () => {
     ];
     expect(charts.map((m) => m[1])).toEqual(["dump", "vest"]);
     for (const [tag] of charts) expect(tag).toContain('aria-hidden="true"');
+    expect(problem).toContain("Share of the drop");
+    expect(problem).toContain("Sellable share of the drop");
     for (const label of [
-      "Sellable share of the drop",
       "Days after the airdrop",
       "Day 0",
       "Day 15",
@@ -246,11 +247,21 @@ describe("built landing page", () => {
     ]) {
       expect(problem.split(label).length - 1, label).toBeGreaterThanOrEqual(2);
     }
-    expect(problem).toContain("100% sellable on day 1");
+    // The all-at-once chart: a legend for both lines, the sourced drop.
+    const dump =
+      problem.match(
+        /<div[^>]*data-chart="dump"[\s\S]*?data-chart="vest"/,
+      )?.[0] ?? "";
+    expect(dump).toMatch(/data-legend[\s\S]*Still held by recipients/);
+    expect(dump).toMatch(/data-legend[\s\S]*Sellable/);
+    expect(dump).toContain("65.8% sent to an exchange on day 1");
+    expect(problem).toMatch(
+      /of the drop still held by recipients,[\s\S]*?day <span data-day/,
+    );
     expect(problem).toContain("Unlocks a little every day");
     // Text alternatives for the decorative charts.
     expect(problem).toMatch(
-      /class="sr-only"[^>]*>\s*All tokens sellable from day 1/,
+      /class="sr-only"[^>]*>\s*All tokens sellable from day 1; about two thirds leave recipients’ wallets on day 1\./,
     );
     expect(problem).toMatch(
       /class="sr-only"[^>]*>\s*Tokens unlock linearly over 30 days/,

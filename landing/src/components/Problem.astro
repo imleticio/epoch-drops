@@ -4,7 +4,7 @@
 // measured dump on stamps with their sources. Without motion the charts hold
 // day 12.
 import { SOURCES, STATS } from "../lib/content";
-import { dayLabel, SELLABLE, sellableShare } from "../lib/scenes";
+import { cardShare, dayLabel, SELLABLE } from "../lib/scenes";
 import DotMatrix from "./DotMatrix.astro";
 import SectionHead from "./SectionHead.astro";
 import SellableChart from "./SellableChart.astro";
@@ -18,17 +18,21 @@ const CARDS = [
     mode: "dump",
     title: "All at once",
     lede: "Every token is liquid on day one.",
+    caption: "of the drop still held by recipients,",
     days: "",
     tone: "danger",
-    annotation: "100% sellable on day 1",
-    alt: "All tokens sellable from day 1.",
+    axis: "Share of the drop",
+    annotation: "65.8% sent to an exchange on day 1",
+    alt: "All tokens sellable from day 1; about two thirds leave recipients’ wallets on day 1.",
   },
   {
     mode: "vest",
     title: "With Epoch Drops",
     lede: "Claims land in vesting, released linearly.",
+    caption: "of the drop sellable,",
     days: ` of ${SELLABLE.days}`,
     tone: "violet",
+    axis: "Sellable share of the drop",
     annotation: "Unlocks a little every day",
     alt: `Tokens unlock linearly over ${SELLABLE.days} days.`,
   },
@@ -69,10 +73,10 @@ const DELAY = ["", "delay-90", "delay-180", "delay-270"];
               class="text-[4rem] leading-none font-medium tracking-[-0.05em] tabular-nums"
               data-share={card.mode}
             >
-              {sellableShare(card.mode, DAY)}%
+              {Math.round(cardShare(card.mode, DAY))}%
             </b>
             <span class="max-w-[20ch] text-right text-sm text-muted">
-              of the drop sellable,
+              {card.caption}
               <br />
               day <span data-day>{dayLabel(DAY)}</span>
               {card.days}
@@ -82,6 +86,7 @@ const DELAY = ["", "delay-90", "delay-180", "delay-270"];
             mode={card.mode}
             day={DAY}
             tone={card.tone}
+            axis={card.axis}
             annotation={card.annotation}
           />
           <p class="sr-only">{card.alt}</p>
@@ -140,11 +145,12 @@ const DELAY = ["", "delay-90", "delay-180", "delay-270"];
 </section>
 
 <script>
-  import { chartPos, cursorDay, dayLabel, sellableShare } from "../lib/scenes";
+  import { cardShare, chartPos, cursorDay, dayLabel } from "../lib/scenes";
   import { every, reduced } from "../scripts/runtime";
 
   // The day cursor sweeps day 1 → 30 across both charts, holds, and starts
-  // over; the readouts follow. From the server-rendered day 12.
+  // over; the readouts and dots follow (still held on the all-at-once card,
+  // sellable on the vesting one). From the server-rendered day 12.
   const charts = document.querySelector<HTMLElement>("[data-charts]");
   if (charts && !reduced) {
     const modes = (["dump", "vest"] as const).map((mode) => ({
@@ -161,13 +167,13 @@ const DELAY = ["", "delay-90", "delay-180", "delay-270"];
       const jump = next < day;
       day = next;
       for (const { mode, chart, share } of modes) {
-        const s = sellableShare(mode, day);
+        const s = cardShare(mode, day);
         const { x, y } = chartPos(day, s);
         // Snap back to day 1 instead of sliding across.
         chart?.toggleAttribute("data-jump", jump);
         chart?.style.setProperty("--x", String(x));
         chart?.style.setProperty("--y", String(y));
-        if (share) share.textContent = `${s}%`;
+        if (share) share.textContent = `${Math.round(s)}%`;
       }
       for (const d of days) d.textContent = String(dayLabel(day));
     });
