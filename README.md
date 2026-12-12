@@ -34,6 +34,11 @@ The full protocol specification is in [`spec/epoch-drop.md`](spec/epoch-drop.md)
 - **Pitch deck:** [`docs/pitch.pdf`](docs/pitch.pdf): the problem, the
   solution, how it works, the revenue model and the roadmap (text version in
   [`docs/pitch.md`](docs/pitch.md)).
+- **Technical document (75 pp):**
+  [`docs/epoch-drops-whitepaper.pdf`](docs/epoch-drops-whitepaper.pdf):
+  protocol, on-chain and off-chain code, testing, security, deployment and
+  profitability (LaTeX sources in [`docs/whitepaper/`](docs/whitepaper/),
+  rebuild with `just -f docs/whitepaper/Justfile publish`).
 - **Step-by-step demo script:** [`docs/demo.md`](docs/demo.md).
 - **What you need:** [Lace](https://www.lace.io) (or another CIP-30 wallet)
   set to Cardano Preprod, and some tADA from the
@@ -48,7 +53,7 @@ The full protocol specification is in [`spec/epoch-drop.md`](spec/epoch-drop.md)
 | **Completion** | The full lifecycle ran on preprod: test-token mint, Create, Claim, two vesting Withdraws (partial and final) and Close, the last five from the web app with Lace. The web app is live at <https://app.epochdrop.arzium.com.ar>. A devnet end-to-end test runs Create → Claim → rejected double Claim → Withdraw → Close as real transactions. | [Evidence](#evidence) (transaction links), [`off-chain/src/campaign.integration.test.ts`](off-chain/src/campaign.integration.test.ts), [`docs/demo.md`](docs/demo.md) |
 | **Security** | The spec lists 16 threats (T1–T16); each has Aiken tests that must fail, named after it. `aiken check` runs 116 checks (58 of them named `tNN_…`). Six attacks (T6, T7, T10 ×2, T13, T15) are also submitted as real transactions on a devnet and rejected by the node. Golden vectors are checked byte for byte by both the Aiken and the TypeScript tests. | [Attacks the contract refuses](#attacks-the-contract-refuses), [Attacks rejected by the node](#attacks-rejected-by-the-node-devnet), [spec threats](spec/epoch-drop.md#threats-and-tests), [`spec/test-vectors.json`](spec/test-vectors.json) |
 | **Tools** | Scaffolded with [cardano-init](https://github.com/input-output-hk/cardano-init) (Aiken + MeshJS + Yaci DevKit). Vesting comes from IOG's [contracts-library](https://github.com/input-output-hk/contracts-library) v0.2.0: the campaign validator takes its script hash as a parameter, and withdrawals use its `claimParts` builder. | [Third-party components](#third-party-components), [`on-chain/aiken.toml`](on-chain/aiken.toml), [`off-chain/src/tx/claim.ts`](off-chain/src/tx/claim.ts), [`off-chain/src/tx/vesting.ts`](off-chain/src/tx/vesting.ts) |
-| **Business** | Revenue from a 0.5% fee on every campaign, paid in the reward token at Create. | [`docs/pitch.pdf`](docs/pitch.pdf), [`docs/pitch.md`](docs/pitch.md) |
+| **Business** | Revenue from a 0.5% fee on every campaign, paid in the reward token at Create. | [`docs/pitch.pdf`](docs/pitch.pdf), [`docs/pitch.md`](docs/pitch.md), [`docs/epoch-drops-whitepaper.pdf`](docs/epoch-drops-whitepaper.pdf) (section 10, Business Model and Profitability) |
 
 ## Evidence
 
@@ -174,7 +179,8 @@ epoch-drops/
 ├── spec/                 # Protocol spec and shared golden vectors (test-vectors.json)
 ├── frontend/             # Vite + React web app: Create, Claim, Vesting, Close (preprod)
 ├── landing/              # Astro + Tailwind CSS product landing page (static)
-├── docs/                 # Pitch and demo script
+├── docs/                 # Pitch, demo script and the technical document
+│                         #   (epoch-drops-whitepaper.pdf, LaTeX sources in whitepaper/)
 └── .github/workflows/    # CI workflow: format, lint, typecheck, unit tests, build
 ```
 

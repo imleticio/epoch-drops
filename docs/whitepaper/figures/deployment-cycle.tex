@@ -1,0 +1,51 @@
+% The preprod demo transactions, grouped by campaign. Source: README.md,
+% section "Deployment (preprod)" (table and the two paragraphs after it).
+% Hashes are abbreviated to their first 8 hexadecimal characters. The Create
+% of the second campaign is not listed in the README.
+\begin{tikzpicture}[x=1cm,y=1cm,
+    tx/.style={ed/accentbox=3.15cm,minimum height=1.25cm},
+    other/.style={ed/box=3.15cm,minimum height=1.25cm},
+    rowlabel/.style={font=\scriptsize\itshape,text=black!70,anchor=south west,inner sep=1pt},
+    note/.style={ed/label}]
+
+  \def\cA{0}\def\cB{3.95}\def\cC{7.9}\def\cD{11.85}
+
+  % Campaign 1: 1,500 EPOCHTEST for 2 beneficiaries.
+  \node[other] (mint) at (\cA,0)
+    {\textbf{Mint}\\$10^9$ EPOCHTEST\\\texttt{9d08affe\ldots}};
+  \node[tx] (createA) at (\cB,0)
+    {\textbf{Create}\\1{,}500 locked, fee 8\\\texttt{7055a67e\ldots}};
+  \node[tx] (claimA) at (\cC,0)
+    {\textbf{Claim}\\500 to vesting\\\texttt{19357679\ldots}};
+  \node[ed/box=3.15cm,draw=black!40,text=black!70,minimum height=1.25cm] (leftA) at (\cD,0)
+    {campaign keeps\\1{,}000 + NFT};
+  \node[rowlabel] at ([yshift=1mm]createA.north west) {campaign 1: policy \texttt{e87a1ac5\ldots}, 2 beneficiaries};
+
+  % Campaign 2: 100 EPOCHTEST, 10-minute vesting window.
+  \node[other,dashed] (createB) at (\cA,-2.45)
+    {\textbf{Create}\\NFT \texttt{e0d843bf\ldots}\\(hash not listed)};
+  \node[tx] (claimB) at (\cB,-2.45)
+    {\textbf{Claim}\\100 to vesting\\\texttt{bbd0153a\ldots}};
+  \node[tx] (wdB1) at (\cC,-2.45)
+    {\textbf{Withdraw}, partial\\56 out, 44 locked\\\texttt{ed69dddd\ldots}};
+  \node[tx] (wdB2) at (\cD,-2.45)
+    {\textbf{Withdraw}, final\\last 44 out\\\texttt{b65786ac\ldots}};
+  \node[rowlabel] at ([yshift=1mm]createB.north west) {campaign 2: 100 EPOCHTEST, 10-minute vesting window};
+
+  % Campaign 3: 100 EPOCHTEST, nobody claims.
+  \node[tx] (createC) at (\cA,-4.9)
+    {\textbf{Create}\\NFT \texttt{ae430575\ldots}\\\texttt{fe7905b6\ldots}};
+  \node[tx] (closeC) at (\cB,-4.9)
+    {\textbf{Close}: 100 back\\NFT burned\\\texttt{9173c82a\ldots}};
+  \node[rowlabel] at ([yshift=1mm]createC.north west) {campaign 3: 100 EPOCHTEST, no claims};
+
+  \draw[ed/flow] (mint) -- (createA);
+  \draw[ed/flow] (createA) -- (claimA);
+  \draw[ed/dashed] (claimA) -- (leftA);
+  \draw[ed/dashed] (createB) -- (claimB);
+  \draw[ed/flow] (claimB) -- (wdB1);
+  \draw[ed/flow] (wdB1) -- (wdB2);
+  \draw[ed/flow] (createC) -- (closeC);
+  \node[note,anchor=west,align=left,font=\scriptsize] at ([xshift=4mm]closeC.east)
+    {after the claim deadline;\\signed by the owner; burns $-1$\\under policy \texttt{e87a1ac5\ldots}};
+\end{tikzpicture}

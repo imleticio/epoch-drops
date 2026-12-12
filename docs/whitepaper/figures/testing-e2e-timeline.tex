@@ -1,0 +1,39 @@
+% Steps of the devnet end-to-end test on the chain clock. Source:
+% off-chain/src/campaign.integration.test.ts (VESTING_MS = 75_000,
+% CLAIM_WINDOW_MS = 75_000, AMOUNT1 = 1_000n, AMOUNT2 = 2_000n,
+% waitUntil(vestingEnd + 1_000), waitUntil(claimDeadline + 1_000)).
+% Schematic: only the three marked instants are defined by the test; the
+% spacing of the events between them is not to scale.
+\begin{tikzpicture}[x=1cm,y=1cm,
+    ev/.style={ed/box=2.6cm,font=\scriptsize,minimum height=0.7cm,inner sep=3pt},
+    evaccent/.style={ev,fill=accent!10},
+    stem/.style={draw=black!55,line width=0.45pt},
+    tick/.style={draw=black!80,line width=0.55pt},
+    ticklabel/.style={font=\scriptsize,align=center,anchor=north,inner sep=2pt}]
+
+  \def\tz{2.6}\def\tv{9.3}\def\td{13.0}
+
+  % Time axis.
+  \draw[ed/flow] (-0.3,0) -- (14.6,0) node[right,font=\scriptsize]{$t$};
+  \foreach \x/\l in {\tz/{$t_0$\\chain time\\at Create},
+                     \tv/{\texttt{vesting\_end}\\$t_0 + 75$\,s},
+                     \td/{\texttt{claim\_deadline}\\$t_0 + 150$\,s}}
+    {\draw[tick] (\x,0.12) -- (\x,-0.12);
+     \node[ticklabel] at (\x,-0.15) {\l};}
+
+  % Windows under the axis.
+  \draw[stem] (\tz,-1.35) -- (\tz,-1.55) -- node[font=\scriptsize,below=1pt]{vesting window (\texttt{VESTING\_MS})} (\tv,-1.55) -- (\tv,-1.35);
+  \draw[stem] (\tv,-1.35) -- (\tv,-1.55) -- node[font=\scriptsize,below=1pt,align=center]{claim window after vesting\\(\texttt{CLAIM\_WINDOW\_MS})} (\td,-1.55) -- (\td,-1.35);
+
+  % Events above the axis, alternating heights.
+  \foreach \x/\h/\s/\t in {
+      1.0/1.0/ev/{Mint test token\\(\texttt{sig} policy)},
+      2.95/2.3/evaccent/{\textbf{Create}\\CSV of 2 leaves},
+      5.0/1.0/evaccent/{\textbf{Claim} leaf 0,\\third-party submitter},
+      7.05/2.3/ev/{Replay of leaf 0\\rejected twice},
+      9.75/1.0/evaccent/{\textbf{Withdraw} 1{,}000\\(\texttt{claimParts})},
+      13.3/2.3/evaccent/{\textbf{Close}: NFT burned,\\2{,}000 returned}}
+    {\node[\s] (e) at (\x,\h) {\t};
+     \draw[stem] (\x,0) -- (e.south);
+     \fill[black!80] (\x,0) circle (1.3pt);}
+\end{tikzpicture}

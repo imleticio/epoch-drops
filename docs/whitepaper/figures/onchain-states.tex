@@ -1,0 +1,71 @@
+% States of a campaign UTxO across Create, Claim and Close, and the validity
+% bounds of each transaction relative to claim_deadline.
+% Sources: on-chain/lib/epoch_drops/campaign.ak (validate_create,
+% validate_claim, pays_continuation), on-chain/lib/epoch_drops/close.ak
+% (validate_close) and spec/epoch-drop.md ("Invariants"). Schematic: the time
+% axis is not to scale.
+\begin{tikzpicture}[x=1cm,y=1cm,
+    every node/.append style={font=\footnotesize},
+    state/.style={draw=black!75,line width=0.5pt,fill=white,align=left,
+      inner sep=4pt,text width=#1,rounded corners=1pt},
+    astate/.style={state=#1,fill=accent!10},
+    lab/.style={font=\scriptsize,align=center,inner sep=1.5pt,text width=#1},
+    lab/.default=2.1cm,
+    panel/.style={font=\footnotesize\bfseries,anchor=west,inner sep=0pt},
+    bar/.style={line width=2.2pt,draw=accent!55},
+    tick/.style={font=\scriptsize,inner sep=1pt}]
+
+  % ---------------------------------------------------------------- (a) states
+  \node[panel] at (-1.75,3.3) {(a) States of the campaign UTxO};
+
+  \node[state=3.1cm] (s0) at (0,0)
+    {\textbf{Before Create}\\
+     creator holds the seed UTxO\\
+     no campaign NFT exists};
+  \node[astate=4.1cm] (s1) at (5.55,0)
+    {\textbf{Active} (at address $A$)\\
+     NFT \texttt{nft\_name(seed)}, $T_k$ reward\\
+     \texttt{claimed} $=b_k$ (changes)\\[2pt]
+     {\scriptsize fixed since Create: \texttt{owner}, \texttt{reward\_token},
+     \texttt{merkle\_root}, \texttt{total\_leaves}, \texttt{vesting\_start},
+     \texttt{vesting\_end}, \texttt{claim\_deadline}}};
+  \node[state=3.1cm] (s2) at (11.1,0)
+    {\textbf{Closed}\\
+     NFT burned ($-1$)\\
+     no campaign UTxO; unclaimed tokens in outputs chosen by the owner};
+
+  \draw[ed/flow] (s0) -- node[lab=1.6cm,above=2pt]{\textbf{Create}}
+    node[lab=1.6cm,below=2pt]{\texttt{\{ seed \}}} (s1);
+  \draw[ed/flow] (s1) -- node[lab=1.6cm,above=2pt]{\textbf{Close}}
+    node[lab=1.6cm,below=2pt]{+ \textbf{Burn}} (s2);
+  \draw[ed/flow] ([xshift=-12mm]s1.north) .. controls +(-0.3,1.5) and +(0.3,1.5)
+    .. ([xshift=12mm]s1.north);
+  \node[font=\scriptsize,align=left,anchor=west,inner sep=1pt]
+    at ([xshift=14mm,yshift=8mm]s1.north)
+    {\textbf{Claim} of index $i$ (any submitter):\\
+     $b_{k+1}=\mathtt{set\_claimed}(b_k,i)$\\
+     $T_{k+1}=T_k-\mathit{amount}_i$};
+
+  % ---------------------------------------------------------------- (b) time
+  \node[panel] at (-1.75,-2.35) {(b) Validity bounds relative to $d=\mathtt{claim\_deadline}$};
+  \begin{scope}[shift={(0,-3.45)}]
+    \draw[ed/flow] (-1.6,-2.0) -- (12.7,-2.0) node[tick,below left=2pt and 0pt]{POSIX time (ms)};
+    \draw[black!60,line width=0.45pt,dashed] (6.6,0.45) -- (6.6,-2.1)
+      node[tick,below=2pt]{$d$};
+
+    % Create: upper bound < d.
+    \draw[bar] (-1.0,0) -- (6.45,0);
+    \draw[line width=0.6pt,fill=white] (6.6,0) circle (1.5pt);
+    \node[tick,anchor=west] at (-1.75,0.32) {\textbf{Create}: upper bound \texttt{Finite}, $< d$};
+
+    % Claim: upper bound <= d.
+    \draw[bar] (-1.0,-0.85) -- (6.6,-0.85);
+    \fill[black] (6.6,-0.85) circle (1.6pt);
+    \node[tick,anchor=west] at (-1.75,-0.53) {\textbf{Claim}: upper bound \texttt{Finite}, $\le d$};
+
+    % Close: lower bound > d.
+    \draw[bar,-{Latex[length=2mm]}] (6.75,-1.5) -- (12.4,-1.5);
+    \draw[line width=0.6pt,fill=white] (6.6,-1.5) circle (1.5pt);
+    \node[tick,anchor=east] at (12.7,-1.18) {\textbf{Close}: lower bound \texttt{Finite}, $> d$};
+  \end{scope}
+\end{tikzpicture}
