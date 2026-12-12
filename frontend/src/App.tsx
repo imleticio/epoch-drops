@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { ClaimCampaign } from "./components/ClaimCampaign.js";
+import { CloseCampaign } from "./components/CloseCampaign.js";
 import { CreateCampaign } from "./components/CreateCampaign.js";
 import { DotGrid } from "./components/DotGrid.js";
 import { EpochClock } from "./components/EpochClock.js";
@@ -23,16 +24,21 @@ const claimPlatform = resolvePlatformAddress(
   __APP_ENV__.PLATFORM_ADDRESS,
   "Claim",
 );
+const closePlatform = resolvePlatformAddress(
+  __APP_ENV__.PLATFORM_ADDRESS,
+  "Close",
+);
 
 const DEMO_TITLE =
   "Demo mode: every action is simulated with sample data. Nothing is signed or submitted.";
 
-type View = "create" | "claim" | "vesting";
+type View = "create" | "claim" | "vesting" | "close";
 
 const TABS = [
   { id: "create", label: "Create campaign" },
   { id: "claim", label: "Claim" },
   { id: "vesting", label: "Vesting" },
+  { id: "close", label: "Close" },
 ] as const satisfies readonly { id: View; label: string }[];
 
 // A claim link (?campaign=…) opens the Claim view.
@@ -107,10 +113,17 @@ export function App() {
               platform={claimPlatform}
               demo={demo}
             />
-          ) : (
+          ) : view === "vesting" ? (
             <VestingPositions
               wallet={wallet}
               provider={config.provider}
+              demo={demo}
+            />
+          ) : (
+            <CloseCampaign
+              wallet={wallet}
+              provider={config.provider}
+              platform={closePlatform}
               demo={demo}
             />
           )}
