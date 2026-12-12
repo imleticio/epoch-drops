@@ -4,7 +4,8 @@
 // logged with console.warn and replaced by a short message.
 import { isStaleInputsError, WalletSyncError } from "epoch-drops-off-chain";
 
-const messageOf = (err: unknown): string => {
+/** Any thrown value as text (CIP-30 wallets throw `{ code, info }` objects). */
+export const messageOf = (err: unknown): string => {
   if (err instanceof Error) return err.message;
   if (typeof err === "string") return err;
   try {

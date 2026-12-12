@@ -14,7 +14,11 @@ import type { MerkleCampaign } from "../core/merkle.js";
 import { CAMPAIGN_FEE_BPS, VESTING_SCRIPT_HASH } from "./campaign.js";
 import type { ChainParams } from "./chain.js";
 import { buildCreateTx } from "./create.js";
-import { confirmedWalletUtxos, submitSigned } from "./walletSync.js";
+import {
+  confirmedWalletUtxos,
+  submitSigned,
+  type WalletSyncOptions,
+} from "./walletSync.js";
 
 /** The part of a CIP-30 wallet (e.g. MeshJS BrowserWallet) Create needs. */
 export interface CampaignWallet {
@@ -38,6 +42,8 @@ export interface CreateWithWalletInput {
   fetchAddressUtxos?: (address: string) => Promise<UTxO[]>;
   /** Submits in place of the wallet (e.g. the provider). */
   submitter?: ISubmitter;
+  /** Indexer re-reads and timeout of the wallet UTxO check (walletSync.ts). */
+  walletSync?: WalletSyncOptions;
   campaign: MerkleCampaign;
   rewardToken: { policyId: string; assetName: string };
   /** POSIX ms. */
@@ -104,6 +110,7 @@ export async function createCampaignWithWallet(
 
   const [walletUtxos, chain] = await Promise.all([
     confirmedWalletUtxos({
+      ...input.walletSync,
       wallet,
       fetchAddressUtxos: input.fetchAddressUtxos,
       changeAddress,

@@ -229,6 +229,7 @@ function input(
     claimer: CLAIMER,
     onRetry: (retry) => calls.retries.push(retry),
     retryDelayMs: 0,
+    walletSync: { sleep: async () => {} },
     ...over,
   };
 }

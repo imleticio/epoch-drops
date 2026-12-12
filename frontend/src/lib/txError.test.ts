@@ -88,6 +88,14 @@ describe.each(texts)("%s error text", (action, errorText, ordinary) => {
   it("shows an ordinary failure as before", () => {
     expect(errorText(new Error("boom"))).toBe(ordinary);
   });
+
+  it("serialises a CIP-30 error object instead of [object Object]", () => {
+    const text = errorText({ code: -2, info: "User declined" });
+    expect(text).toBe(
+      ordinary.replace("boom", '{"code":-2,"info":"User declined"}'),
+    );
+    expect(text).not.toContain("[object Object]");
+  });
 });
 
 describe("typed use-case errors stay as they are", () => {

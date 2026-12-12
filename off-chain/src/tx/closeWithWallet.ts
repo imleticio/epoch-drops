@@ -23,7 +23,11 @@ import {
 import type { ChainParams } from "./chain.js";
 import { buildCloseTx } from "./close.js";
 import type { CampaignWallet } from "./createWithWallet.js";
-import { confirmedWalletUtxos, submitSigned } from "./walletSync.js";
+import {
+  confirmedWalletUtxos,
+  submitSigned,
+  type WalletSyncOptions,
+} from "./walletSync.js";
 
 export type CloseErrorCode =
   | "not-found"
@@ -90,6 +94,8 @@ export interface CloseWithWalletInput
   recipient?: string;
   /** Submits in place of the wallet (e.g. the provider). */
   submitter?: ISubmitter;
+  /** Indexer re-reads and timeout of the wallet UTxO check (walletSync.ts). */
+  walletSync?: WalletSyncOptions;
 }
 
 export interface CloseWithWalletResult {
@@ -199,6 +205,7 @@ export async function closeWithWallet(
 
   const [walletUtxos, chain] = await Promise.all([
     confirmedWalletUtxos({
+      ...input.walletSync,
       wallet,
       fetchAddressUtxos: input.fetchAddressUtxos,
       changeAddress,

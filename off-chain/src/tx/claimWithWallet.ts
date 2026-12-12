@@ -25,6 +25,7 @@ import {
   isStaleInputsError,
   spentInputRefs,
   staleInputsError,
+  type WalletSyncOptions,
 } from "./walletSync.js";
 
 /** Retries after a contended submission (spec: "retry up to 3 times"). */
@@ -96,6 +97,8 @@ export interface ClaimWithWalletInput extends ClaimLookupInput {
   chainTime?: () => Promise<number>;
   /** Submits in place of the wallet (e.g. the provider). */
   submitter?: ISubmitter;
+  /** Indexer re-reads and timeout of the wallet UTxO check (walletSync.ts). */
+  walletSync?: WalletSyncOptions;
   /** Called before each retry, to show progress. */
   onRetry?: (retry: ClaimRetry) => void;
   /** Wait before each re-read; CLAIM_RETRY_DELAY_MS by default. */
@@ -241,6 +244,7 @@ export async function claimWithWallet(
     const changeAddress = await wallet.getChangeAddress();
     const [walletUtxos, chain] = await Promise.all([
       confirmedWalletUtxos({
+        ...input.walletSync,
         wallet,
         fetchAddressUtxos: input.fetchAddressUtxos,
         changeAddress,

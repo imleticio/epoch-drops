@@ -367,6 +367,7 @@ async function withdraw(
     wallet: { ...wallet(calls, partials), ...over },
     fetcher: f,
     fetchChainParams: chainParams,
+    walletSync: { sleep: async () => {} },
     network: NETWORK,
     utxo: u.input,
   });

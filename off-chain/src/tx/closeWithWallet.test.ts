@@ -176,6 +176,7 @@ function input(
       ],
     }),
     chainTime: async () => DEADLINE + 60_000,
+    walletSync: { sleep: async () => {} },
     params: PARAMS,
     network: NETWORK,
     nftName: NFT,

@@ -112,6 +112,7 @@ function input(
     platform: PLATFORM,
     network: "preprod",
     now: () => NOW,
+    walletSync: { sleep: async () => {} },
     ...over,
   };
 }
@@ -240,7 +241,9 @@ describe.runIf(bundled)("createCampaignWithWallet", () => {
         },
       }),
     );
-    expect(fetched).toEqual([WALLET]);
+    // Read twice: only some UTxOs were confirmed, so fresh change gets one
+    // more chance to appear.
+    expect(fetched).toEqual([WALLET, WALLET]);
     expect(result.nftName).toBe(
       bytesToHex(nftName(ADA_ONLY.input.txHash, ADA_ONLY.input.outputIndex)),
     );
@@ -257,6 +260,19 @@ describe.runIf(bundled)("createCampaignWithWallet", () => {
     expect(err).toBeInstanceOf(WalletSyncError);
     expect(err.code).toBe("wallet-not-synced");
     expect(calls).toEqual({ signed: [], submitted: [] });
+  });
+
+  it("waits for a lagging indexer to confirm the wallet's UTxOs, then creates", async () => {
+    const calls: Calls = { signed: [], submitted: [] };
+    let reads = 0;
+    const result = await createCampaignWithWallet(
+      input(fakeWallet([TOKENS, ADA_ONLY], calls), {
+        fetchAddressUtxos: async () =>
+          reads++ === 0 ? [] : [TOKENS, ADA_ONLY],
+      }),
+    );
+    expect(reads).toBe(2);
+    expect(result.txHash).toBe(resolveTxHash(calls.signed[0].tx));
   });
 
   it("falls back to the wallet's UTxOs when the indexer fails", async () => {

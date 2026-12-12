@@ -44,7 +44,23 @@ export interface SyncedWallet {
   getUsedAddresses?(): Promise<string[]>;
 }
 
-export interface ConfirmedWalletUtxosInput {
+/** How patiently the indexer is asked (it can lag the wallet by a block). */
+export interface WalletSyncOptions {
+  /** Indexer reads before giving up on an all-unconfirmed wallet; 4 by default. */
+  attempts?: number;
+  /** Wait between reads, ms; WALLET_SYNC_DELAY_MS by default. */
+  delayMs?: number;
+  /** Per-request timeout, ms (a timeout is an indexer failure); 8 s by default. */
+  timeoutMs?: number;
+  /** Waits `ms`; injectable so tests run instantly. */
+  sleep?: (ms: number) => Promise<void>;
+}
+
+export const WALLET_SYNC_ATTEMPTS = 4;
+export const WALLET_SYNC_DELAY_MS = 5_000;
+export const WALLET_SYNC_TIMEOUT_MS = 8_000;
+
+export interface ConfirmedWalletUtxosInput extends WalletSyncOptions {
   wallet: SyncedWallet;
   /** UTxOs at an address from the indexer; without it nothing is checked. */
   fetchAddressUtxos?: (address: string) => Promise<UTxO[]>;
@@ -55,16 +71,39 @@ export interface ConfirmedWalletUtxosInput {
 const refOf = (u: { txHash: string; outputIndex: number }) =>
   `${u.txHash}#${u.outputIndex}`;
 
+const realSleep = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** `promise`, or a rejection after `ms`. */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`The indexer did not answer within ${ms} ms`)),
+      ms,
+    );
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 /**
  * The wallet's UTxOs that the indexer reports on chain at the change address
- * or a used address. Throws WalletSyncError("wallet-not-synced") when the
- * wallet offers UTxOs but none is confirmed. When the indexer cannot be read,
- * the wallet's own list is returned (a degraded check never blocks).
+ * or a used address. The indexer can lag the wallet right after a tx: when
+ * it confirms none of the wallet's UTxOs it is read again, up to `attempts`
+ * reads `delayMs` apart; when it confirms only some, it is read once more.
+ * Throws WalletSyncError("wallet-not-synced") when the wallet offers UTxOs
+ * but none is confirmed after that. When the indexer cannot be read (error
+ * or timeout), the wallet's own list is returned (a degraded check never
+ * blocks). Addresses are read one at a time.
  */
 export async function confirmedWalletUtxos(
   input: ConfirmedWalletUtxosInput,
 ): Promise<UTxO[]> {
   const { wallet, fetchAddressUtxos } = input;
+  const attempts = Math.max(1, input.attempts ?? WALLET_SYNC_ATTEMPTS);
+  const delayMs = input.delayMs ?? WALLET_SYNC_DELAY_MS;
+  const timeoutMs = input.timeoutMs ?? WALLET_SYNC_TIMEOUT_MS;
+  const sleep = input.sleep ?? realSleep;
   const offered = await wallet.getUtxos();
   if (fetchAddressUtxos === undefined || offered.length === 0) return offered;
 
@@ -75,26 +114,49 @@ export async function confirmedWalletUtxos(
     // Optional: check the change address only.
   }
   const addresses = [...new Set([input.changeAddress, ...used])];
-  let onChain: UTxO[][];
-  try {
-    onChain = await Promise.all(addresses.map((a) => fetchAddressUtxos(a)));
-  } catch (err) {
-    console.warn(
-      "Could not confirm the wallet's UTxOs with the indexer; using the wallet's list.",
-      err,
-    );
-    return offered;
+
+  /** The offered UTxOs the indexer confirms now; null when it fails. */
+  const readConfirmed = async (): Promise<UTxO[] | null> => {
+    const confirmed = new Set<string>();
+    try {
+      for (const address of addresses) {
+        const utxos = await withTimeout(fetchAddressUtxos(address), timeoutMs);
+        for (const u of utxos) confirmed.add(refOf(u.input));
+      }
+    } catch (err) {
+      console.warn(
+        "Could not confirm the wallet's UTxOs with the indexer; using the wallet's list.",
+        err,
+      );
+      return null;
+    }
+    return offered.filter((u) => confirmed.has(refOf(u.input)));
+  };
+
+  let kept = await readConfirmed();
+  if (kept === null) return offered;
+  // Nothing confirmed yet: the indexer may not have the last tx.
+  for (let read = 1; kept.length === 0 && read < attempts; read++) {
+    await sleep(delayMs);
+    kept = await readConfirmed();
+    if (kept === null) return offered;
   }
-  const confirmed = new Set(onChain.flat().map((u) => refOf(u.input)));
-  const kept = offered.filter((u) => confirmed.has(refOf(u.input)));
-  if (kept.length < offered.length) {
+  // Some confirmed: give fresh change one chance to appear.
+  if (kept.length > 0 && kept.length < offered.length && attempts > 1) {
+    await sleep(delayMs);
+    const again = await readConfirmed();
+    if (again === null) return offered;
+    if (again.length > 0) kept = again;
+  }
+  const result = kept;
+  if (result.length < offered.length) {
     console.warn(
       "Ignoring wallet UTxOs not confirmed on chain (spent, or from a rejected tx):",
-      offered.filter((u) => !kept.includes(u)).map((u) => refOf(u.input)),
+      offered.filter((u) => !result.includes(u)).map((u) => refOf(u.input)),
     );
   }
-  if (kept.length === 0) throw new WalletSyncError("wallet-not-synced");
-  return kept;
+  if (result.length === 0) throw new WalletSyncError("wallet-not-synced");
+  return result;
 }
 
 /**

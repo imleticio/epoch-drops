@@ -9,7 +9,7 @@ import {
   campaignFee,
 } from "epoch-drops-off-chain";
 
-import { txErrorText } from "./txError.js";
+import { messageOf, txErrorText } from "./txError.js";
 
 export const DAY_MS = 86_400_000;
 /** Default vesting length: 30 days. */
@@ -193,10 +193,7 @@ export function resolvePlatformAddress(
  * problem or a node rejection (never the raw node error), else the message.
  */
 export function createErrorText(err: unknown): string {
-  return (
-    txErrorText(err, "Create") ??
-    (err instanceof Error ? err.message : String(err))
-  );
+  return txErrorText(err, "Create") ?? messageOf(err);
 }
 
 /** The transaction on Cardanoscan (preprod). */

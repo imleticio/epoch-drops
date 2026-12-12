@@ -23,6 +23,8 @@ const utxo = (txHash: string, outputIndex: number, address = CHANGE): UTxO => ({
   output: { address, amount: [{ unit: "lovelace", quantity: "9000000" }] },
 });
 
+const noWait = async () => {};
+
 const CONFIRMED = utxo("11".repeat(32), 0);
 const SPENT = utxo("22".repeat(32), 1);
 const PHANTOM = utxo("33".repeat(32), 2);
@@ -55,6 +57,7 @@ describe("confirmedWalletUtxos", () => {
       wallet: wallet([SPENT, CONFIRMED]),
       fetchAddressUtxos: indexer({ [CHANGE]: [CONFIRMED] }),
       changeAddress: CHANGE,
+      sleep: noWait,
     });
     expect(result).toEqual([CONFIRMED]);
   });
@@ -79,6 +82,7 @@ describe("confirmedWalletUtxos", () => {
       wallet: wallet([PHANTOM, SPENT]),
       fetchAddressUtxos: indexer({ [CHANGE]: [CONFIRMED] }),
       changeAddress: CHANGE,
+      sleep: noWait,
     }).catch((e) => e);
     expect(err).toBeInstanceOf(WalletSyncError);
     expect(err.code).toBe("wallet-not-synced");
@@ -129,6 +133,135 @@ describe("confirmedWalletUtxos", () => {
       changeAddress: CHANGE,
     });
     expect(result).toEqual([]);
+  });
+});
+
+describe("confirmedWalletUtxos with a lagging or slow indexer", () => {
+  /** An indexer whose n-th read of CHANGE serves `reads[n]` (the last repeats). */
+  const lagging = (reads: UTxO[][]) => {
+    let n = 0;
+    const fetch = async (address: string) => {
+      if (address !== CHANGE) return [];
+      return reads[Math.min(n++, reads.length - 1)];
+    };
+    return { fetch, reads: () => n };
+  };
+
+  it("re-reads the indexer until it confirms a UTxO, instead of failing", async () => {
+    const waits: number[] = [];
+    const idx = lagging([[], [], [CONFIRMED]]);
+    const result = await confirmedWalletUtxos({
+      wallet: wallet([CONFIRMED]),
+      fetchAddressUtxos: idx.fetch,
+      changeAddress: CHANGE,
+      sleep: async (ms) => {
+        waits.push(ms);
+      },
+    });
+    expect(result).toEqual([CONFIRMED]);
+    expect(idx.reads()).toBe(3);
+    expect(waits).toEqual([5_000, 5_000]);
+  });
+
+  it("throws wallet-not-synced only after 4 reads, 5 s apart, confirm nothing", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const waits: number[] = [];
+    const idx = lagging([[]]);
+    const err = await confirmedWalletUtxos({
+      wallet: wallet([PHANTOM]),
+      fetchAddressUtxos: idx.fetch,
+      changeAddress: CHANGE,
+      sleep: async (ms) => {
+        waits.push(ms);
+      },
+    }).catch((e) => e);
+    expect(err).toBeInstanceOf(WalletSyncError);
+    expect(err.code).toBe("wallet-not-synced");
+    expect(idx.reads()).toBe(4);
+    expect(waits).toEqual([5_000, 5_000, 5_000]);
+  });
+
+  it("takes the number of reads and the wait as options", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const waits: number[] = [];
+    const idx = lagging([[]]);
+    await confirmedWalletUtxos({
+      wallet: wallet([PHANTOM]),
+      fetchAddressUtxos: idx.fetch,
+      changeAddress: CHANGE,
+      attempts: 2,
+      delayMs: 10,
+      sleep: async (ms) => {
+        waits.push(ms);
+      },
+    }).catch(() => {});
+    expect(idx.reads()).toBe(2);
+    expect(waits).toEqual([10]);
+  });
+
+  it("re-reads once when only some UTxOs are confirmed, picking up fresh change", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const FRESH = utxo("55".repeat(32), 1);
+    const idx = lagging([[CONFIRMED], [CONFIRMED, FRESH]]);
+    const result = await confirmedWalletUtxos({
+      wallet: wallet([CONFIRMED, FRESH, SPENT]),
+      fetchAddressUtxos: idx.fetch,
+      changeAddress: CHANGE,
+      sleep: noWait,
+    });
+    expect(result).toEqual([CONFIRMED, FRESH]);
+    // Once: SPENT stays unconfirmed, and is not waited for again.
+    expect(idx.reads()).toBe(2);
+  });
+
+  it("falls back to the wallet's list when a re-read fails", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    let n = 0;
+    const result = await confirmedWalletUtxos({
+      wallet: wallet([PHANTOM]),
+      fetchAddressUtxos: async () => {
+        if (n++ === 0) return [];
+        throw new Error("HTTP 503");
+      },
+      changeAddress: CHANGE,
+      sleep: noWait,
+    });
+    expect(result).toEqual([PHANTOM]);
+  });
+
+  it("times out a hanging indexer read and falls back to the wallet's list", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const result = await confirmedWalletUtxos({
+      wallet: wallet([PHANTOM, CONFIRMED]),
+      fetchAddressUtxos: () => new Promise<UTxO[]>(() => {}),
+      changeAddress: CHANGE,
+      timeoutMs: 20,
+      sleep: noWait,
+    });
+    expect(result).toEqual([PHANTOM, CONFIRMED]);
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it("reads one address at a time", async () => {
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const result = await confirmedWalletUtxos({
+      wallet: wallet([CONFIRMED, AT_USED], [USED, addr("c3".repeat(28))]),
+      fetchAddressUtxos: async (address) => {
+        inFlight++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        await new Promise((r) => setTimeout(r, 5));
+        inFlight--;
+        return address === CHANGE
+          ? [CONFIRMED]
+          : address === USED
+            ? [AT_USED]
+            : [];
+      },
+      changeAddress: CHANGE,
+    });
+    expect(result).toEqual([CONFIRMED, AT_USED]);
+    expect(maxInFlight).toBe(1);
   });
 });
 

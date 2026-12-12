@@ -36,7 +36,11 @@ import {
 } from "./campaign.js";
 import { type ChainParams, chainTime } from "./chain.js";
 import type { CampaignWallet } from "./createWithWallet.js";
-import { confirmedWalletUtxos, submitSigned } from "./walletSync.js";
+import {
+  confirmedWalletUtxos,
+  submitSigned,
+  type WalletSyncOptions,
+} from "./walletSync.js";
 
 // --- VestingDatum decoder ----------------------------------------------------
 
@@ -307,6 +311,8 @@ export interface WithdrawWithWalletInput {
   beneficiary?: string;
   /** Submits in place of the wallet (e.g. the provider). */
   submitter?: ISubmitter;
+  /** Indexer re-reads and timeout of the wallet UTxO check (walletSync.ts). */
+  walletSync?: WalletSyncOptions;
   /** The vesting script hash; VESTING_SCRIPT_HASH by default. */
   vestingHash?: string;
 }
@@ -361,6 +367,7 @@ export async function withdrawWithWallet(
   const changeAddress = await wallet.getChangeAddress();
   const [walletUtxos, chain] = await Promise.all([
     confirmedWalletUtxos({
+      ...input.walletSync,
       wallet,
       fetchAddressUtxos: (a) => input.fetcher.fetchAddressUTxOs(a),
       changeAddress,
