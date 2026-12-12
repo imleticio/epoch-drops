@@ -1,4 +1,4 @@
-# Epoch Drops project document (LaTeX -> PDF).
+# Epoch Drops technical document (LaTeX -> PDF).
 # Requires a TeX distribution with latexmk and pdflatex (e.g. TeX Live).
 # The PDF is written to build/epoch-drops.pdf; LaTeX intermediates stay in
 # build/aux/.
@@ -9,10 +9,10 @@ build:
     cp build/aux/main.pdf build/epoch-drops.pdf
     @echo 'Wrote docs/whitepaper/build/epoch-drops.pdf'
 
-# Build the PDF and publish it as docs/pitch.pdf
-pdf: build
-    cp build/epoch-drops.pdf ../pitch.pdf
-    @echo 'Wrote docs/pitch.pdf'
+# Build the PDF and publish it as docs/epoch-drops-whitepaper.pdf
+publish: build
+    cp build/epoch-drops.pdf ../epoch-drops-whitepaper.pdf
+    @echo 'Wrote docs/epoch-drops-whitepaper.pdf'
 
 # Remove the build directory
 clean:

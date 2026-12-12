@@ -93,7 +93,8 @@ does not depend on an off-chain invoice.
 The project consists of the Epoch Drops protocol specification
 (\filepath{spec/epoch-drop.md}), the \code{campaign} validator written in
 Aiken, the off-chain core and transaction builders written in TypeScript with
-MeshJS, the golden test vectors and tests, and a React web application. The
+MeshJS, the golden test vectors and tests, a React web application and a
+static landing page. The
 project builds on third-party components that were not written by the Epoch
 Drops team: the cardano-init scaffold \citep{cardanoinit}, the
 contracts-library linear vesting validator and its MeshJS builders
@@ -102,7 +103,9 @@ MeshJS \citep{meshjs}, \code{@noble/hashes} \citep{noblehashes} and Yaci
 DevKit \citep{yacidevkit}. Their versions are listed in
 Section~\ref{sec:third-party}.
 
-The implementation targets the Cardano preprod test network. The
+The implementation targets the Cardano preprod test network; the web
+application is live at \url{https://app.epochdrop.arzium.com.ar} and the
+landing page at \url{https://epochdrop.arzium.com.ar}. The
 contracts-library is a pre-release (v0.x) and has not been audited; its
 version is pinned for that reason.
 

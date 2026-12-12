@@ -4,24 +4,24 @@
 % (PUBLIC_KEYS), frontend/src/lib/config.ts (resolveConfig),
 % frontend/src/lib/create.ts (resolvePlatformAddress), frontend/src/App.tsx.
 \begin{tikzpicture}[x=1cm,y=1cm,
-    layer/.style={ed/box=2.6cm,minimum height=0.75cm},
+    layer/.style={ed/box=2.3cm,minimum height=0.75cm},
     fn/.style={ed/label,font=\scriptsize\ttfamily}]
 
   % Build time: the three layers and the allowlist.
   \node[layer] (proc) at (0,1.15) {process environment};
   \node[layer] (fenv) at (0,0) {\texttt{frontend/.env}};
   \node[layer] (renv) at (0,-1.15) {root \texttt{.env}};
-  \node[ed/accentbox=3.2cm] (allow) at (4.35,0)
+  \node[ed/accentbox=3.0cm] (allow) at (3.9,0)
     {\textbf{\texttt{resolvePublicEnv}}\\allowlist of 4 keys\\(\texttt{PUBLIC\_KEYS})};
-  \node[ed/box=3.2cm,dashed] (other) at (4.35,-2.35)
+  \node[ed/box=3.0cm,dashed] (other) at (3.9,-2.35)
     {other keys, e.g.\\\texttt{MNEMONIC}};
 
   % Browser: the injected constant and what the app derives from it.
-  \node[ed/accentbox=2.5cm] (bundle) at (8.2,0)
+  \node[ed/accentbox=2.3cm] (bundle) at (8.4,0)
     {\textbf{\texttt{\_\_APP\_ENV\_\_}}\\in the bundle};
-  \node[ed/box=3.3cm] (provider) at (12.25,0.95)
+  \node[ed/box=3.6cm] (provider) at (12.15,0.95)
     {{\scriptsize\texttt{resolveConfig}}\\provider: Demeter, else\\Blockfrost, else none};
-  \node[ed/box=3.3cm] (platform) at (12.25,-0.95)
+  \node[ed/box=3.6cm] (platform) at (12.15,-0.95)
     {{\scriptsize\texttt{resolvePlatformAddress}}\\preprod address, else\\Create, Claim, Close off};
 
   \begin{scope}[on background layer]

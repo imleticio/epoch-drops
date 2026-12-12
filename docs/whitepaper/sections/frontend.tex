@@ -50,10 +50,7 @@ const initialView = (): View =>
 \end{lstlisting}
 
 Table~\ref{tab:frontend-views} maps each view to the module that prepares its
-inputs and texts, and to the off-chain functions it calls. The README of the
-repository describes three views and states that Close is not part of the
-web application; the source code has a fourth tab, \emph{Close}, backed by
-the off-chain \code{closeWithWallet}, and this section follows the code.
+inputs and texts, and to the off-chain functions it calls.
 
 \begin{table}[H]
   \centering
@@ -457,6 +454,38 @@ export function closeState(
 Closing calls \code{closeWithWallet}, which repeats the owner and deadline
 checks against the chain before signing (Section~\ref{sec:offchain-wallet}).
 
+\subsection{Wallet synchronisation and transaction errors}
+\label{sec:frontend-errors}
+
+Right after a few chained transactions, a CIP-30 wallet can offer UTxOs
+that are already spent on chain, or the change of a transaction the node
+rejected. Every view passes the provider's \code{fetchAddressUTxOs} to its
+off-chain use case, which then spends only the wallet UTxOs that the
+indexer confirms (Section~\ref{sec:offchain-wallet}). A failure is turned
+into text by \code{txErrorText} (Listing~\ref{lst:frontend-txerror}): a
+wallet that lags the chain gets a message asking the user to wait until the
+wallet shows its last transaction as confirmed and to reload, and a raw node
+rejection is logged to the console and replaced by a short message instead
+of being rendered.
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Text of a failed transaction (\filepath{frontend/src/lib/txError.ts}).},
+  label={lst:frontend-txerror}]
+export function txErrorText(err: unknown, action: string): string | null {
+  if (err instanceof WalletSyncError) return err.message;
+  const text = messageOf(err);
+  if (isStaleInputsError(err)) {
+    console.warn(`${action}: the node rejected the transaction's inputs:`, err);
+    return new WalletSyncError("stale-inputs").message;
+  }
+  if (NODE_ERROR.test(text) || text.length > MAX_SHOWN_LENGTH) {
+    console.warn(`${action}: the node rejected the transaction:`, err);
+    return `${action} failed: the network rejected the transaction. Reload the page and try again.`;
+  }
+  return null;
+}
+\end{lstlisting}
+
 \subsection{Demo mode}
 \label{sec:frontend-demo}
 
@@ -471,8 +500,10 @@ asks for the application to be opened without \code{?demo}.
 \subsection{Running the application}
 \label{sec:frontend-run}
 
-\code{just frontend} at the repository root starts the Vite development
-server against preprod at \url{http://localhost:5173}. The frontend
+The hosted build runs at \url{https://app.epochdrop.arzium.com.ar}
+(Section~\ref{sec:deployment}). Locally, \code{just frontend} at the
+repository root starts the Vite development server against preprod at
+\url{http://localhost:5173}. The frontend
 \filepath{Justfile} first builds the off-chain package, because the
 \code{file:} dependency resolves to its \filepath{dist/} directory, and
 installs the dependencies only when they are missing or

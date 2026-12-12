@@ -12,7 +12,7 @@
     {\textbf{Creator wallet}\\seed UTxO\\$\mathit{total}+\mathit{fee}$ reward tokens};
   \node[ed/accentbox=3.2cm] (campaign) at (6.1,0)
     {\textbf{Campaign UTxO}\\NFT + unclaimed tokens\\inline \texttt{CampaignDatum}\\(root, bitmap, times)};
-  \node[ed/accentbox=3.2cm] (vesting) at (12.2,0)
+  \node[ed/accentbox=3.2cm] (vesting) at (12.48,0)
     {\textbf{Vesting UTxO}\\(one per claim)\\\texttt{amount} + ADA\\inline \texttt{VestingDatum}};
 
   % Row 2: where value ends.
@@ -20,7 +20,7 @@
     {\textbf{Platform address}\\fee $\ge$\\$\lceil \mathit{total}\cdot\mathit{fee\_bps}/10^4\rceil$};
   \node[ed/box=3.2cm] (owner) at (6.1,-3.9)
     {\textbf{Owner's outputs}\\unclaimed tokens + ADA\\NFT burned ($-1$)};
-  \node[ed/box=3.2cm] (benef) at (12.2,-3.9)
+  \node[ed/box=3.2cm] (benef) at (12.48,-3.9)
     {\textbf{Beneficiary wallet}\\released tokens};
 
   % Create and its fee output.

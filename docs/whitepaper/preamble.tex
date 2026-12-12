@@ -24,12 +24,9 @@
 
 % ---------------------------------------------------------------- Colour and figures
 \usepackage[table]{xcolor}
-\definecolor{accent}{RGB}{31,78,121}      % restrained blue for headings and links
-\definecolor{codebg}{RGB}{248,248,248}
-\definecolor{codeframe}{RGB}{210,210,210}
-\definecolor{codecomment}{RGB}{105,105,105}
-\definecolor{codekeyword}{RGB}{31,78,121}
-\definecolor{codestring}{RGB}{125,60,20}
+% The text is black and white; `accent' is used only as a light fill in the
+% diagrams (figures/*.tex).
+\definecolor{accent}{RGB}{31,78,121}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,shapes.geometric}
 % PGFPlots is not part of the installed TeX distribution (TeX Live basic).
@@ -81,19 +78,18 @@
 
 \lstset{
   basicstyle=\ttfamily\footnotesize,
-  keywordstyle=\color{codekeyword},
-  keywordstyle=[2]\color{codekeyword},
-  commentstyle=\color{codecomment}\itshape,
-  stringstyle=\color{codestring},
-  backgroundcolor=\color{codebg},
+  keywordstyle=\bfseries,
+  keywordstyle=[2]\bfseries,
+  commentstyle=\itshape,
+  stringstyle={},
   frame=single,
-  rulecolor=\color{codeframe},
+  rulecolor=\color{black},
   framesep=4pt,
   xleftmargin=6pt,
   xrightmargin=6pt,
   breaklines=true,
   breakatwhitespace=false,
-  postbreak=\mbox{\textcolor{codecomment}{$\hookrightarrow$}\space},
+  postbreak=\mbox{$\hookrightarrow$\space},
   columns=fullflexible,
   keepspaces=true,
   showstringspaces=false,
@@ -128,9 +124,7 @@
 \usepackage[bookmarksnumbered]{hyperref}
 \hypersetup{
   colorlinks=true,
-  linkcolor=accent,
-  citecolor=accent,
-  urlcolor=accent,
+  allcolors=black,
   pdftitle={Epoch Drops: Reward Campaigns with Vesting on Cardano},
   pdfauthor={Leonel, Joel},
 }

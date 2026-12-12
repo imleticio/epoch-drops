@@ -7,21 +7,21 @@
 The correctness of Epoch Drops rests on two implementations that must agree
 byte for byte, the Aiken validator and the TypeScript off-chain code, and on
 the claim that every attack listed in the specification is rejected. The
-test suite is organised to check both. This section describes its four
-layers: the Aiken unit tests, the golden vectors shared by both languages,
-the unit tests of the two TypeScript packages, and the end-to-end test
-against a local devnet. It closes with the commands that run them and the
-continuous integration workflow.
+test suite is organised to check both. This section describes its layers:
+the Aiken unit tests, the golden vectors shared by both languages, the unit
+tests of the off-chain package and the web application, and the tests that
+submit real transactions to a local devnet. It closes with the commands that
+run them and the continuous integration workflow.
 
 \subsection{Overview and counts}
 \label{sec:testing-overview}
 
-Table~\ref{tab:testing-counts} gives the number of tests in each layer. The
-counts were obtained by running the suites locally on the
-\code{docs/pitch-whitepaper} branch: \code{aiken check} in
-\filepath{on-chain/} (Aiken v1.1.24) and Vitest in \filepath{off-chain/}
-and \filepath{frontend/}, with the devnet test excluded from the off-chain
-run because it needs a running devnet. All tests passed.
+Table~\ref{tab:testing-counts} gives the number of tests in each layer, as
+reported by \code{just test} (\code{aiken check} in \filepath{on-chain/}
+with Aiken v1.1.24, and Vitest in \filepath{off-chain/},
+\filepath{frontend/} and \filepath{landing/}). All tests passed. The
+off-chain run also reports the 9 devnet tests as skipped, because they run
+only when a devnet is up.
 
 \begin{table}[H]
   \centering
@@ -31,20 +31,24 @@ run because it needs a running devnet. All tests passed.
   \small
   \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}X r l@{}}
     \toprule
-    Layer & Location & Tests & In CI \\
+    Layer & Location & Tests & In CI workflow \\
     \midrule
     Aiken unit tests & \filepath{on-chain/lib/epoch_drops/*.test.ak}, \filepath{on-chain/validators/campaign.ak} (6 modules) & 116 & yes \\
-    Off-chain unit tests & \filepath{off-chain/src/**/*.test.ts} (13 files) & 258 & yes \\
-    Frontend unit tests & \filepath{frontend/src/**/*.test.ts} (20 files) & 219 & yes \\
+    Off-chain unit tests & \filepath{off-chain/src/**/*.test.ts} (14 files) & 292 & yes \\
+    Frontend unit tests & \filepath{frontend/src/**/*.test.ts} (21 files) & 245 & yes \\
+    Landing page tests & \filepath{landing/src/lib/*.test.ts}, \filepath{landing/test/site.test.ts} & 66 & yes \\
     Devnet end-to-end & \filepath{off-chain/src/campaign.integration.test.ts} & 1 & no \\
+    Devnet attacks & \filepath{off-chain/src/attacks.integration.test.ts} & 8 & no \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-The end-to-end file declares a second test that exists only when a devnet
+Each devnet file declares one more test that exists only when a devnet
 is running and \code{CARDANO_INIT_REQUIRE_DEVNET} is set while the bundled
 blueprint lacks the \code{campaign} validator; it fails on purpose in that
-misconfiguration and is not counted above.
+misconfiguration and is not counted above. The \emph{In CI workflow}
+column refers to the workflow file in the repository; GitHub Actions is
+currently disabled for the repository (Section~\ref{sec:testing-ci}).
 
 \subsection{Aiken unit tests}
 \label{sec:testing-aiken}
@@ -223,7 +227,7 @@ const vectors = JSON.parse(
 \subsection{Off-chain unit tests}
 \label{sec:testing-offchain}
 
-The 258 off-chain unit tests run with Vitest and are distributed as shown in
+The 292 off-chain unit tests run with Vitest and are distributed as shown in
 Table~\ref{tab:testing-offchain}. Their names reuse the threat prefixes where
 they exercise the same rule from the transaction-building side, for example
 ``t07 t13 t15 t16 vesting: Script(vesting\_hash) with no stake
@@ -245,15 +249,16 @@ script''{}.
     \filepath{core/datums.test.ts}    & Datum and redeemer CBOR, initial and continuation datums & 22 \\
     \filepath{tx/create.test.ts}      & Create builder and its input checks & 18 \\
     \filepath{tx/spend.test.ts}       & Claim and Close builders, tampered transactions, re-encoded datums & 53 \\
-    \filepath{tx/vesting.test.ts}     & Positions and withdrawal with \code{claimParts} & 17 \\
-    \filepath{tx/createWithWallet.test.ts} & Create use case with a fake wallet & 10 \\
-    \filepath{tx/claimWithWallet.test.ts}  & Claim use case: refusals, contention retries & 20 \\
-    \filepath{tx/closeWithWallet.test.ts}  & Close use case: owner, deadline, not found & 10 \\
+    \filepath{tx/vesting.test.ts}     & Positions and withdrawal with \code{claimParts} & 19 \\
+    \filepath{tx/createWithWallet.test.ts} & Create use case with a fake wallet & 15 \\
+    \filepath{tx/claimWithWallet.test.ts}  & Claim use case: refusals, contention retries, stale inputs & 24 \\
+    \filepath{tx/closeWithWallet.test.ts}  & Close use case: owner, deadline, not found & 13 \\
+    \filepath{tx/walletSync.test.ts}  & Wallet UTxOs confirmed by the indexer, stale-input errors & 20 \\
     \filepath{tx/test-token.test.ts}  & Test token policy and mint & 12 \\
     \filepath{tx/deploy.test.ts}      & Deployment identifiers & 3 \\
     \filepath{tx/chain.test.ts}       & Chain parameters & 1 \\
     \midrule
-    Total & & 258 \\
+    Total & & 292 \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -301,12 +306,17 @@ The wallet use cases are tested with a fake wallet and fake fetchers. The
 tests check that a transaction is signed once and submitted, that nothing is
 signed when the claimer is not listed, has already claimed, is not the
 owner or is too early, and that a submission failing with a spent campaign
-input is retried on a freshly read UTxO while other failures are not.
+input is retried on a freshly read UTxO while other failures are not. The
+tests of \filepath{tx/walletSync.test.ts} check that only the wallet UTxOs
+confirmed by the indexer are spent, that a wallet with no confirmed UTxO is
+refused with \code{WalletSyncError} before signing, and that a node
+rejection for the wallet's own spent inputs becomes a
+\code{WalletSyncError("stale-inputs")} instead of a retry.
 
 \subsection{Frontend unit tests}
 \label{sec:testing-frontend}
 
-The 219 frontend tests cover the React-free modules of
+The 245 frontend tests cover the React-free modules of
 \filepath{frontend/src/lib/} and one animation helper in
 \filepath{src/components/}. The largest files test the texts and checks of
 the Claim view (\filepath{claim.test.ts}, 42 tests), the Close view
@@ -315,7 +325,8 @@ the Claim view (\filepath{claim.test.ts}, 42 tests), the Close view
 the configuration allowlist (\filepath{env.test.ts}, 5), the provider choice
 (\filepath{config.test.ts}, 4), the preprod guards (\filepath{network.test.ts},
 9; \filepath{wallet.test.ts}, 13), the CSV review (\filepath{review.test.ts},
-11) and demo mode (\filepath{demo.test.ts}, 12).
+11), demo mode (\filepath{demo.test.ts}, 12) and the texts of failed
+transactions in every view (\filepath{txError.test.ts}, 26).
 
 \subsection{Devnet end-to-end test}
 \label{sec:testing-e2e}
@@ -395,11 +406,67 @@ one created by the first Claim.
       await expect(signAndSubmit(forged.built, platform)).rejects.toThrow();
 \end{lstlisting}
 
-The test runs only when a devnet is up, which is signalled by
+\paragraph{Attacks rejected by the node.} A second devnet file,
+\filepath{off-chain/src/attacks.integration.test.ts}, submits tampered
+transactions against a live campaign and checks that the node rejects them
+(Table~\ref{tab:testing-attacks}). Each one is the honest builder's parts
+(\code{claimTxParts} or \code{closeTxParts}) with one part swapped. Mesh's
+local evaluator would refuse it before submission, so it is built without
+local script evaluation and with explicit execution units; the node's own
+phase-2 validation then runs the \code{campaign} validator. After each
+rejection, the test checks that the campaign UTxO is unchanged
+(Listing~\ref{lst:testing-noderejects}). An honest Claim and an honest Close,
+built through the same unchecked path, are accepted, so a rejection cannot
+come from the path itself. According to the README, the 8 tests passed in
+166 seconds on a Yaci devnet.
+
+\begin{table}[H]
+  \centering
+  \caption{Transactions submitted to the devnet node by
+    \filepath{off-chain/src/attacks.integration.test.ts} (from
+    \filepath{README.md}, \emph{Attacks rejected by the node (devnet)}).}
+  \label{tab:testing-attacks}
+  \small
+  \begin{tabularx}{\textwidth}{@{}lXl@{}}
+    \toprule
+    Threat & Attack & Result \\
+    \midrule
+    T15 & Claim whose vesting output carries the submitter's stake credential & rejected \\
+    T13 & Claim whose campaign continuation carries an extra foreign token & rejected \\
+    T7  & Claim that sends the tokens to the beneficiary's wallet instead of vesting & rejected \\
+    T6  & Claim for more than the leaf amount & rejected \\
+    T10 & Close by the owner before the deadline & rejected \\
+    T10 & Close by a non-owner after the deadline & rejected \\
+    control & Honest Claim and honest Close built the same way & accepted \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Check of a node rejection (\filepath{off-chain/src/attacks.integration.test.ts}).},
+  label={lst:testing-noderejects}]
+  /** The node rejects `parts` for a script failure; the campaign stays put. */
+  const nodeRejects = async (parts: TxPart[], signer: Party) => {
+    const built = await buildUnchecked(parts, signer);
+    let reason = "";
+    try {
+      await submitRaw(built, signer);
+    } catch (e) {
+      reason = errorChain(e);
+    }
+    console.info(`node verdict: ${reason.slice(0, 2000)}`);
+    expect(reason).toMatch(SCRIPT_FAILURE);
+    expect(refOf(await campaignNow())).toBe(refOf(live));
+  };
+\end{lstlisting}
+
+\paragraph{Running the devnet tests.} Both devnet files run only when a
+devnet is up, which is signalled by
 \code{INDEXER_URL} in the shared \filepath{.env}, and when the bundled
-blueprint contains the \code{campaign} validator; otherwise it is skipped, so
-the unit-test run stays green without a devnet. According to the README it
-takes about three minutes. Two ways to run it are documented: against a
+blueprint contains the \code{campaign} validator; otherwise they are
+skipped, so the unit-test run stays green without a devnet. According to the
+README, the end-to-end test takes about three minutes. Two ways to run the
+end-to-end test are documented: against a
 persistent devnet started with \code{just -f devnet/Justfile dev}, with
 \code{CARDANO_INIT_REQUIRE_DEVNET=1} so that a missing validator fails
 instead of skipping; or through \code{just test-integration}, which starts a
@@ -413,37 +480,42 @@ protocol parameters.
 \label{sec:testing-ci}
 
 The top-level \filepath{Justfile} composes the component recipes. \code{just
-build} builds the on-chain blueprint, the off-chain library and the frontend,
-in that order. \code{just test} builds the blueprint first, because the
-off-chain tests read it, and then runs each component's tests in role order
+build} builds the on-chain blueprint, the off-chain library, the frontend
+and the landing page, in that order. \code{just test} builds the blueprint
+first, because the off-chain tests read it, and then runs each component's tests in role order
 (Listing~\ref{lst:testing-just}).
 
 \begin{lstlisting}[language={},literate={✓}{{$\checkmark$}}1,
   caption={Aggregate build and test recipes (\filepath{Justfile}).},
   label={lst:testing-just}]
-build: build-on-chain build-off-chain build-frontend
+build: build-on-chain build-off-chain build-frontend build-landing
     @echo '{{BOLD + GREEN}}✓ Build complete{{NORMAL}}'
 
 # Build the blueprint first (consumers read ../blueprint/plutus.json), then run
 # each component's tests in role order. A fullstack `protocol` component is the
 # blueprint producer, so it builds and tests first.
-test: build-on-chain test-on-chain test-off-chain test-frontend test-integration
+test: build-on-chain test-on-chain test-off-chain test-frontend test-landing test-integration
     @echo '{{BOLD + BLACK + BG_GREEN}}  ✓  All tests passed  {{NORMAL}}'
 \end{lstlisting}
 
 The on-chain \code{test} recipe runs \code{aiken check}; the off-chain and
 frontend \code{test} recipes type-check with \code{tsc --noEmit} and then run
-Vitest; \code{test-integration} runs the devnet recipe described above.
+Vitest; the landing \code{test} recipe type-checks with \code{astro check}
+and runs Vitest; \code{test-integration} runs the devnet recipe described
+above.
 \code{just lint} checks formatting with \code{aiken fmt --check} and Biome
 without writing.
 
-The GitHub Actions workflow \filepath{.github/workflows/ci.yml} runs on
-pushes to \code{main} and on pull requests, on Ubuntu with Node.js 22, just
-1.59.0 and Aiken v1.1.24 (the version pinned in
-\filepath{on-chain/aiken.toml}). One job executes, in order:
-\code{aiken fmt --check}, \code{aiken check}, the off-chain Biome check,
-typecheck and unit tests, the off-chain build, the frontend Biome check,
-typecheck and unit tests, and finally \code{just build}. The workflow does not
-run the devnet end-to-end test; in CI the integration file skips itself
-because no devnet is configured.
+The repository defines a GitHub Actions workflow,
+\filepath{.github/workflows/ci.yml}, for pushes to \code{main} and pull
+requests, on Ubuntu with Node.js 22, just 1.59.0 and Aiken v1.1.24 (the
+version pinned in \filepath{on-chain/aiken.toml}). Its single job executes,
+in order: \code{aiken fmt --check}, \code{aiken check}, the off-chain Biome
+check, typecheck and unit tests, the off-chain build, the frontend Biome
+check, typecheck and unit tests, the landing page Biome check, typecheck and
+tests, and finally \code{just build}. The workflow does not run the devnet
+tests; without a devnet the integration files skip themselves. GitHub
+Actions is currently disabled for the repository, so the workflow does not
+run on GitHub; the same checks are run locally with \code{just lint} and
+\code{just test}.
 \endgroup

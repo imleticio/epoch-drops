@@ -14,7 +14,7 @@
     {\textbf{Campaign JSON}\\untrusted file: tree\\rebuilt, root compared};
 
   % User-controlled keys.
-  \node[ed/box=3.2cm] (wallet) at (5.3,-0.75)
+  \node[ed/box=3.2cm] (wallet) at (5.7,-0.75)
     {\textbf{CIP-30 wallet}\\holds the keys,\\shows and signs the tx};
 
   % Third party.
@@ -35,7 +35,7 @@
   \node[ed/regionlabel,anchor=north west] at (ledger.south west) {Cardano ledger: the only checks that bind};
 
   \draw[ed/flow] (json) -- node[note,right=2pt]{proofs} (bundle);
-  \draw[ed/flow] (bundle.east) -- node[note,above right=0pt]{unsigned tx} (wallet.west);
+  \draw[ed/flow] (bundle.east) -- node[note,pos=0.5,above=1pt,sloped]{unsigned tx} (wallet.west);
   \draw[ed/flow] (provider.north) |- node[note,pos=0.75,above=2pt]{UTxOs, datums, parameters} ([yshift=3mm]bundle.east);
   \draw[ed/flow] (wallet.south) -- node[note,right=2pt]{signed tx} (wallet.south |- ledger.north);
   \draw[ed/dashed] (vesting.east) -| node[note,pos=0.75,right=2pt]{reads the ledger} (provider.south);

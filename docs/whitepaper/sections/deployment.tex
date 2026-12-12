@@ -79,10 +79,22 @@ as Cardanoscan; the links in the README point to
     Demo Withdraw tx (partial, 56 of 100) & \edhash{ed69ddddafa59d3ce9ce245af28a3a6eae80075fc8061279be2929bcc9ddb655} \\
     Demo Withdraw tx (final, 44) & \edhash{b65786ac701367f8c41648bf85d5fae461449c91d161a8988e7e498d8d34d1d8} \\
     Demo Close tx & \edhash{9173c82a901c0987114ed7895724206efcb588d117adee9cda2eba66f2da00c5} \\
-    Hosted frontend URL & TBD (not given in the README) \\
+    \midrule
+    Web application (preprod) & \url{https://app.epochdrop.arzium.com.ar} \\
+    Landing page & \url{https://epochdrop.arzium.com.ar} \\
     \bottomrule
   \end{tabularx}
 \end{table}
+
+The web application and the landing page are two Netlify sites built from
+the same repository, with \filepath{frontend/} and \filepath{landing/} as
+base directories and a \filepath{netlify.toml} in each. The web application
+build also builds \filepath{off-chain/}, which bundles the committed
+\filepath{blueprint/plutus.json}, so the hosted build needs no Aiken
+toolchain. The \filepath{netlify.toml} of the web application sets
+\code{CARDANO_NETWORK} to \code{preprod} and \code{PLATFORM_ADDRESS} to the
+platform fee address of Table~\ref{tab:deployment}, so the campaigns created
+from the hosted application use the script hash and address listed there.
 
 \subsection{Reproducing the identifiers}
 \label{sec:deployment-reproduce}

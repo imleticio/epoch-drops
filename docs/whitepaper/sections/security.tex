@@ -121,7 +121,12 @@ so the contracts-library's \code{Cancel} path, which opens 30 days after the
 vesting end, gives no one else access to the tokens. The vesting output has
 no stake credential, so no submitter can attach a stake key and collect the
 staking rewards of the locked ADA; the vesting validator's own continuations
-compare the full address and keep it that way.
+compare the full address and keep it that way. Three of these attacks were
+also submitted as real transactions on a local devnet and rejected by the
+node: a Claim for more than the leaf amount (T6), a Claim that sends the
+tokens to the beneficiary's wallet (T7), and a Claim whose vesting output
+carries the submitter's stake credential (T15)
+(Table~\ref{tab:testing-attacks}).
 
 \begin{lstlisting}[language=TypeScript,
   caption={The \code{VestingDatum} of a Claim (\filepath{off-chain/src/core/encoding.ts}).},
@@ -215,7 +220,10 @@ so a claim that is valid cannot be pre-empted by a Close. Off-chain,
 \code{closeTxParts} declares the owner as a required signer and sets the
 lower bound (Listing~\ref{lst:offchain-close}), and \code{closeWithWallet}
 refuses a wallet that is not the owner, or a chain time before the
-deadline, without asking for a signature.
+deadline, without asking for a signature. On a local devnet, a Close by the
+owner before the deadline and a Close by a non-owner after it were both
+submitted as real transactions and rejected by the node
+(Table~\ref{tab:testing-attacks}).
 
 \paragraph{Datum tampering and value inflation (T3, T11, T12, T13, T14).} The
 terms of a campaign never change after Create: the Claim continuation must
@@ -226,7 +234,9 @@ grow but not shrink. The bitmap has a fixed size and $N \le 4096$, so
 neither the datum nor the value of the campaign UTxO can be grown until it
 exceeds a size or execution limit and locks the tokens. Every protocol
 transaction has a finite bound on the relevant side of its validity range,
-so the comparisons with \code{claim_deadline} always have a meaning.
+so the comparisons with \code{claim_deadline} always have a meaning. A
+Claim whose continuation carries an extra foreign token (T13) was also
+rejected by the node on a local devnet (Table~\ref{tab:testing-attacks}).
 
 \subsection{Threats outside the validator}
 \label{sec:security-offchain}
@@ -286,8 +296,9 @@ transaction that the node then rejects; the retry on a spent campaign input
 handles the most common case (Section~\ref{sec:offchain-wallet}). A provider
 cannot make an invalid transaction valid, because the validator runs on the
 ledger's state, not on the provider's view. The wallet's UTxOs are read from
-the wallet itself through CIP-30, and the wallet displays the transaction
-before it is signed.
+the wallet itself through CIP-30 and kept only when the indexer confirms them,
+so that spent or phantom UTxOs offered by a wallet that lags the chain are
+not spent; the wallet displays the transaction before it is signed.
 
 \paragraph{Wrong network.} The application runs only on preprod. It refuses a
 wallet whose network id is not that of a test network, refuses mainnet

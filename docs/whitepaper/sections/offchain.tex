@@ -40,6 +40,7 @@ same import serves a backend and a browser. Helpers that need Node.js live in
     \filepath{tx/create.ts}, \filepath{tx/claim.ts}, \filepath{tx/close.ts} & Offline transaction builders: data in, unsigned transaction out. \\
     \filepath{tx/vesting.ts}    & Vesting positions of a beneficiary and their withdrawal with \code{claimParts}. \\
     \filepath{tx/*WithWallet.ts} & Wallet use cases: read, build, sign with a CIP-30 wallet, submit. \\
+    \filepath{tx/walletSync.ts} & Wallet UTxOs confirmed by the indexer, and \code{WalletSyncError} for a wallet that lags the chain. \\
     \filepath{tx/chain.ts}      & Protocol parameters, cost models and chain time through any Mesh provider. \\
     \filepath{tx/deploy.ts}, \filepath{tx/test-token.ts} & Deployment identifiers and a test reward token. \\
     \filepath{contract.ts}, \filepath{blueprint.ts} & Access to the blueprint bundled at build time. \\
@@ -607,14 +608,47 @@ When nothing remains locked, no continuation is created.
 The functions \code{createCampaignWithWallet}, \code{claimWithWallet},
 \code{closeWithWallet} and \code{withdrawWithWallet} connect the builders to a
 CIP-30 wallet. They depend only on the small \code{CampaignWallet} interface
-(\code{getUtxos}, \code{getChangeAddress}, \code{signTx}, \code{submitTx}),
-which a MeshJS \code{BrowserWallet} satisfies, and they reach the chain only
-through injected functions, which keeps them browser-safe and testable with
-fakes. All of them refuse before signing when the transaction cannot
-succeed. The transactions that spend a script UTxO are signed with
-\code{partialSign = true}, because a CIP-30 wallet refuses a full signature of
-a transaction with inputs it has no key for.
+(\code{getUtxos}, \code{getChangeAddress}, \code{signTx}, \code{submitTx} and
+an optional \code{getUsedAddresses}), which a MeshJS \code{BrowserWallet}
+satisfies, and they reach the chain only through injected functions, which
+keeps them browser-safe and testable with fakes. All of them refuse before
+signing when the transaction cannot succeed. The transactions that spend a
+script UTxO are signed with \code{partialSign = true}, because a CIP-30
+wallet refuses a full signature of a transaction with inputs it has no key
+for.
 \end{sloppypar}
+
+\paragraph{Wallet synchronisation.} Right after a few chained transactions,
+a wallet (observed with Lace on preprod) can offer UTxOs that are already
+spent on chain, or the change of a transaction the node rejected; a
+transaction built on them fails at the node with \code{BadInputsUTxO}. Each
+use case therefore takes its wallet UTxOs from \code{confirmedWalletUtxos}
+(\filepath{src/tx/walletSync.ts}), which keeps only the UTxOs that the
+indexer reports at the wallet's change address or used addresses. When the
+indexer confirms none of them, it is read again, up to four reads
+5~seconds apart, and the use case then fails with
+\code{WalletSyncError("wallet-not-synced")} before anything is signed; when
+the indexer cannot be read at all, the wallet's own list is used. A node
+rejection for spent inputs is turned into
+\code{WalletSyncError("stale-inputs")}, whose message asks the user to wait
+until the wallet shows its last transaction as confirmed and to reload
+(Listing~\ref{lst:offchain-submitsigned}).
+
+\begin{lstlisting}[language=TypeScript,
+  caption={Submission that types a rejection for spent inputs (\filepath{off-chain/src/tx/walletSync.ts}).},
+  label={lst:offchain-submitsigned}]
+export async function submitSigned(
+  submitter: ISubmitter,
+  signed: string,
+): Promise<string> {
+  try {
+    return await submitter.submitTx(signed);
+  } catch (err) {
+    if (isStaleInputsError(err)) throw staleInputsError(err);
+    throw err;
+  }
+}
+\end{lstlisting}
 
 \paragraph{Create.} \code{createCampaignWithWallet} reads the wallet, takes
 the owner as the payment key hash of the change address, and chooses the
@@ -633,7 +667,8 @@ JSON, that the on-chain Merkle root equals the root of the loaded file, that
 the leaf's bit is not already set and that the deadline has not passed. Each
 refusal raises a \code{ClaimError} with a code (\code{not-listed},
 \code{already-claimed}, \code{deadline-passed}, \code{wrong-campaign},
-\code{contention}) and a message meant to be shown as is.
+\code{contention}) and a message meant to be shown as is; a wallet that lags
+the chain raises a \code{WalletSyncError} instead.
 
 \begin{figure}[ht]
   \centering
@@ -651,7 +686,10 @@ refusal raises a \code{ClaimError} with a code (\code{not-listed},
 A campaign is a single UTxO, so two claims built against the same campaign
 UTxO cannot both be accepted: the second spends an input that no longer
 exists. \code{claimWithWallet} recognises this failure by its error text
-(Listing~\ref{lst:offchain-contention}) and, instead of failing, waits about
+(Listing~\ref{lst:offchain-contention}); when the node names the spent
+inputs, \code{claimSubmitFailure} counts the failure as contention only if
+they include the campaign UTxO, and otherwise as stale wallet inputs, which
+are not retried. On contention, instead of failing, the use case waits about
 one preprod block (\code{CLAIM_RETRY_DELAY_MS}, 20 seconds), re-reads the
 campaign UTxO, rebuilds the claim on top of it and asks the wallet to sign
 again, up to \code{CLAIM_MAX_RETRIES = 3} times
@@ -677,7 +715,9 @@ export function isContentionError(err: unknown): boolean {
     try {
       txHash = await (input.submitter ?? wallet).submitTx(signed);
     } catch (err) {
-      if (!isContentionError(err)) throw err;
+      const failure = claimSubmitFailure(err, campaignRef);
+      if (failure === "stale-inputs") throw staleInputsError(err);
+      if (failure === "other") throw err;
       if (retry >= CLAIM_MAX_RETRIES) {
         throw new ClaimError(
           "contention",

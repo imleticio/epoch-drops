@@ -58,6 +58,8 @@ Table~\ref{tab:components}.
       CLI and the devnet end-to-end test. \\
     \filepath{frontend/}  & Vite and React web application: Create, Claim,
       Vesting and Close views, on preprod. \\
+    \filepath{landing/}   & Astro and Tailwind CSS product landing page
+      (static). \\
     \filepath{devnet/}    & Yaci DevKit: a local throwaway chain for
       end-to-end tests. \\
     \filepath{spec/}      & Protocol specification and the shared golden
@@ -234,7 +236,9 @@ built output. It connects to a CIP-30 wallet such as Lace and runs on preprod
 only: a wallet on mainnet is refused. Its top bar switches between four
 views, \emph{Create campaign}, \emph{Claim}, \emph{Vesting} and \emph{Close},
 and a \code{?demo} query parameter starts a mode in which Create, Claim and
-Withdraw are simulated with sample data. The configuration reaches the
+Withdraw are simulated with sample data. The application is hosted at
+\url{https://app.epochdrop.arzium.com.ar}, and a separate static landing
+page, built from \filepath{landing/}, at \url{https://epochdrop.arzium.com.ar}. The configuration reaches the
 browser bundle through four variables only: \code{CARDANO_NETWORK},
 \code{DEMETER_API_KEY}, \code{BLOCKFROST_API_KEY} and \code{PLATFORM_ADDRESS}.
 The platform address is required, because it is a parameter of the campaign
@@ -309,11 +313,14 @@ golden vectors and tests, and the web application.
 \subsection{Build and continuous integration}
 \label{sec:build}
 
-The top-level \code{just build} builds the blueprint, the off-chain library
-and the web application in that order, since each consumer reads the output
-of the previous step. \code{just test} runs the Aiken tests, the typecheck and
-unit tests of the off-chain package and the web application, and the devnet
-integration test; \code{just lint} checks formatting with \code{aiken fmt
---check} and Biome. Continuous integration runs the format check,
-\code{aiken check}, Biome, the typecheck and unit tests of both TypeScript
-packages, and \code{just build}; it does not run the devnet end-to-end test.
+The top-level \code{just build} builds the blueprint, the off-chain library,
+the web application and the landing page in that order, since the first
+consumers read the output of the previous step. \code{just test} runs the
+Aiken tests, the typecheck and unit tests of the off-chain package, the web
+application and the landing page, and the devnet integration test;
+\code{just lint} checks formatting with \code{aiken fmt --check} and Biome.
+The repository contains a continuous-integration workflow that runs the
+format check, \code{aiken check}, Biome, the typecheck and unit tests of the
+three TypeScript packages, and \code{just build}, without the devnet tests.
+GitHub Actions is currently disabled for the repository, so the same checks
+are run locally with \code{just lint} and \code{just test}.

@@ -325,8 +325,9 @@ zero.
     Chain provider & Platform & Demeter by default, Blockfrost as
       fallback (Section~\ref{sec:chain-access}); the hosted web application
       uses the key of whoever hosts it. Price not stated. \\
-    Hosting of the web application & Platform & The hosted URL is still
-      to be determined (Section~\ref{sec:deployment}). Price not stated. \\
+    Hosting of the web application & Platform & Two Netlify sites, the web
+      application and the landing page (Section~\ref{sec:deployment}). Price
+      not stated. \\
     Treasury operations & Platform & Network and exchange fees to
       consolidate or convert the fee tokens; not stated. \\
     \bottomrule
@@ -455,6 +456,9 @@ with that of Epoch Drops.
   \end{tabularx}
 \end{table}
 
+Streaming tools are built around per-recipient streams; Epoch Drops commits
+up to 4096 allocations to one Merkle root in a single campaign UTxO, and
+every claim lands in contracts-library linear vesting.
 The rate of 0.5\% is above what these tools charge: about 2.6 times the
 0.19\% token fee of Streamflow, which in turn adds a fixed SOL charge, while
 Hedgey offers a free tier and Sablier charges flat amounts per action. It is
@@ -478,9 +482,9 @@ Tosidrop \citep{orcfaxispo}.
 \label{sec:econ-gtm}
 
 The facts that shape the launch are recorded in the repository: the platform
-runs on preprod only, the hosted URL of the web application is still to be
-determined, and the contracts-library is not audited. A path to revenue
-therefore starts with a mainnet deployment, a hosted application and an
+runs on preprod only, with the web application hosted at
+\url{https://app.epochdrop.arzium.com.ar}, and the contracts-library is not
+audited. A path to revenue therefore starts with a mainnet deployment and an
 audit decision (Section~\ref{sec:econ-costs}). The steps that follow are
 the plan derived from the pitch, not completed activities.
 
