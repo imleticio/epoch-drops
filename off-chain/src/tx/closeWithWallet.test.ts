@@ -94,6 +94,7 @@ function campaignUtxo(nft = true): UTxO {
 
 interface Calls {
   signed: string[];
+  partials: (boolean | undefined)[];
   submitted: string[];
   fetched: string[];
 }
@@ -113,8 +114,9 @@ function fakes(
       },
     ],
     getChangeAddress: async () => address,
-    signTx: async (tx) => {
+    signTx: async (tx, partial) => {
       calls.signed.push(tx);
+      calls.partials.push(partial);
       return `signed:${tx}`;
     },
     submitTx: async (tx) => {
@@ -129,7 +131,12 @@ function fakes(
   return { wallet, fetchAddressUtxos };
 }
 
-const newCalls = (): Calls => ({ signed: [], submitted: [], fetched: [] });
+const newCalls = (): Calls => ({
+  signed: [],
+  partials: [],
+  submitted: [],
+  fetched: [],
+});
 
 function input(
   f: ReturnType<typeof fakes>,
@@ -230,6 +237,9 @@ describe.runIf(bundled)("closeWithWallet", () => {
     const result = await closeWithWallet(input(fakes(calls)));
 
     expect(calls.signed).toHaveLength(1);
+    // The Close spends the campaign script UTxO, which the wallet holds no
+    // key for: a CIP-30 wallet refuses a full sign (ProofGeneration error).
+    expect(calls.partials).toEqual([true]);
     expect(calls.submitted).toEqual([`signed:${calls.signed[0]}`]);
     expect(result).toEqual({
       txHash: resolveTxHash(calls.signed[0]),

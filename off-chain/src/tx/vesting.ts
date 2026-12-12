@@ -373,7 +373,10 @@ export async function withdrawWithWallet(
     }),
     { payer: { changeAddress, utxos: walletUtxos } },
   );
-  const signed = await wallet.signTx(built.tx, false);
+  // Partial sign: the tx spends a script UTxO the wallet has no key for, and
+  // a CIP-30 wallet refuses a full sign of it. Mesh's BrowserWallet merges
+  // the wallet's witnesses into the tx, so the result is ready to submit.
+  const signed = await wallet.signTx(built.tx, true);
   const txHash = await (input.submitter ?? wallet).submitTx(signed);
   return {
     txHash,
