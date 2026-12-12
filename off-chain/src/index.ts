@@ -30,3 +30,6 @@ export * from "./tx/deploy.js";
 // Vesting positions (listVestings) and their withdrawal with the
 // contracts-library's claimParts (withdrawWithWallet).
 export * from "./tx/vesting.js";
+// Guard against a wallet that lags the chain (stale or phantom UTxOs):
+// WalletSyncError ("wallet-not-synced", "stale-inputs") and its checks.
+export * from "./tx/walletSync.js";

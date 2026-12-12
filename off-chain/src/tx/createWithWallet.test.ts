@@ -10,7 +10,7 @@ import {
   serializeAddressObj,
   type UTxO,
 } from "@meshsdk/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { hasCampaignValidator } from "../blueprint.js";
 import { bytesToHex, nftName } from "../core/encoding.js";
@@ -27,6 +27,7 @@ import {
   createCampaignWithWallet,
   pickSeed,
 } from "./createWithWallet.js";
+import { STALE_INPUTS_TEXT, WalletSyncError } from "./walletSync.js";
 
 // Offline: a fake CIP-30 wallet over fabricated UTxOs, Mesh's default
 // protocol parameters, and a fake submitter. No network.
@@ -111,6 +112,7 @@ function input(
     platform: PLATFORM,
     network: "preprod",
     now: () => NOW,
+    walletSync: { sleep: async () => {} },
     ...over,
   };
 }
@@ -221,6 +223,89 @@ describe.runIf(bundled)("createCampaignWithWallet", () => {
       createCampaignWithWallet(input(fakeWallet([ADA_ONLY], calls))),
     ).rejects.toThrow(`Wallet holds 0 of ${REWARD_UNIT}`);
     expect(calls).toEqual({ signed: [], submitted: [] });
+  });
+
+  it("seeds and builds only on UTxOs the indexer confirms, ignoring a phantom", async () => {
+    const calls: Calls = { signed: [], submitted: [] };
+    // A rejected tx's ADA-only change, still offered by the wallet: it would
+    // be picked as the seed.
+    const PHANTOM = utxo("99".repeat(32), 0, [
+      { unit: "lovelace", quantity: "90000000" },
+    ]);
+    const fetched: string[] = [];
+    const result = await createCampaignWithWallet(
+      input(fakeWallet([PHANTOM, TOKENS, ADA_ONLY], calls), {
+        fetchAddressUtxos: async (address) => {
+          fetched.push(address);
+          return address === WALLET ? [TOKENS, ADA_ONLY] : [];
+        },
+      }),
+    );
+    // Read twice: only some UTxOs were confirmed, so fresh change gets one
+    // more chance to appear.
+    expect(fetched).toEqual([WALLET, WALLET]);
+    expect(result.nftName).toBe(
+      bytesToHex(nftName(ADA_ONLY.input.txHash, ADA_ONLY.input.outputIndex)),
+    );
+    expect(calls.signed[0].tx).not.toContain("99".repeat(32));
+  });
+
+  it("says wallet-not-synced without signing when the wallet offers only phantom UTxOs", async () => {
+    const calls: Calls = { signed: [], submitted: [] };
+    const err = await createCampaignWithWallet(
+      input(fakeWallet([TOKENS, ADA_ONLY], calls), {
+        fetchAddressUtxos: async () => [],
+      }),
+    ).catch((e) => e);
+    expect(err).toBeInstanceOf(WalletSyncError);
+    expect(err.code).toBe("wallet-not-synced");
+    expect(calls).toEqual({ signed: [], submitted: [] });
+  });
+
+  it("waits for a lagging indexer to confirm the wallet's UTxOs, then creates", async () => {
+    const calls: Calls = { signed: [], submitted: [] };
+    let reads = 0;
+    const result = await createCampaignWithWallet(
+      input(fakeWallet([TOKENS, ADA_ONLY], calls), {
+        fetchAddressUtxos: async () =>
+          reads++ === 0 ? [] : [TOKENS, ADA_ONLY],
+      }),
+    );
+    expect(reads).toBe(2);
+    expect(result.txHash).toBe(resolveTxHash(calls.signed[0].tx));
+  });
+
+  it("falls back to the wallet's UTxOs when the indexer fails", async () => {
+    const calls: Calls = { signed: [], submitted: [] };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const result = await createCampaignWithWallet(
+      input(fakeWallet([TOKENS, ADA_ONLY], calls), {
+        fetchAddressUtxos: async () => {
+          throw new Error("HTTP 503");
+        },
+      }),
+    );
+    warn.mockRestore();
+    expect(calls.submitted).toHaveLength(1);
+    expect(result.txHash).toBe(resolveTxHash(calls.signed[0].tx));
+  });
+
+  it("turns the node's BadInputsUTxO into stale-inputs", async () => {
+    const calls: Calls = { signed: [], submitted: [] };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const wallet = {
+      ...fakeWallet([TOKENS, ADA_ONLY], calls),
+      submitTx: async () => {
+        throw new Error(
+          `ConwayUtxowFailure (UtxoFailure (BadInputsUTxO (NonEmptySet (fromList [TxIn (TxId {unTxId = SafeHash "38341c${"ab".repeat(29)}"}) (TxIx {unTxIx = 2})]))))`,
+        );
+      },
+    };
+    const err = await createCampaignWithWallet(input(wallet)).catch((e) => e);
+    warn.mockRestore();
+    expect(err).toBeInstanceOf(WalletSyncError);
+    expect(err.code).toBe("stale-inputs");
+    expect(err.message).toBe(STALE_INPUTS_TEXT);
   });
 
   it("does not submit when the wallet refuses to sign", async () => {

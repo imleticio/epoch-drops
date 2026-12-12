@@ -15,6 +15,7 @@ import {
 } from "./claim.js";
 import { assetLabel, type PlatformAddress } from "./create.js";
 import { epochDurationText } from "./epoch.js";
+import { failureText } from "./txError.js";
 
 /** Shown in demo mode, where Close is not simulated. */
 export const CLOSE_DEMO_TEXT =
@@ -110,19 +111,7 @@ export function closeState(
   };
 }
 
-const messageOf = (err: unknown): string => {
-  if (err instanceof Error) return err.message;
-  if (typeof err === "string") return err;
-  try {
-    return JSON.stringify(err);
-  } catch {
-    return String(err);
-  }
-};
-
 /** A failed Close as shown to the user. */
 export function closeErrorText(err: unknown): string {
-  return err instanceof CloseError
-    ? err.message
-    : `Close failed: ${messageOf(err)}`;
+  return err instanceof CloseError ? err.message : failureText(err, "Close");
 }

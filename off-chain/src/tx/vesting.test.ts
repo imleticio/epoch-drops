@@ -9,7 +9,7 @@ import {
   serializeAddressObj,
   type UTxO,
 } from "@meshsdk/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { vestingDatumCbor, vestingDatumFor } from "../core/encoding.js";
 import { VESTING_SCRIPT_HASH, vestingAddress } from "./campaign.js";
@@ -21,6 +21,7 @@ import {
   vestingDatumFromCbor,
   withdrawWithWallet,
 } from "./vesting.js";
+import { STALE_INPUTS_TEXT, WalletSyncError } from "./walletSync.js";
 
 // Offline: a fake fetcher serving fabricated vesting UTxOs and a fixed chain
 // time (the latest block), a fake CIP-30 wallet. Mesh's local evaluator runs
@@ -152,6 +153,8 @@ function fetcher(now: number, utxos: UTxO[] = ALL) {
   const fetched: string[] = [];
   const f: VestingFetcher = {
     fetchAddressUTxOs: async (address: string) => {
+      // The indexer's view of the beneficiary's wallet: its confirmed UTxOs.
+      if (address === BEN) return WALLET_UTXOS;
       fetched.push(address);
       return utxos;
     },
@@ -352,14 +355,19 @@ function decode(txCbor: string) {
   };
 }
 
-async function withdraw(now: number, u: UTxO) {
+async function withdraw(
+  now: number,
+  u: UTxO,
+  over: Partial<CampaignWallet> = {},
+) {
   const calls = { signed: [] as string[], submitted: [] as string[] };
   const partials: (boolean | undefined)[] = [];
   const { f } = fetcher(now);
   const run = withdrawWithWallet({
-    wallet: wallet(calls, partials),
+    wallet: { ...wallet(calls, partials), ...over },
     fetcher: f,
     fetchChainParams: chainParams,
+    walletSync: { sleep: async () => {} },
     network: NETWORK,
     utxo: u.input,
   });
@@ -436,6 +444,39 @@ describe("withdrawWithWallet", () => {
       "Nothing to withdraw now: everything released so far has already been withdrawn.",
     );
     expect(calls).toEqual({ signed: [], submitted: [] });
+  });
+
+  it("says wallet-not-synced without signing when the wallet offers only phantom UTxOs", async () => {
+    const phantom: UTxO = {
+      ...WALLET_UTXOS[0],
+      input: { txHash: "99".repeat(32), outputIndex: 1 },
+    };
+    const { calls, run } = await withdraw(START + 250_000, FULL, {
+      getUtxos: async () => [phantom],
+    });
+    const err = await run.catch((e) => e);
+    expect(err).toBeInstanceOf(WalletSyncError);
+    expect(err.code).toBe("wallet-not-synced");
+    expect(calls).toEqual({ signed: [], submitted: [] });
+  });
+
+  it("turns the node's BadInputsUTxO into stale-inputs", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const submitted: string[] = [];
+    const { run } = await withdraw(START + 250_000, FULL, {
+      submitTx: async (tx) => {
+        submitted.push(tx);
+        throw new Error(
+          `ConwayUtxowFailure (UtxoFailure (BadInputsUTxO (NonEmptySet (fromList [TxIn (TxId {unTxId = SafeHash "38341c${"ab".repeat(29)}"}) (TxIx {unTxIx = 2})]))))`,
+        );
+      },
+    });
+    const err = await run.catch((e) => e);
+    warn.mockRestore();
+    expect(err).toBeInstanceOf(WalletSyncError);
+    expect(err.code).toBe("stale-inputs");
+    expect(err.message).toBe(STALE_INPUTS_TEXT);
+    expect(submitted).toHaveLength(1);
   });
 
   it("refuses another beneficiary's position without signing", async () => {

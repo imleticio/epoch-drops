@@ -9,6 +9,8 @@ import {
   campaignFee,
 } from "epoch-drops-off-chain";
 
+import { messageOf, txErrorText } from "./txError.js";
+
 export const DAY_MS = 86_400_000;
 /** Default vesting length: 30 days. */
 export const VESTING_DEFAULT_MS = 30 * DAY_MS;
@@ -184,6 +186,14 @@ export function resolvePlatformAddress(
         ok: false,
         error: `${feature} is disabled: PLATFORM_ADDRESS "${address}" is not a preprod address (addr_test1…).`,
       };
+}
+
+/**
+ * A failed Create as shown to the user: the friendly text for a wallet sync
+ * problem or a node rejection (never the raw node error), else the message.
+ */
+export function createErrorText(err: unknown): string {
+  return txErrorText(err, "Create") ?? messageOf(err);
 }
 
 /** The transaction on Cardanoscan (preprod). */

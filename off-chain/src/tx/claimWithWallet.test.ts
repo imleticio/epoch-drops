@@ -8,7 +8,7 @@ import {
   serializeAddressObj,
   type UTxO,
 } from "@meshsdk/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { hasCampaignValidator } from "../blueprint.js";
 import {
@@ -36,6 +36,7 @@ import {
   lookupClaim,
 } from "./claimWithWallet.js";
 import type { CampaignWallet } from "./createWithWallet.js";
+import { STALE_INPUTS_TEXT, WalletSyncError } from "./walletSync.js";
 
 // Offline: a fake CIP-30 wallet, a fake fetcher serving fabricated campaign
 // UTxOs, Mesh's default protocol parameters. Mesh's local evaluator runs the
@@ -118,6 +119,22 @@ const WALLET_UTXOS: UTxO[] = [
   },
 ];
 
+// Offered by a wallet that lags the chain: spent on chain, or the change of a
+// rejected tx (a phantom). The indexer never reports them.
+const STALE_WALLET_UTXO: UTxO = {
+  input: { txHash: "99".repeat(32), outputIndex: 1 },
+  output: {
+    address: SUBMITTER,
+    amount: [{ unit: "lovelace", quantity: "500000000" }],
+  },
+};
+
+/** The real node rejection (trimmed): BadInputsUTxO naming `txHash#ix`. */
+const badInputs = (txHash: string, ix: number) =>
+  new Error(
+    `Transaction submit failed: {"contents":{"era":"ShelleyBasedEraConway","error":["ConwayUtxowFailure (UtxoFailure (BadInputsUTxO (NonEmptySet (fromList [TxIn (TxId {unTxId = SafeHash \\"${txHash}\\"}) (TxIx {unTxIx = ${ix}})]))))"],"kind":"ShelleyTxValidationError"}}`,
+  );
+
 interface Calls {
   signed: string[];
   partials: (boolean | undefined)[];
@@ -148,11 +165,21 @@ function fakes(
   {
     failures = 0,
     datums = [DATUM],
-  }: { failures?: number; datums?: CampaignDatum[] } = {},
+    offered = WALLET_UTXOS,
+    failWith = () => SPENT,
+  }: {
+    failures?: number;
+    datums?: CampaignDatum[];
+    /** What the wallet's getUtxos offers; the indexer confirms WALLET_UTXOS. */
+    offered?: UTxO[];
+    /** The submission failure, given the last campaign UTxO's tx hash. */
+    failWith?: (campaignTxHash: string) => unknown;
+  } = {},
 ) {
   let reads = 0;
+  let campaignTxHash = "";
   const wallet: CampaignWallet = {
-    getUtxos: async () => WALLET_UTXOS,
+    getUtxos: async () => offered,
     getChangeAddress: async () => SUBMITTER,
     signTx: async (tx, partial) => {
       calls.signed.push(tx);
@@ -161,14 +188,17 @@ function fakes(
     },
     submitTx: async (tx) => {
       calls.submitted.push(tx);
-      if (calls.submitted.length <= failures) throw SPENT;
+      if (calls.submitted.length <= failures) throw failWith(campaignTxHash);
       return resolveTxHash(tx.slice("signed:".length));
     },
   };
   const fetchAddressUtxos = async (address: string) => {
+    // The indexer's view of the wallet: only its confirmed UTxOs.
+    if (address === SUBMITTER) return WALLET_UTXOS;
     calls.fetched.push(address);
     const datum = datums[Math.min(reads, datums.length - 1)];
     const txHash = (0x40 + reads).toString(16).repeat(32);
+    campaignTxHash = txHash;
     reads++;
     return [decoy(), campaignUtxo(txHash, datum)];
   };
@@ -199,6 +229,7 @@ function input(
     claimer: CLAIMER,
     onRetry: (retry) => calls.retries.push(retry),
     retryDelayMs: 0,
+    walletSync: { sleep: async () => {} },
     ...over,
   };
 }
@@ -365,6 +396,60 @@ describe.runIf(bundled)("claimWithWallet", () => {
     expect(err.code).toBe("already-claimed");
     expect(calls.signed).toHaveLength(1);
     expect(calls.submitted).toHaveLength(1);
+  });
+
+  it("retries the node's real BadInputsUTxO when it names the campaign UTxO", async () => {
+    const calls = newCalls();
+    const result = await claimWithWallet(
+      input(
+        fakes(calls, { failures: 1, failWith: (hash) => badInputs(hash, 0) }),
+        calls,
+      ),
+    );
+    expect(calls.submitted).toHaveLength(2);
+    expect(calls.retries).toEqual([
+      { retry: 1, maxRetries: CLAIM_MAX_RETRIES },
+    ]);
+    expect(result.retries).toBe(1);
+  });
+
+  it("builds only on wallet UTxOs confirmed on chain, ignoring a spent one", async () => {
+    const calls = newCalls();
+    await claimWithWallet(
+      input(
+        fakes(calls, { offered: [STALE_WALLET_UTXO, ...WALLET_UTXOS] }),
+        calls,
+      ),
+    );
+    expect(calls.signed).toHaveLength(1);
+    expect(calls.signed[0]).not.toContain("99".repeat(32));
+    expect(calls.signed[0]).toContain("66".repeat(32));
+  });
+
+  it("says wallet-not-synced without signing when the wallet offers only phantom UTxOs", async () => {
+    const calls = newCalls();
+    const err = await claimWithWallet(
+      input(fakes(calls, { offered: [STALE_WALLET_UTXO] }), calls),
+    ).catch((e) => e);
+    expect(err).toBeInstanceOf(WalletSyncError);
+    expect(err.code).toBe("wallet-not-synced");
+    expect(calls.signed).toEqual([]);
+    expect(calls.submitted).toEqual([]);
+  });
+
+  it("does not retry the node's BadInputsUTxO on a wallet input: stale-inputs", async () => {
+    const calls = newCalls();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const raw = badInputs(`38341c${"ab".repeat(29)}`, 2);
+    const err = await claimWithWallet(
+      input(fakes(calls, { failures: 99, failWith: () => raw }), calls),
+    ).catch((e) => e);
+    warn.mockRestore();
+    expect(err).toBeInstanceOf(WalletSyncError);
+    expect(err.code).toBe("stale-inputs");
+    expect(err.message).toBe(STALE_INPUTS_TEXT);
+    expect(calls.submitted).toHaveLength(1);
+    expect(calls.retries).toEqual([]);
   });
 
   it("does not retry other submission failures", async () => {

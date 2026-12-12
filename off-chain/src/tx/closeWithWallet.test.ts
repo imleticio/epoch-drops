@@ -9,7 +9,7 @@ import {
   serializeAddressObj,
   type UTxO,
 } from "@meshsdk/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { hasCampaignValidator } from "../blueprint.js";
 import {
@@ -32,6 +32,7 @@ import {
   lookupClose,
 } from "./closeWithWallet.js";
 import type { CampaignWallet } from "./createWithWallet.js";
+import { STALE_INPUTS_TEXT, WalletSyncError } from "./walletSync.js";
 
 // Offline: a fake CIP-30 wallet, a fake fetcher serving fabricated campaign
 // UTxOs, Mesh's default protocol parameters. Mesh's local evaluator runs the
@@ -99,20 +100,38 @@ interface Calls {
   fetched: string[];
 }
 
+const walletUtxo = (address: string, txHash = "66".repeat(32)): UTxO => ({
+  input: { txHash, outputIndex: 0 },
+  output: {
+    address,
+    amount: [{ unit: "lovelace", quantity: "50000000" }],
+  },
+});
+
+/** The real node rejection (trimmed): BadInputsUTxO naming `txHash#ix`. */
+const badInputs = (txHash: string, ix: number) =>
+  new Error(
+    `Transaction submit failed: {"contents":{"era":"ShelleyBasedEraConway","error":["ConwayUtxowFailure (UtxoFailure (BadInputsUTxO (NonEmptySet (fromList [TxIn (TxId {unTxId = SafeHash \\"${txHash}\\"}) (TxIx {unTxIx = ${ix}})]))))"],"kind":"ShelleyTxValidationError"}}`,
+  );
+
 function fakes(
   calls: Calls,
-  { address = OWNER, utxos }: { address?: string; utxos?: UTxO[] } = {},
+  {
+    address = OWNER,
+    utxos,
+    offered,
+    failWith,
+  }: {
+    address?: string;
+    utxos?: UTxO[];
+    /** What the wallet offers; the indexer confirms only `walletUtxo(address)`. */
+    offered?: UTxO[];
+    /** Every submission fails with it. */
+    failWith?: unknown;
+  } = {},
 ) {
   const wallet: CampaignWallet = {
-    getUtxos: async () => [
-      {
-        input: { txHash: "66".repeat(32), outputIndex: 0 },
-        output: {
-          address,
-          amount: [{ unit: "lovelace", quantity: "50000000" }],
-        },
-      },
-    ],
+    getUtxos: async () => offered ?? [walletUtxo(address)],
     getChangeAddress: async () => address,
     signTx: async (tx, partial) => {
       calls.signed.push(tx);
@@ -121,10 +140,13 @@ function fakes(
     },
     submitTx: async (tx) => {
       calls.submitted.push(tx);
+      if (failWith !== undefined) throw failWith;
       return resolveTxHash(tx.slice("signed:".length));
     },
   };
   const fetchAddressUtxos = async (a: string) => {
+    // The indexer's view of the wallet: only its confirmed UTxO.
+    if (a === address) return [walletUtxo(address)];
     calls.fetched.push(a);
     return utxos ?? [campaignUtxo(false), campaignUtxo()];
   };
@@ -154,6 +176,7 @@ function input(
       ],
     }),
     chainTime: async () => DEADLINE + 60_000,
+    walletSync: { sleep: async () => {} },
     params: PARAMS,
     network: NETWORK,
     nftName: NFT,
@@ -298,6 +321,44 @@ describe.runIf(bundled)("closeWithWallet", () => {
       "Campaign not found: no UTxO at the campaign address holds its NFT. It is already closed, or the campaign id is wrong.",
     );
     expect(calls).toMatchObject({ signed: [], submitted: [] });
+  });
+
+  it("says wallet-not-synced without signing when the wallet offers only phantom UTxOs", async () => {
+    const calls = newCalls();
+    const err = await closeWithWallet(
+      input(fakes(calls, { offered: [walletUtxo(OWNER, "99".repeat(32))] })),
+    ).catch((e) => e);
+    expect(err).toBeInstanceOf(WalletSyncError);
+    expect(err.code).toBe("wallet-not-synced");
+    expect(calls).toMatchObject({ signed: [], submitted: [] });
+  });
+
+  it("builds only on confirmed wallet UTxOs, ignoring a spent one", async () => {
+    const calls = newCalls();
+    await closeWithWallet(
+      input(
+        fakes(calls, {
+          offered: [walletUtxo(OWNER, "99".repeat(32)), walletUtxo(OWNER)],
+        }),
+      ),
+    );
+    expect(calls.signed).toHaveLength(1);
+    expect(calls.signed[0]).not.toContain("99".repeat(32));
+  });
+
+  it("turns the node's BadInputsUTxO into stale-inputs", async () => {
+    const calls = newCalls();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const err = await closeWithWallet(
+      input(
+        fakes(calls, { failWith: badInputs(`38341c${"ab".repeat(29)}`, 2) }),
+      ),
+    ).catch((e) => e);
+    warn.mockRestore();
+    expect(err).toBeInstanceOf(WalletSyncError);
+    expect(err.code).toBe("stale-inputs");
+    expect(err.message).toBe(STALE_INPUTS_TEXT);
+    expect(calls.submitted).toHaveLength(1);
   });
 
   it("submits through the given submitter instead of the wallet", async () => {
