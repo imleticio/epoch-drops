@@ -22,15 +22,15 @@ enforced by the validator when the campaign is created.
 
 The full protocol specification is in [`spec/epoch-drop.md`](spec/epoch-drop.md).
 
-[![Epoch Drops — 90-second pitch](docs/assets/video-thumbnail.jpg)](VIDEO_URL)
+[![Epoch Drops — 90-second pitch](docs/assets/video-thumbnail.jpg)](https://youtu.be/l7ZB5BK_0kk)
 
-▶ [Watch the 90-second pitch video](VIDEO_URL)
+▶ [Watch the 90-second pitch video](https://youtu.be/l7ZB5BK_0kk)
 
 ## Try it
 
 - **Web app (preprod):** <https://app.epochdrop.arzium.com.ar>
 - **Landing page:** <https://epochdrop.arzium.com.ar>
-- **Pitch video (90 s):** [VIDEO_URL](VIDEO_URL)
+- **Pitch video (90 s):** [https://youtu.be/l7ZB5BK_0kk](https://youtu.be/l7ZB5BK_0kk)
 - **Pitch deck:** [`docs/pitch.pdf`](docs/pitch.pdf): the problem, the
   solution, how it works, the revenue model and the roadmap (text version in
   [`docs/pitch.md`](docs/pitch.md)).
