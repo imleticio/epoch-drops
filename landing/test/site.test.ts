@@ -1,7 +1,7 @@
 // Builds the site into a fresh temp directory and checks the page a visitor
 // gets: every section of the design, real links only (no "#" placeholders),
 // the GitHub repository, and a Cardanoscan link for every preprod transaction
-// listed in the README's "Deployment (preprod)" section.
+// listed in the README's "Evidence" and "Deployment (preprod)" sections.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,14 +14,25 @@ const APP_URL = "https://app.example.test/";
 let outDir = "";
 let html = "";
 
-/** The preprod transaction hashes linked from the README deployment section. */
+/** A README section body, from its heading to the next "## " heading. */
+function readmeSection(readme: string, heading: string): string {
+  const start = readme.indexOf(`\n${heading}\n`);
+  if (start === -1) return "";
+  const end = readme.indexOf("\n## ", start + 1);
+  return readme.slice(start, end === -1 ? undefined : end);
+}
+
+/**
+ * The preprod transaction hashes linked from the README "Evidence" section,
+ * plus any still listed under "Deployment (preprod)", deduplicated.
+ */
 function readmeTxHashes(): string[] {
   const readme = readFileSync(join(root, "..", "README.md"), "utf-8");
-  const start = readme.indexOf("## Deployment (preprod)");
-  const end = readme.indexOf("\n## ", start + 1);
-  const section = readme.slice(start, end === -1 ? undefined : end);
+  const sections = ["## Evidence", "## Deployment (preprod)"]
+    .map((heading) => readmeSection(readme, heading))
+    .join("\n");
   const hashes = [
-    ...section.matchAll(
+    ...sections.matchAll(
       /https:\/\/preprod\.cardanoscan\.io\/transaction\/([0-9a-f]{64})/g,
     ),
   ].map((m) => m[1]);
