@@ -42,7 +42,7 @@ position, all on Cardano preprod from the web app.
 
 ### 0:00–0:30 · The problem
 
-- Show slide 1 of the [pitch](pitch.md).
+- Show the title page of the [pitch document](pitch.pdf).
 - **Say:** "When an airdrop lands unlocked, a large part of it is sold within
   days; Epoch Drops makes every claim land in vesting instead."
 
@@ -103,8 +103,14 @@ position, all on Cardano preprod from the web app.
 
 ### 3:45–4:30 · Close and the full lifecycle
 
-- **Close** is not in the web app: after the claim deadline the creator
-  recovers what was not claimed and the campaign NFT is burned.
+- Click **Close** in the top bar and load the JSON (or type the campaign id)
+  of a campaign whose claim deadline has passed, created before the demo with
+  a short deadline; for the campaign created above the view only shows the
+  countdown to its deadline. Click **Close campaign** and sign in Lace with
+  the creating wallet: the unclaimed tokens return to the creator and the
+  campaign NFT is burned.
+  **Say:** "After the deadline only the creator can close, and only what
+  nobody claimed comes back."
 - Show the devnet end-to-end test output (run beforehand):
 
   ```bash

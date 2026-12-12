@@ -9,6 +9,11 @@ build:
     cp build/aux/main.pdf build/epoch-drops.pdf
     @echo 'Wrote docs/whitepaper/build/epoch-drops.pdf'
 
+# Build the PDF and publish it as docs/pitch.pdf
+pdf: build
+    cp build/epoch-drops.pdf ../pitch.pdf
+    @echo 'Wrote docs/pitch.pdf'
+
 # Remove the build directory
 clean:
     rm -rf build

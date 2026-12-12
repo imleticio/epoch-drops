@@ -15,6 +15,12 @@ enforced by the validator when the campaign is created.
 
 The full protocol specification is in [`spec/epoch-drop.md`](spec/epoch-drop.md).
 
+**Pitch and technical document:** [`docs/pitch.pdf`](docs/pitch.pdf) covers the
+protocol, architecture, implementation and profitability. It is built from the
+LaTeX sources in `docs/whitepaper/`; rebuild it with
+`just -f docs/whitepaper/Justfile pdf` (needs a TeX distribution with
+`latexmk`).
+
 ## Team
 
 | Name   | GitHub                                       |
@@ -81,7 +87,7 @@ epoch-drops/
 ├── devnet/               # Yaci DevKit: local throwaway chain for end-to-end tests
 ├── blueprint/            # plutus.json, written by the on-chain build
 ├── spec/                 # Protocol spec and shared golden vectors (test-vectors.json)
-├── frontend/             # Vite + React web app: Create, Claim, Vesting (preprod)
+├── frontend/             # Vite + React web app: Create, Claim, Vesting, Close (preprod)
 ├── docs/                 # Pitch and demo script
 └── .github/workflows/    # CI: format, lint, typecheck, unit tests, build
 ```
@@ -120,7 +126,7 @@ app runs on **preprod only**.
 Connect a CIP-30 wallet first. Use Lace (or another CIP-30 wallet) set to
 Cardano Preprod ("Cardano Preproducción" in a Spanish-language Lace); a
 wallet on mainnet is refused with a message asking you to switch. The top
-bar switches between three views:
+bar switches between four views:
 
 - **Create campaign.** Paste or upload a CSV of `address,amount`. Invalid
   rows are reported per line (bad address, mainnet address, duplicate,
@@ -144,9 +150,11 @@ bar switches between three views:
   **Withdraw** takes what has been released so far, using the
   contracts-library's `claimParts`.
 
-Closing a campaign after its claim deadline is not in the web app; it is
-covered by the off-chain Close builder (`src/tx/close.ts`) and the devnet
-end-to-end test.
+- **Close.** For the campaign owner after the claim deadline. Load the
+  campaign JSON or type the campaign id; the app shows a countdown to the
+  deadline, or the reward tokens and ADA that will return, and refuses a
+  wallet other than the one that created the campaign. Closing burns the
+  campaign NFT and returns the unclaimed tokens to the owner.
 
 Configuration comes from the root `.env` (a `frontend/.env` overrides it):
 
@@ -289,7 +297,8 @@ a different campaign, created in
 [`fe7905b6…`](https://preprod.cardanoscan.io/transaction/fe7905b6fa76943d321c4ba1c19ab255084098ecdb845088c0106591cdf0ead6)
 (NFT `ae430575…`), whose 100 EPOCHTEST nobody claimed: after its claim deadline
 it burned that NFT (-1 under policy `e87a1ac5…`) and returned the 100 to the
-owner. All six transactions in the table were made from the web app with Lace.
+owner. The test-token mint was made with `mint-test-token`; the other five
+transactions in the table were made from the web app with Lace.
 
 ## Limitations and roadmap
 
