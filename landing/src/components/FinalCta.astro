@@ -3,23 +3,37 @@ import { APP_URL, GITHUB_URL } from "../lib/links";
 ---
 
 <section
-  class="mesh-teal grain relative mt-32 overflow-hidden rounded-card px-6 py-10 lg:px-14 lg:py-18"
+  id="launch"
+  class="mesh-blue grain relative mx-4 mt-32 overflow-hidden rounded-[3rem] px-6 pt-24 text-center text-white lg:mx-8 lg:mt-42 lg:px-10 lg:pt-30"
   aria-labelledby="final-title"
 >
-  <div class="mesh-scrim absolute inset-0 z-0" aria-hidden="true"></div>
   <div class="relative z-1">
     <h2
       id="final-title"
-      class="m-0 max-w-[16ch] text-[2.6rem] leading-[0.98] lg:text-7xl"
+      class="mx-auto my-0 max-w-[18ch] text-[clamp(3rem,8vw,6.5rem)] leading-[0.92] tracking-[-0.055em]"
     >
-      Run a reward campaign your community keeps.
+      Give a position, not a dump button.
     </h2>
-    <p class="mt-5 mb-7 max-w-[34rem] text-[1.1rem]">
-      Live on Cardano preprod. Open source.
+    <p class="mx-auto mt-6 mb-8.5 max-w-[48ch] text-[1.2rem] opacity-95">
+      Create a vested reward campaign on Cardano Preprod: CSV in, Merkle root
+      out, holders claim into vesting.
     </p>
-    <div class="flex flex-wrap gap-2.5">
-      <a class="pill pill-primary" href={APP_URL}>Launch app</a>
-      <a class="pill" href={GITHUB_URL}>github.com/imleticio/epoch-drops</a>
+    <div class="flex flex-wrap justify-center gap-2.5">
+      <a class="pill pill-primary px-7.5 py-4 text-[1.05rem]" href={APP_URL}
+        >Launch app<span class="tokens" aria-hidden="true"
+          ><i class="bg-amber"></i><i class="bg-stamp-pink"></i><i
+            class="bg-cyan"></i></span
+        ></a
+      >
+      <a class="pill px-7.5 py-4 text-[1.05rem]" href={GITHUB_URL}>View on GitHub</a>
     </div>
   </div>
+  <canvas
+    class="relative z-1 mt-20 -mx-6 block h-50 w-[calc(100%+3rem)] [image-rendering:pixelated] lg:-mx-10 lg:w-[calc(100%+5rem)]"
+    data-dither
+    aria-hidden="true"></canvas>
 </section>
+
+<script>
+  import "../scripts/dither";
+</script>

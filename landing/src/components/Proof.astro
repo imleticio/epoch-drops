@@ -11,36 +11,47 @@ const DOT: Record<Tone, string> = {
 };
 ---
 
-<section id="proof" class="scroll-mt-24 pt-32" aria-labelledby="proof-title">
+<section id="proof" class="page scroll-mt-24 pt-32 lg:pt-42" aria-labelledby="proof-title">
   <SectionHead
-    index="005"
     eyebrow="Proof"
     titleId="proof-title"
-    title="Every step, on preprod."
+    title="Already ran,"
+    accent="end to end."
   >
-    Made from the web app with a Lace wallet. Open any transaction on
-    Cardanoscan.
+    The demo campaign’s real transactions on Cardano Preprod, made from the web
+    app with a Lace wallet.
   </SectionHead>
 
-  <ol
-    class="reveal m-0 list-none divide-y divide-line rounded-card bg-surface px-5 py-1 sm:px-7"
-  >
-    {
-      RECEIPTS.map((r) => (
-        <li class="grid grid-cols-[24px_1fr] items-center gap-x-5 gap-y-1 py-5 lg:grid-cols-[44px_140px_260px_1fr_auto]">
-          <span class:list={["size-3 rounded-full", DOT[r.tone]]} aria-hidden="true" />
-          <span class="text-[1.15rem] font-medium tracking-[-0.02em]">{r.step}</span>
-          <code class="col-start-2 lg:col-start-auto">{shortHash(r.hash)}</code>
-          <span class="col-start-2 text-[0.92rem] text-muted lg:col-start-auto">{r.what}</span>
-          <a class="col-start-2 lg:col-start-auto" href={txUrl(r.hash)}>
-            Cardanoscan ↗<span class="sr-only"> for {r.label}</span>
-          </a>
-        </li>
-      ))
-    }
-  </ol>
+  <div class="reveal relative">
+    <svg class="path hidden lg:block" aria-hidden="true">
+      <line x1="0" y1="2" x2="100%" y2="2"></line>
+    </svg>
+    <ol class="m-0 grid list-none gap-4.5 p-0 sm:grid-cols-2 lg:grid-cols-5">
+      {
+        RECEIPTS.map((r, i) => (
+          <li class="relative pt-17.5">
+            <span
+              class:list={[
+                "absolute top-4.5 left-0 grid size-8.5 place-items-center rounded-full font-mono text-xs font-bold text-bg",
+                DOT[r.tone],
+              ]}
+              aria-hidden="true"
+            >
+              {i + 1}
+            </span>
+            <b class="block text-[1.375rem] font-medium tracking-[-0.03em]">{r.step}</b>
+            <p class="mt-1.5 mb-2.5 text-sm text-muted">{r.what}</p>
+            <a href={txUrl(r.hash)} class="text-[0.72rem]">
+              <code class="text-cyan">{shortHash(r.hash)}</code> ↗
+              <span class="sr-only"> {r.label} on Cardanoscan</span>
+            </a>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
 
-  <div class="reveal mt-6 px-1 text-[0.85rem] text-muted">
+  <div class="reveal mt-10 text-[0.85rem] text-muted">
     <p class="mt-0 mb-2">
       The withdraw and close demos ran on two short test campaigns of 100
       EPOCHTEST each. Their setup, on preprod too:
@@ -59,3 +70,21 @@ const DOT: Record<Tone, string> = {
     </ul>
   </div>
 </section>
+
+<style>
+  .path {
+    position: absolute;
+    top: 34px;
+    right: 0;
+    left: 0;
+    width: 100%;
+    height: 4px;
+    overflow: visible;
+  }
+  .path line {
+    stroke: var(--color-line-strong);
+    stroke-width: 2;
+    stroke-dasharray: 2 5;
+    animation: var(--animate-march);
+  }
+</style>

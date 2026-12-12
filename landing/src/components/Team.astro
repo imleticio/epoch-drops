@@ -4,29 +4,24 @@ import Identicon from "./Identicon.astro";
 import SectionHead from "./SectionHead.astro";
 ---
 
-<section id="team" class="scroll-mt-24 pt-32" aria-labelledby="team-title">
-  <SectionHead
-    index="007"
-    eyebrow="Team"
-    titleId="team-title"
-    title="Two builders."
-  >
-    One on each side of the transaction.
-  </SectionHead>
+<section id="team" class="page scroll-mt-24 pt-32 lg:pt-42" aria-labelledby="team-title">
+  <SectionHead eyebrow="Team" titleId="team-title" title="Built by" accent="two." />
 
   <div class="grid gap-4 lg:grid-cols-2">
     {
       TEAM.map((member) => (
-        <article class="reveal flex flex-wrap items-center gap-5.5 rounded-panel bg-surface p-6">
-          <Identicon seed={member.github} />
+        <article class="reveal flex items-center gap-5.5 rounded-card bg-surface p-6.5">
+          <span class="grid size-21 shrink-0 place-items-center rounded-[20px] bg-surface-2">
+            <Identicon seed={member.github} size={64} />
+          </span>
           <div>
-            <h3 class="m-0 text-[1.75rem]">{member.name}</h3>
-            <p class="mt-0.5 mb-0 text-muted">{member.role}</p>
+            <h3 class="m-0 text-3xl">{member.name}</h3>
+            <p class="my-0.5 text-muted">{member.role}</p>
+            <a class="font-mono text-[0.8rem]" href={`https://github.com/${member.github}`}>
+              @{member.github}
+              <span class="sr-only"> on GitHub</span>
+            </a>
           </div>
-          <a class="pill pill-small sm:ml-auto" href={`https://github.com/${member.github}`}>
-            @{member.github}
-            <span class="sr-only"> on GitHub</span>
-          </a>
         </article>
       ))
     }

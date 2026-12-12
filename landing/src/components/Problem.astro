@@ -1,8 +1,37 @@
 ---
+// The problem: the same drop, liquid at once versus vesting (an illustrative
+// race), then the measured dump on stamps with their sources. Without motion
+// the race holds day 12.
 import { SOURCES, STATS } from "../lib/content";
+import { raceCoin, raceShares } from "../lib/scenes";
 import DotMatrix from "./DotMatrix.astro";
 import SectionHead from "./SectionHead.astro";
 import Stamp from "./Stamp.astro";
+
+const DAY = 12;
+const shares = raceShares(DAY);
+const LANES = [
+  {
+    lane: "dump",
+    title: "All at once",
+    lede: "Every token is liquid on day one.",
+    figure: `${shares.dump}%`,
+    caption: "of the drop liquid, day",
+    days: "",
+    bin: "→ exchange · sell",
+    tone: "danger",
+  },
+  {
+    lane: "vest",
+    title: "With Epoch Drops",
+    lede: "Claims land in vesting, released linearly.",
+    figure: `${shares.vest}%`,
+    caption: "of the drop released, day",
+    days: " of 30",
+    bin: "→ holder · vesting",
+    tone: "violet",
+  },
+] as const;
 
 // The sheet's stamps sit slightly askew, as if laid by hand.
 const TILT = [
@@ -15,19 +44,60 @@ const TILT = [
 const DELAY = ["", "delay-90", "delay-180", "delay-270"];
 ---
 
-<section id="problem" class="scroll-mt-24 pt-32" aria-labelledby="problem-title">
+<section id="problem" class="page scroll-mt-24 pt-32 lg:pt-42" aria-labelledby="problem-title">
   <SectionHead
-    index="001"
     eyebrow="The problem"
     titleId="problem-title"
-    title="The day-one dump, measured."
+    title="Airdrop, then"
+    accent="dump."
   >
     When a whole allocation lands in wallets at once, much of it is sold
-    straight away. The community you meant to reward watches the reward lose
-    value.
+    straight away. Same drop, two outcomes:
   </SectionHead>
 
-  <ul class="m-0 grid list-none gap-7 p-0 sm:grid-cols-2 lg:grid-cols-4">
+  <div class="grid gap-4 md:grid-cols-2" data-race>
+    {
+      LANES.map((lane) => (
+        <div class="reveal relative overflow-hidden rounded-card bg-surface p-7.5">
+          <span class="absolute top-7.5 right-7.5 font-mono text-xs text-muted">
+            Illustrative
+          </span>
+          <h3 class="m-0 pr-24 text-[1.75rem]">{lane.title}</h3>
+          <p class="mt-1 mb-0 text-muted">{lane.lede}</p>
+          <div class="mt-5 flex items-end justify-between gap-4">
+            <b
+              class="text-[4rem] leading-none font-medium tracking-[-0.05em] tabular-nums"
+              data-share={lane.lane}
+            >
+              {lane.figure}
+            </b>
+            <span class="max-w-[20ch] text-right text-sm text-muted">
+              {lane.caption} <span data-day>{DAY}</span>
+              {lane.days}
+            </span>
+          </div>
+          <div class="coins" data-coins={lane.lane} aria-hidden="true">
+            {Array.from({ length: 30 }, (_, i) => {
+              const { left, top } = raceCoin(lane.lane, i, DAY);
+              return (
+                <i
+                  style={`left:${left}%;top:${top}px;background:var(--color-${lane.tone})`}
+                />
+              );
+            })}
+            <div
+              class="bin"
+              style={`color:var(--color-${lane.tone});background:color-mix(in srgb,var(--color-${lane.tone}) 14%,transparent)`}
+            >
+              {lane.bin}
+            </div>
+          </div>
+        </div>
+      ))
+    }
+  </div>
+
+  <ul class="m-0 mt-14 grid list-none gap-6.5 p-0 sm:grid-cols-2 lg:grid-cols-4">
     {
       STATS.map((stat, i) => (
         <li class:list={["land stamp-shadow", TILT[i], DELAY[i]]}>
@@ -36,8 +106,9 @@ const DELAY = ["", "delay-90", "delay-180", "delay-270"];
             left={stat.left}
             right={stat.right}
             foot={stat.foot}
+            artClass="min-h-[210px]"
           >
-            <DotMatrix text={stat.figure} class="mt-7 mb-3 h-[52px]" />
+            <DotMatrix text={stat.figure} class="mt-4 mb-3 h-11" />
             <span class="text-[0.95rem] leading-[1.35] font-medium tracking-[-0.01em]">
               {stat.caption}
             </span>
@@ -48,7 +119,7 @@ const DELAY = ["", "delay-90", "delay-180", "delay-270"];
   </ul>
 
   <ol
-    class="reveal m-0 mt-14 grid list-none gap-4 p-0 text-[0.78rem] text-muted sm:grid-cols-2 lg:grid-cols-4 lg:gap-7"
+    class="reveal m-0 mt-9 grid list-none gap-4 p-0 text-xs text-muted sm:grid-cols-2 lg:grid-cols-4 lg:gap-6.5"
     aria-label="Sources"
   >
     {
@@ -65,16 +136,75 @@ const DELAY = ["", "delay-90", "delay-180", "delay-270"];
       ))
     }
   </ol>
-
-  <div
-    class="reveal mt-10 flex flex-col items-start gap-6 rounded-panel bg-surface px-7 py-6 lg:flex-row lg:items-center lg:justify-between lg:gap-8"
-  >
-    <p class="m-0 max-w-[52rem] text-[1.1rem]">
-      Vesting today means writing and auditing your own contracts, or trusting
-      an operator to release on time. <strong class="font-medium"
-        >Epoch Drops makes it the default.</strong
-      >
-    </p>
-    <a class="pill shrink-0" href="#how">See how it works</a>
-  </div>
 </section>
+
+<style>
+  .coins {
+    position: relative;
+    height: 250px;
+    margin-top: 20px;
+    overflow: hidden;
+    border-radius: var(--radius-panel);
+    background: var(--color-well);
+  }
+  .coins i {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border-radius: 9999px;
+    transition:
+      top 0.9s cubic-bezier(0.5, 0, 0.6, 1),
+      left 0.9s,
+      opacity 0.4s;
+  }
+  .bin {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 46px;
+    font: 0.75rem var(--font-mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+</style>
+
+<script>
+  import { raceCoin, raceShares } from "../lib/scenes";
+  import { every, reduced } from "../scripts/runtime";
+
+  // The race replays day 0 → 34: the dump empties on day one, vesting drips.
+  const race = document.querySelector<HTMLElement>("[data-race]");
+  if (race && !reduced) {
+    const lanes = (["dump", "vest"] as const).map((lane) => ({
+      lane,
+      coins: [
+        ...race.querySelectorAll<HTMLElement>(`[data-coins=${lane}] i`),
+      ],
+      share: race.querySelector<HTMLElement>(`[data-share=${lane}]`),
+    }));
+    const days = race.querySelectorAll<HTMLElement>("[data-day]");
+    let day = 0;
+    const paint = () => {
+      const shares = raceShares(day);
+      for (const { lane, coins, share } of lanes) {
+        coins.forEach((coin, i) => {
+          const { left, top } = raceCoin(lane, i, day);
+          coin.style.left = `${left}%`;
+          coin.style.top = `${top}px`;
+          coin.style.transitionDelay = lane === "dump" ? `${i * 0.02}s` : "0s";
+        });
+        if (share) share.textContent = `${shares[lane]}%`;
+      }
+      for (const d of days) d.textContent = String(Math.max(1, day));
+    };
+    paint();
+    every(race, 380, () => {
+      day = day >= 34 ? 0 : day + 1;
+      paint();
+    });
+  }
+</script>

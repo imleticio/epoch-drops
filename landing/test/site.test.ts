@@ -56,36 +56,72 @@ describe("built landing page", () => {
     expect(html).toMatch(/<html[^>]*lang="en"/);
     expect(html).toMatch(/<a[^>]*href="#main"[^>]*>Skip to content<\/a>/);
     expect(html).toMatch(/<header[\s>]/);
-    expect(html).toMatch(/<nav[^>]*aria-label="Sections"/);
+    expect(html).toMatch(/<nav[^>]*aria-label="Story chapters"/);
     expect(html).toMatch(/<main[^>]*id="main"/);
     expect(html).toMatch(/<footer[\s>]/);
   });
 
-  it("renders every section of the stamp-sheet design", () => {
-    expect(html).toContain("Rewards that arrive over time.");
-    expect(html).toContain("Demo data");
+  it("renders every section of the product-theatre design", () => {
+    expect(html).toMatch(/<h1[^>]*id="hero-title"[^>]*>[\s\S]*Airdrops that/);
+    expect(html).toContain("vest.");
+    expect(html).toContain("Product screenshot");
     for (const id of [
+      "theatre",
       "problem",
-      "how",
-      "product",
-      "trust",
+      "security",
       "proof",
-      "fee",
       "team",
+      "launch",
     ]) {
       expect(html).toContain(`id="${id}"`);
     }
     for (const stat of ["65.8%", "58.7%", "41%", "88%"]) {
       expect(html).toContain(`aria-label="${stat}"`);
     }
-    for (const step of ["Create", "Claim", "Vesting", "Close"]) {
-      expect(html).toContain(`>${step}</h3>`);
-    }
-    expect(html).toContain("Create a campaign");
-    expect(html).toContain("Vesting position");
-    expect(html).toContain('aria-label="16"');
     expect(html).toContain("0.5%");
-    expect(html).toContain("Run a reward campaign your community keeps.");
+    expect(html).toContain("512 B");
+    expect(html).toContain("not yet audited");
+    expect(html).toContain("Give a position, not a dump button.");
+  });
+
+  it("links the header chapter scrubber to the five theatre chapters", () => {
+    const nav = html.match(
+      /<nav[^>]*aria-label="Story chapters"[^>]*>([\s\S]*?)<\/nav>/,
+    );
+    expect(nav).not.toBeNull();
+    const links = [
+      ...(nav?.[1] ?? "").matchAll(/<a[^>]*href="#theatre"[^>]*>/g),
+    ];
+    expect(links).toHaveLength(5);
+  });
+
+  it("has a five-chapter theatre: tabs, panels and a pause control", () => {
+    expect(html).toMatch(/role="tablist"/);
+    const tabs = [...html.matchAll(/role="tab"[^>]*aria-controls="([^"]+)"/g)];
+    expect(tabs).toHaveLength(5);
+    for (const [, panel] of tabs) {
+      expect(html).toMatch(
+        new RegExp(
+          `id="${panel}"[^>]*role="tabpanel"|role="tabpanel"[^>]*id="${panel}"`,
+        ),
+      );
+    }
+    for (const chapter of [
+      "Upload the list",
+      "Publish one root",
+      "Claim with a proof",
+      "Watch it vest",
+      "Close and recover",
+    ]) {
+      expect(html).toContain(chapter);
+    }
+    expect(html).toMatch(/<button[^>]*aria-label="Pause animations"/);
+  });
+
+  it("labels the live counters as simulated", () => {
+    expect(html).toContain(
+      "Simulated: a 2,000,000-token campaign vesting linearly over 30 days",
+    );
   });
 
   it("links the GitHub repository and both team members", () => {
