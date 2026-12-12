@@ -22,19 +22,20 @@ const DOT: Record<Tone, string> = {
     app with a Lace wallet.
   </SectionHead>
 
-  <div class="reveal relative">
+  <div class="relative" data-scrub="view">
     <svg class="path hidden lg:block" aria-hidden="true">
       <line x1="0" y1="2" x2="100%" y2="2"></line>
     </svg>
     <ol class="m-0 grid list-none gap-4.5 p-0 sm:grid-cols-2 lg:grid-cols-5">
       {
         RECEIPTS.map((r, i) => (
-          <li class="relative pt-17.5">
+          <li class="relative pt-17.5" data-reveal="rise" style={`--i:${i}`}>
             <span
               class:list={[
-                "absolute top-4.5 left-0 grid size-8.5 place-items-center rounded-full font-mono text-xs font-bold text-bg",
+                "pop absolute top-4.5 left-0 grid size-8.5 place-items-center rounded-full font-mono text-xs font-bold text-bg",
                 DOT[r.tone],
               ]}
+              style={`--at:${i / RECEIPTS.length}`}
               aria-hidden="true"
             >
               {i + 1}
@@ -51,7 +52,7 @@ const DOT: Record<Tone, string> = {
     </ol>
   </div>
 
-  <div class="reveal mt-10 text-[0.85rem] text-muted">
+  <div class="mt-10 text-[0.85rem] text-muted" data-reveal="rise">
     <p class="mt-0 mb-2">
       The withdraw and close demos ran on two short test campaigns of 100
       EPOCHTEST each. Their setup, on preprod too:
@@ -80,6 +81,13 @@ const DOT: Record<Tone, string> = {
     width: 100%;
     height: 4px;
     overflow: visible;
+    /* Draws left to right with the scroll (--enter, global.css). */
+    clip-path: inset(0 calc((1 - var(--enter)) * 100%) 0 0);
+  }
+  /* Each step's circle pops as the connector reaches it. */
+  .pop {
+    opacity: clamp(0, calc((var(--enter) - var(--at)) * 8), 1);
+    scale: clamp(0, calc((var(--enter) - var(--at)) * 8), 1);
   }
   .path line {
     stroke: var(--color-line-strong);

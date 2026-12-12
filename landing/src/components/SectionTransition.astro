@@ -63,7 +63,7 @@ const tapeWords = Array.from({ length: 4 }, () => TAPE_WORDS).flat();
   {
     t.kind === "code" && (
       <div class="page grid items-end gap-8 lg:grid-cols-[1fr_auto] lg:gap-16">
-        <pre class="code enter" aria-hidden="true">
+        <pre class="code" data-reveal="sign" aria-hidden="true">
           {CODE_SIGN.map((line, i) => (
             <span class="line" style={`--i:${i}`}>
               {line.map(([kind, text]) => (
@@ -125,7 +125,7 @@ const tapeWords = Array.from({ length: 4 }, () => TAPE_WORDS).flat();
 
   {
     t.kind === "stat" && (
-      <div class="page stat enter">
+      <div class="page stat" data-reveal="sign">
         <div class="flex justify-between gap-4 font-mono text-xs tracking-[0.14em] text-muted uppercase">
           <span>{STAT_SIGN.left}</span>
           <span class="text-right">{STAT_SIGN.right}</span>
@@ -353,14 +353,14 @@ const tapeWords = Array.from({ length: 4 }, () => TAPE_WORDS).flat();
 
   /* ── Reveals (motion.ts adds .in) ── */
   @media (prefers-reduced-motion: no-preference) {
-    :global(.js) .enter:not(.in) :is(.line, .figure) {
+    :global(.js) [data-reveal="sign"]:not(.in) :is(.line, .figure) {
       clip-path: inset(0 100% 0 0);
     }
-    :global(.js) .enter.in .line {
+    :global(.js) [data-reveal="sign"].in .line {
       animation: var(--animate-wipe);
       animation-delay: calc(var(--i) * 110ms);
     }
-    :global(.js) .enter.in .figure {
+    :global(.js) [data-reveal="sign"].in .figure {
       animation: var(--animate-wipe);
       animation-duration: 1.4s;
     }

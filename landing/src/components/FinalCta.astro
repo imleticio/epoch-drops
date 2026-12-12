@@ -6,8 +6,9 @@ import { APP_URL, GITHUB_URL } from "../lib/links";
   id="launch"
   class="mesh-blue grain relative mx-4 mt-section overflow-hidden rounded-[3rem] px-6 pt-24 text-center text-white lg:mx-8 lg:px-10 lg:pt-30"
   aria-labelledby="final-title"
+  data-scrub="entry"
 >
-  <div class="relative z-1">
+  <div class="relative z-1" data-reveal="rise" style="--i:0">
     <h2
       id="final-title"
       class="mx-auto my-0 max-w-[18ch] text-[clamp(3rem,8vw,6.5rem)] leading-[0.92] tracking-[-0.055em]"
@@ -37,3 +38,10 @@ import { APP_URL, GITHUB_URL } from "../lib/links";
 <script>
   import "../scripts/dither";
 </script>
+
+<style>
+  /* The card grows into place as it scrolls in (--enter, global.css). */
+  #launch {
+    scale: calc(0.96 + 0.04 * var(--enter));
+  }
+</style>

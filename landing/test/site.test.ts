@@ -3,7 +3,7 @@
 // the GitHub repository, and a Cardanoscan link for every preprod transaction
 // listed in the README's "Deployment (preprod)" section.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -274,6 +274,81 @@ describe("built landing page", () => {
     // The coin race is gone.
     for (const gone of ["data-coins", "exchange · sell", "holder · vesting"]) {
       expect(problem).not.toContain(gone);
+    }
+  });
+
+  it("marks the scroll choreography in the markup", () => {
+    const text = (h: string) =>
+      h
+        .replace(/<[^>]+>/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    // Section headings reveal word by word and still read as one title.
+    const headings = [
+      ...html.matchAll(/<h2[^>]*data-reveal="words"[^>]*>([\s\S]*?)<\/h2>/g),
+    ].map((m) => text(m[1]));
+    for (const title of [
+      "From a spreadsheet to a vesting position.",
+      "Airdrop, then dump.",
+      "No operator to trust.",
+      "Already ran, end to end.",
+      "Built by two.",
+    ]) {
+      expect(headings).toContain(title);
+    }
+    // Cards and groups rise in, staggered; stamps land.
+    const section = (id: string) =>
+      html.match(
+        new RegExp(`<section[^>]*id="${id}"[\\s\\S]*?</section>`),
+      )?.[0] ?? "";
+    const count = (h: string, re: RegExp) => [...h.matchAll(re)].length;
+    const rise = /data-reveal="rise"[^>]*style="--i:\d+"/g;
+    expect(count(section("problem"), rise)).toBeGreaterThanOrEqual(2);
+    expect(count(section("security"), rise)).toBeGreaterThanOrEqual(3);
+    expect(count(section("team"), rise)).toBeGreaterThanOrEqual(2);
+    expect(count(section("proof"), rise)).toBeGreaterThanOrEqual(5);
+    expect(count(section("problem"), /data-reveal="stamp"/g)).toBe(4);
+    expect(section("live")).toMatch(/data-reveal="rise"/);
+    expect(section("problem")).toMatch(
+      /data-chart="dump"[^>]*data-reveal="draw"|data-reveal="draw"[^>]*data-chart="dump"/,
+    );
+    // Scroll-scrubbed pieces.
+    expect(html).toMatch(
+      /<figure[^>]*data-shot[^>]*data-scrub="page"|<figure[^>]*data-scrub="page"[^>]*data-shot/,
+    );
+    expect(section("proof")).toMatch(/data-scrub="view"/);
+    expect(section("launch")).toMatch(/data-scrub="entry"/);
+    // The old reveal classes are gone.
+    expect(html).not.toMatch(/class="[^"]*\b(reveal|land|enter)\b/);
+  });
+
+  it("only hides reveal content behind the .js root class", () => {
+    const css = readdirSync(join(outDir, "_astro"))
+      .filter((f) => f.endsWith(".css"))
+      .map((f) => readFileSync(join(outDir, "_astro", f), "utf-8"))
+      .join("\n");
+    const hiding = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(
+      ([, selector, body]) =>
+        /data-reveal/.test(selector) &&
+        /opacity:0(?![.\d])|clip-path:inset\(0 100%/.test(body),
+    );
+    expect(hiding.length).toBeGreaterThan(0);
+    // Each selector in the list (commas inside :is() don't separate).
+    const parts = (list: string) => {
+      const out = [""];
+      let depth = 0;
+      for (const ch of list) {
+        if (ch === "(") depth++;
+        if (ch === ")") depth--;
+        if (ch === "," && depth === 0) out.push("");
+        else out[out.length - 1] += ch;
+      }
+      return out;
+    };
+    for (const [, selector] of hiding) {
+      for (const part of parts(selector)) {
+        expect(part, part).toContain(".js");
+      }
     }
   });
 

@@ -43,6 +43,7 @@ const at = chartPos(day, cardShare(mode, day));
 <div
   class="chart"
   data-chart={mode}
+  data-reveal="draw"
   aria-hidden="true"
   style={`--tone:var(--color-${tone});--x:${at.x};--y:${at.y}`}
 >
@@ -216,7 +217,26 @@ const at = chartPos(day, cardShare(mode, day));
   [data-chart="dump"] .dot::before {
     background: var(--color-amber);
   }
-  .chart[data-jump] :is(.cursor, .dot) {
+  /* On first entry the curves draw in left to right (1.2s, the Problem
+     script's DRAW_MS), then the cursor fades in and starts its sweep. */
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.js) .chart svg {
+      transition: clip-path 1.2s var(--reveal-ease);
+    }
+    :global(.js) .chart:not(.in) svg {
+      clip-path: inset(0 100% 0 0);
+    }
+    :global(.js) .chart:not(.in) :is(.cursor, .dot) {
+      opacity: 0;
+    }
+    :global(.js) .chart.in :is(.cursor, .dot) {
+      transition:
+        transform 0.25s linear,
+        opacity 0.24s ease-out 1.2s;
+    }
+  }
+  /* The loop snaps back to day 1 instead of sliding across. */
+  :global(.js) .chart.in[data-jump] :is(.cursor, .dot) {
     transition: none;
   }
   .note {

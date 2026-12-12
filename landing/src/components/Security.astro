@@ -26,9 +26,11 @@ const MESH: Record<Mesh, string> = {
       GUARANTEES.map((g, i) => (
         <article
           class:list={[
-            "reveal grain relative flex min-h-90 flex-col overflow-hidden rounded-card p-7.5 text-white",
+            "grain relative flex min-h-90 flex-col overflow-hidden rounded-card p-7.5 text-white",
             MESH[g.mesh],
           ]}
+          data-reveal="rise"
+          style={`--i:${i}`}
         >
           <div class="mesh-scrim absolute inset-0 z-0" />
           <span class="relative z-1 flex justify-between font-mono text-xs">
@@ -44,7 +46,10 @@ const MESH: Record<Mesh, string> = {
       ))
     }
   </div>
-  <p class="reveal mt-4 mb-0 rounded-panel bg-amber/10 px-6 py-4.5 text-[0.95rem] text-amber">
+  <p
+    data-reveal="rise"
+    style="--i:3"
+    class="mt-4 mb-0 rounded-panel bg-amber/10 px-6 py-4.5 text-[0.95rem] text-amber">
     Honest caveat: the IOG contracts-library is pre-release and not yet audited.
     Its version is pinned (v0.2.0).
   </p>

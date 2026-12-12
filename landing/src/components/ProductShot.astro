@@ -1,6 +1,7 @@
 ---
 // The hero's product shot: the app's Create campaign screen rebuilt in HTML,
-// tilted back until it scrolls into view. The CSV types itself in; without
+// tilted back at the top of the page and laid flat as the first viewport
+// scrolls by (scrubbed, --enter in global.css). The CSV types itself in; without
 // motion all rows are shown.
 import { DEMO, DEMO_ROWS, type Mesh } from "../lib/content";
 import { shotDot } from "../lib/scenes";
@@ -21,7 +22,11 @@ const MESH: Record<Mesh, string> = {
 const needed = (DEMO.total + DEMO.fee).toLocaleString("en-US");
 ---
 
-<figure class="shot relative z-2 mx-auto -mt-30 mb-0" data-shot>
+<figure
+  class="shot relative z-2 mx-auto -mt-30 mb-0"
+  data-shot
+  data-scrub="page"
+>
   <figcaption class="sr-only">
     Product screenshot: the Create campaign screen of the Epoch Drops app,
     filling in a CSV of beneficiaries, with the vesting schedule preview. It
@@ -122,12 +127,10 @@ const needed = (DEMO.total + DEMO.fee).toLocaleString("en-US");
     background: var(--color-bg);
     box-shadow: 0 60px 120px -40px rgb(154 108 255 / 0.45);
     transform-origin: 50% 0;
-    transition: transform 1.2s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    :global(.js) .shot:not(.flat) .tilt {
-      transform: rotateX(14deg) scale(0.96);
-    }
+    /* 18° back and 92% at the top of the page, flat and full size once the
+       first viewport has scrolled by (and at rest). */
+    transform: rotateX(calc((1 - var(--enter)) * 18deg))
+      scale(calc(0.92 + 0.08 * var(--enter)));
   }
   .chrome {
     display: flex;
@@ -252,10 +255,5 @@ const needed = (DEMO.total + DEMO.fee).toLocaleString("en-US");
       step = step > DEMO_ROWS.length + 3 ? 0 : step + 1;
       paint(Math.min(step, DEMO_ROWS.length));
     });
-    // Lies flat once most of it is in view.
-    new IntersectionObserver(
-      ([entry]) => shot.classList.toggle("flat", entry.intersectionRatio > 0.55),
-      { threshold: [0, 0.55, 1] },
-    ).observe(shot);
   }
 </script>

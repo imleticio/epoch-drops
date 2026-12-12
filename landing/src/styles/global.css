@@ -73,6 +73,7 @@
   --animate-halftone: halftone 0.9s linear infinite;
   --animate-float: float 14s ease-in-out infinite;
   --animate-wipe: wipe 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  --animate-stamp-land: stamp-land 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 
   @keyframes glow {
     50% {
@@ -89,6 +90,22 @@
   @keyframes halftone {
     to {
       background-position: 7px 7px;
+    }
+  }
+
+  /* A stamp placed on the sheet: down from slightly larger, a tiny settle. */
+  @keyframes stamp-land {
+    0% {
+      opacity: 0;
+      scale: 1.12;
+    }
+    65% {
+      opacity: 1;
+      scale: 0.985;
+    }
+    100% {
+      opacity: 1;
+      scale: 1;
     }
   }
 
@@ -325,6 +342,12 @@
     --traffic-min: #febc2e;
     --traffic-zoom: #28c840;
     --traffic-edge: rgb(0 0 0 / 0.2);
+
+    /* Scroll reveals: the design system's 650ms reveal, a strong ease-out,
+       80ms between staggered items. */
+    --reveal-duration: 650ms;
+    --reveal-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --stagger-step: 80ms;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -366,6 +389,11 @@
     /* biome-ignore lint/complexity/noImportantStyles: must beat every component's own animation rules. */
     animation-play-state: paused !important;
   }
+  /* …but scroll scrubs are not autoplay: they keep following the scroll. */
+  .paused [data-scrub] {
+    /* biome-ignore lint/complexity/noImportantStyles: must beat the pause rule above. */
+    animation-play-state: running !important;
+  }
 
   /* Reduced motion: every transition snaps to its end state, loops stop. */
   @media (prefers-reduced-motion: reduce) {
@@ -401,31 +429,104 @@
     z-index: 1;
   }
 
-  /* Scroll reveals, only once the motion script runs (html.js) and motion is
-     allowed: without either, everything is simply shown. */
+  /* ── Scroll choreography (scripts/motion.ts) ──
+     Entrance reveals: [data-reveal] elements get .in once they enter view.
+     Their hidden states apply only under html.js and when motion is allowed,
+     so without the script or under reduced motion everything is shown.
+     Staggers come from --i, set in the markup. Timing from the design system
+     (650ms reveal, strong ease-out). */
   @media (prefers-reduced-motion: no-preference) {
-    .js .reveal {
-      opacity: 0;
-      transform: translateY(20px);
+    .js [data-reveal="rise"] {
       transition:
-        opacity 0.6s ease-in-out,
-        transform 0.6s ease-in-out;
+        opacity var(--reveal-duration) var(--reveal-ease),
+        translate var(--reveal-duration) var(--reveal-ease),
+        filter var(--reveal-duration) var(--reveal-ease);
+      transition-delay: calc(var(--i, 0) * var(--stagger-step));
+    }
+    .js [data-reveal="rise"]:not(.in) {
+      opacity: 0;
+      filter: blur(6px);
+      translate: 0 24px;
     }
 
-    /* A stamp lands on the sheet: it fades in from slightly larger. */
-    .js .land {
+    /* A stamp is placed on the sheet: in from slightly larger, a tiny
+       settle. Scale only: the stamps' tilt and offsets use rotate/translate. */
+    .js [data-reveal="stamp"]:not(.in) {
       opacity: 0;
-      scale: 1.08;
-      transition:
-        opacity 0.6s ease-in-out,
-        scale 0.6s ease-in-out;
     }
+    .js [data-reveal="stamp"].in {
+      animation: var(--animate-stamp-land);
+      animation-delay: calc(var(--i, 0) * 90ms);
+    }
+  }
+}
 
-    .js .reveal.in,
-    .js .land.in {
-      opacity: 1;
-      transform: none;
-      scale: 1;
+/* ── Scroll scrubs ──
+   [data-scrub] elements (page, view, entry) expose their scroll progress as
+   --enter (0 → 1 as they come in; 1 at rest) and, on the page scrub, --exit (0 → 1 as the page
+   leaves the top; 0 at rest). Effects are written against these, so the
+   resting values are the final, no-motion state. CSS scroll timelines drive
+   them where supported; motion.ts sets them otherwise. */
+@property --enter {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+@property --exit {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@keyframes scrub-page {
+  from {
+    --enter: 0;
+    --exit: 0;
+  }
+  to {
+    --enter: 1;
+    --exit: 1;
+  }
+}
+
+/* view and entry scrubs set --enter only. */
+@keyframes scrub-view {
+  from {
+    --enter: 0;
+  }
+  to {
+    --enter: 1;
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* Over the first viewport of scroll. */
+    /* Longhands only: a minified `animation` shorthand carrying the
+       timeline is dropped by browsers that parse timelines as longhands. */
+    .js [data-scrub="page"] {
+      animation-name: scrub-page;
+      animation-fill-mode: both;
+      animation-timing-function: linear;
+      animation-timeline: scroll(root);
+      animation-range: 0 100vh;
+    }
+    /* Keep in step with VIEW_RANGE in lib/scrollfx.ts. */
+    .js [data-scrub="view"] {
+      animation-name: scrub-view;
+      animation-fill-mode: both;
+      animation-timing-function: linear;
+      animation-timeline: view();
+      animation-range: entry 10% cover 45%;
+    }
+    /* Done once fully in view (entryProgress in lib/scrollfx.ts). */
+    .js [data-scrub="entry"] {
+      animation-name: scrub-view;
+      animation-fill-mode: both;
+      animation-timing-function: linear;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
     }
   }
 }

@@ -11,8 +11,12 @@ import SectionHead from "./SectionHead.astro";
 
   <div class="grid gap-4 lg:grid-cols-2">
     {
-      TEAM.map((member) => (
-        <article class="reveal flex items-center gap-5.5 rounded-card bg-surface p-6.5">
+      TEAM.map((member, i) => (
+        <article
+          class="flex items-center gap-5.5 rounded-card bg-surface p-6.5"
+          data-reveal="rise"
+          style={`--i:${i}`}
+        >
           <span class="grid size-21 shrink-0 place-items-center rounded-[20px] bg-surface-2">
             <Identicon seed={member.github} size={64} />
           </span>

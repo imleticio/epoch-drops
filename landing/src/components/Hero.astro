@@ -33,7 +33,7 @@ const FLOATERS: [number, number, number, string, boolean, number][] = [
       ))
     }
   </div>
-  <div class="page relative">
+  <div class="hero-copy page relative" data-scrub="page">
     <p class="mt-0 mb-6.5 text-[1.3rem] leading-[1.3]">
       Reward campaigns for Cardano.<br /><span class="text-muted"
         >Vesting built in, so nobody dumps day one.</span
@@ -68,17 +68,31 @@ const FLOATERS: [number, number, number, string, boolean, number][] = [
             class="bg-cyan"></i></span
         ></a
       >
-      <a class="pill" href="#theatre">Watch it work ↓</a>
+      <a class="pill bg-surface-2 hover:bg-surface-3" href="#theatre"
+        >Watch it work ↓</a
+      >
     </div>
   </div>
   <canvas
-    class="-mt-10 block h-55 w-full [image-rendering:pixelated]"
+    class="waves -mt-10 block h-55 w-full [image-rendering:pixelated]"
     data-dither
+    data-scrub="page"
     aria-hidden="true"></canvas>
 </section>
 <ProductShot />
 
 <style>
+  /* As the first viewport scrolls by (--exit, global.css), the copy drifts up
+     and fades a little, and the waves sink at their own, slower pace. */
+  .hero-copy {
+    /* Above the waves, which their translate lifts into their own layer. */
+    z-index: 1;
+    opacity: calc(1 - 0.5 * var(--exit));
+    translate: 0 calc(-60px * var(--exit));
+  }
+  .waves {
+    translate: 0 calc(48px * var(--exit));
+  }
   .floater {
     position: absolute;
     border: 1.5px solid currentColor;
