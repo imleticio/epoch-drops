@@ -1,52 +1,169 @@
 ---
+// Logo · the theatre's chapters as a progress scrubber · epoch, pause, launch.
+import { CHAPTERS } from "../lib/content";
 import { APP_URL } from "../lib/links";
 import Logo from "./Logo.astro";
-
-const NAV = [
-  ["problem", "Problem"],
-  ["how", "How it works"],
-  ["product", "Product"],
-  ["trust", "Security"],
-  ["proof", "Proof"],
-  ["team", "Team"],
-];
 ---
 
-<header class="sticky top-0 z-30 bg-bg/88 backdrop-blur-md">
-  <div class="page flex h-18 items-center justify-between gap-4">
+<header class="sticky top-0 z-30 bg-bg/85 backdrop-blur-md">
+  <div
+    class="page grid h-18 grid-cols-[1fr_auto] items-center gap-6 lg:grid-cols-[200px_1fr_auto]"
+  >
     <a
       href="#main"
-      class="flex items-center gap-2.5 font-semibold tracking-[-0.02em] text-fg no-underline"
+      class="flex items-center gap-2.5 text-[1.05rem] font-semibold tracking-[-0.02em] text-fg no-underline"
     >
       <Logo />
       Epoch Drops
     </a>
-    <nav aria-label="Sections" class="hidden lg:block">
-      <ul class="flex gap-0.5 rounded-full bg-surface p-1">
+    <nav aria-label="Story chapters" class="hidden lg:block">
+      <ol class="m-0 flex list-none justify-center gap-1.5 p-0">
         {
-          NAV.map(([id, label]) => (
+          CHAPTERS.map((chapter, i) => (
             <li>
-              <a
-                href={`#${id}`}
-                class="block rounded-full px-4 py-2 text-[0.85rem] text-muted no-underline hover:bg-white/8 hover:text-fg"
-              >
-                {label}
+              <a href="#theatre" data-go={i} class="scrub">
+                <span class="bar" aria-hidden="true">
+                  <b />
+                </span>
+                <span class="flex gap-2">
+                  <em>{String(i + 1).padStart(2, "0")}</em>{" "}
+                  {chapter.short}
+                </span>
               </a>
             </li>
           ))
         }
-      </ul>
+      </ol>
     </nav>
-    <a class="pill pill-primary pill-small" href={APP_URL}>Launch app</a>
-  </div>
-  <!-- The epoch edge: dots lit through the current preprod epoch (motion.ts). -->
-  <div class="pb-1.5" data-epoch-edge>
-    <svg
-      class="block h-[9px] w-full"
-      aria-hidden="true"
-      preserveAspectRatio="none"
-      data-dot-row
-      data-gap="7"
-      data-r="1.5"></svg>
+    <div class="flex items-center justify-end gap-2">
+      <span
+        class="mesh-blue grain relative hidden rounded-full px-3.5 py-2 font-mono text-xs whitespace-nowrap text-white sm:inline-block"
+      >
+        <span class="relative z-1" data-epoch-label>Cardano Preprod</span>
+      </span>
+      <button
+        type="button"
+        class="pill size-10 min-h-10 p-0"
+        aria-pressed="false"
+        aria-label="Pause animations"
+        data-pause
+        hidden
+      >
+        <span data-icon="pause" class="flex">
+          <svg width="14" height="14" viewBox="0 0 14 14" class="fill-fg" aria-hidden="true">
+            <rect x="2" y="1" width="3.5" height="12" rx="1"></rect>
+            <rect x="8.5" y="1" width="3.5" height="12" rx="1"></rect>
+          </svg>
+        </span>
+        <span data-icon="play" class="flex" hidden>
+          <svg width="14" height="14" viewBox="0 0 14 14" class="fill-fg" aria-hidden="true">
+            <path d="M3 1.5v11l9-5.5z"></path>
+          </svg>
+        </span>
+      </button>
+      <a class="pill pill-primary pill-small" href={APP_URL}>Launch app</a>
+    </div>
   </div>
 </header>
+
+<style>
+  .scrub {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    width: 8.25rem;
+    padding-block: 4px;
+    font-size: 0.75rem;
+    color: var(--color-muted);
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+  .scrub:hover,
+  .scrub[aria-current="step"] {
+    color: var(--color-fg);
+  }
+  .scrub em {
+    font: normal 0.75rem var(--font-mono);
+    color: var(--color-faint);
+  }
+  .bar {
+    height: 4px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--color-surface-2);
+  }
+  .bar b {
+    display: block;
+    width: 0;
+    height: 100%;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--color-violet), var(--color-cyan));
+  }
+</style>
+
+<script>
+  import { formatLeft, preprodEpoch } from "../lib/epoch";
+  import { reduced, setPaused } from "../scripts/runtime";
+
+  // The preprod epoch, in the pill and in the hero's app shot.
+  const tickEpoch = () => {
+    const { epoch, leftMs } = preprodEpoch(Date.now());
+    const left = formatLeft(leftMs);
+    for (const el of document.querySelectorAll("[data-epoch-label]")) {
+      el.textContent = `Epoch ${epoch} · ${left}`;
+    }
+    for (const el of document.querySelectorAll("[data-epoch]")) {
+      el.textContent = String(epoch);
+    }
+    for (const el of document.querySelectorAll("[data-epoch-left]")) {
+      el.textContent = left;
+    }
+  };
+  tickEpoch();
+  setInterval(tickEpoch, 15_000);
+
+  // Pause / play every animation on the page (hidden when nothing moves).
+  const pause = document.querySelector<HTMLButtonElement>("[data-pause]");
+  if (pause && !reduced) {
+    pause.hidden = false;
+    pause.addEventListener("click", () => {
+      const now = pause.getAttribute("aria-pressed") !== "true";
+      setPaused(now);
+      pause.setAttribute("aria-pressed", String(now));
+      pause.setAttribute(
+        "aria-label",
+        now ? "Play animations" : "Pause animations",
+      );
+      pause.querySelector("[data-icon=pause]")?.toggleAttribute(
+        "hidden",
+        now,
+      );
+      pause.querySelector("[data-icon=play]")?.toggleAttribute(
+        "hidden",
+        !now,
+      );
+    });
+  }
+
+  // The scrubber mirrors the theatre's chapter and its autoplay progress, and
+  // picks a chapter when clicked.
+  const links = [...document.querySelectorAll<HTMLAnchorElement>(".scrub")];
+  document.addEventListener("chapter", (event) => {
+    const { index, progress } = (event as CustomEvent).detail;
+    links.forEach((a, k) => {
+      if (k === index) a.setAttribute("aria-current", "step");
+      else a.removeAttribute("aria-current");
+      const bar = a.querySelector<HTMLElement>(".bar b");
+      if (bar) {
+        bar.style.width = `${k < index ? 100 : k === index ? progress * 100 : 0}%`;
+      }
+    });
+  });
+  for (const a of links) {
+    a.addEventListener("click", () => {
+      document.dispatchEvent(
+        new CustomEvent("chapter-go", { detail: Number(a.dataset.go) }),
+      );
+    });
+  }
+</script>

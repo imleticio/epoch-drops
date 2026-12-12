@@ -1,52 +1,143 @@
 ---
-import { APP_URL, DOCS_URL } from "../lib/links";
-import ClaimPreview from "./ClaimPreview.astro";
+// The hero: "vest." fills like a vesting position over dither waves, the app
+// shot tilted underneath. Without motion the word holds a 56% fill.
+import { APP_URL } from "../lib/links";
+import DotMatrix from "./DotMatrix.astro";
+import ProductShot from "./ProductShot.astro";
+
+const LEVEL = 56;
+// Decorative rings drifting around the title: [left %, top px, size px, tone,
+// filled, delay s].
+const FLOATERS: [number, number, number, string, boolean, number][] = [
+  [12, 160, 16, "amber", true, 0],
+  [84, 120, 12, "stamp-pink", false, -4],
+  [22, 520, 8, "cyan", false, -7],
+  [76, 470, 18, "green", true, -2],
+  [6, 400, 6, "violet", false, -9],
+  [92, 330, 8, "fg", false, -11],
+];
 ---
 
 <section
-  class="grain relative mt-3 flex flex-col overflow-hidden rounded-card p-6 lg:min-h-[680px] lg:justify-between lg:px-10 lg:pt-8 lg:pb-10"
+  class="relative overflow-hidden pt-20 text-center lg:pt-30"
   aria-labelledby="hero-title"
 >
-  <div class="mesh-blue absolute inset-0 rotate-180" aria-hidden="true"></div>
-  <div class="halftone-fade absolute inset-0" aria-hidden="true"></div>
-  <div
-    class="absolute inset-0 bg-linear-to-t from-scrim to-transparent to-60%"
-    aria-hidden="true"
-  >
+  <div class="pointer-events-none absolute inset-0" aria-hidden="true">
+    {
+      FLOATERS.map(([left, top, size, tone, filled, delay]) => (
+        <i
+          class="floater"
+          style={`left:${left}%;top:${top}px;width:${size}px;height:${size}px;color:var(--color-${tone});animation-delay:${delay}s;${filled ? "background:color-mix(in srgb,currentColor 22%,transparent)" : ""}`}
+        />
+      ))
+    }
   </div>
-  <p class="relative z-1 m-0">
-    <span
-      class="inline-flex items-center gap-2.5 rounded-full bg-stamp-paper px-3 py-[7px] font-mono text-[0.72rem] tracking-[0.12em] text-ink uppercase"
-    >
-      <i class="size-[7px] rounded-full bg-mesh-emerald" aria-hidden="true"></i>
-      Live on Cardano preprod
-    </span>
-  </p>
-
-  <div
-    class="relative z-1 mt-40 grid items-end gap-8 lg:mt-0 lg:grid-cols-[1.35fr_1fr] lg:gap-14"
-  >
+  <div class="page relative">
+    <p class="mt-0 mb-6.5 text-[1.3rem] leading-[1.3]">
+      Reward campaigns for Cardano.<br /><span class="text-muted"
+        >Vesting built in, so nobody dumps day one.</span
+      >
+    </p>
     <h1
       id="hero-title"
-      class="m-0 max-w-[11ch] text-[3.25rem] leading-[0.95] lg:text-7xl xl:text-8xl"
+      class="m-0 text-[clamp(4rem,12vw,9.375rem)] leading-[0.9] font-semibold tracking-[-0.06em]"
     >
-      Rewards that arrive over time.
+      Airdrops that <span
+        class="fill"
+        style={`--clip:${100 - (16 + LEVEL * 0.62)}%`}
+        data-fill
+        ><span class="text-surface-3">vest.</span><span
+          class="wet"
+          aria-hidden="true">vest.</span
+        ><span class="lvl" aria-hidden="true"
+          ><span data-lvl><DotMatrix text={`${LEVEL}%`} tone="fg" class="h-7.5" /></span
+          >released</span
+        ></span
+      >
     </h1>
-    <div>
-      <p class="mt-0 mb-6 max-w-md text-lg leading-normal">
-        Reward campaigns for Cardano with linear vesting built in. Upload <code
-          class="whitespace-nowrap">address,amount</code
-        >, deposit the tokens, and every claim lands in a vesting position. No
-        operator holds the funds.
-      </p>
-      <div class="flex flex-wrap gap-2.5">
-        <a class="pill pill-primary" href={APP_URL}>Launch app</a>
-        <a class="pill" href={DOCS_URL}>Read the docs</a>
-      </div>
+    <p class="mx-auto mt-7.5 mb-8.5 max-w-[35rem] text-[1.2rem] text-muted">
+      Upload <code class="text-base whitespace-nowrap">address,amount</code>,
+      deposit the tokens, and every claim lands in a linear vesting position in
+      the holder’s name. No operator holds the funds.
+    </p>
+    <div class="flex flex-wrap justify-center gap-2.5">
+      <a class="pill pill-primary" href={APP_URL}
+        >Launch app<span class="tokens" aria-hidden="true"
+          ><i class="bg-amber"></i><i class="bg-stamp-pink"></i><i
+            class="bg-cyan"></i></span
+        ></a
+      >
+      <a class="pill" href="#theatre">Watch it work ↓</a>
     </div>
   </div>
-
-  <ClaimPreview
-    class="relative z-2 mt-8 lg:absolute lg:top-8 lg:right-10 lg:mt-0 lg:w-[380px]"
-  />
+  <canvas
+    class="-mt-10 block h-55 w-full [image-rendering:pixelated]"
+    data-dither
+    aria-hidden="true"></canvas>
 </section>
+<ProductShot />
+
+<style>
+  .floater {
+    position: absolute;
+    border: 1.5px solid currentColor;
+    border-radius: 9999px;
+    animation: var(--animate-float);
+  }
+  .fill {
+    position: relative;
+    display: inline-block;
+  }
+  .wet {
+    position: absolute;
+    inset: 0;
+    color: transparent;
+    background: linear-gradient(
+      180deg,
+      var(--color-cyan),
+      var(--color-violet) 55%,
+      var(--color-magenta)
+    );
+    background-clip: text;
+    -webkit-background-clip: text;
+    clip-path: inset(var(--clip, 100%) 0 0 0);
+  }
+  .lvl {
+    position: absolute;
+    top: 16px;
+    right: -118px;
+    display: none;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    font: 0.75rem var(--font-mono);
+    letter-spacing: 0;
+    color: var(--color-muted);
+  }
+  @media (min-width: 64rem) {
+    .lvl {
+      display: flex;
+    }
+  }
+</style>
+
+<script>
+  import "../scripts/dither";
+  import { every, reduced, setDots } from "../scripts/runtime";
+
+  // "vest." fills from 0 to 100% and starts over, like a position vesting.
+  const fill = document.querySelector<HTMLElement>("[data-fill]");
+  const dots = document.querySelector<SVGSVGElement>("[data-lvl] svg");
+  if (fill && dots && !reduced) {
+    let level = 0;
+    const set = () => {
+      fill.style.setProperty("--clip", `${100 - (16 + level * 0.62)}%`);
+      setDots(dots, `${Math.round(level)}%`);
+    };
+    set();
+    every(fill, 120, () => {
+      level = level >= 100 ? 0 : level + 0.5;
+      set();
+    });
+  }
+</script>
