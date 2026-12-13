@@ -31,9 +31,11 @@ The full protocol specification is in [`spec/epoch-drop.md`](spec/epoch-drop.md)
 - **Web app (preprod):** <https://app.epochdrop.arzium.com.ar>
 - **Landing page:** <https://epochdrop.arzium.com.ar>
 - **Pitch video (90 s):** [https://youtu.be/l7ZB5BK_0kk](https://youtu.be/l7ZB5BK_0kk)
-- **Pitch deck:** [`docs/pitch.pdf`](docs/pitch.pdf): the problem, the
-  solution, how it works, the revenue model and the roadmap (text version in
-  [`docs/pitch.md`](docs/pitch.md)).
+- **Pitch deck (15 slides):** [`docs/pitch.pdf`](docs/pitch.pdf): the
+  problem, the solution, how it works, the product, security, evidence, tools,
+  business model, market, roadmap and team (HTML sources in
+  [`docs/pitch-deck/`](docs/pitch-deck/), speaker notes in
+  [`docs/pitch-deck/notes.md`](docs/pitch-deck/notes.md)).
 - **Technical document (75 pp):**
   [`docs/epoch-drops-whitepaper.pdf`](docs/epoch-drops-whitepaper.pdf):
   protocol, on-chain and off-chain code, testing, security, deployment and
