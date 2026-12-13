@@ -495,3 +495,7 @@ vectors and tests, and the frontend.
 | [MeshJS](https://meshjs.dev) | Transaction building, wallet and provider access | `@meshsdk/core` pinned to 2.0.1. |
 | [@noble/hashes](https://github.com/paulmillr/noble-hashes) | `blake2b_256` for Merkle hashes and NFT names off-chain | Pinned to 1.8.2. |
 | [Yaci DevKit](https://devkit.yaci.xyz) | Local devnet for end-to-end tests | |
+| [Astro](https://astro.build) | Static site framework for the landing page (`landing/`) | `astro` pinned to 7.5.1; `@astrojs/check` 0.9.12 for `astro check`. |
+| [Tailwind CSS](https://tailwindcss.com) | Styling of the landing page | `tailwindcss` and `@tailwindcss/vite` pinned to 4.3.5. |
+| [Vite](https://vite.dev) | Bundler under Astro; Tailwind CSS runs as a Vite plugin | Installed by Astro (8.4.2 in `landing/package-lock.json`). |
+| [Vitest](https://vitest.dev) | Unit tests of the landing page | `vitest` pinned to 5.1.2 in `landing/`. |
