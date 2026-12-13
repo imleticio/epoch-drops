@@ -125,6 +125,38 @@ async function poll<T>(
   );
 }
 
+/** Text of a faucet error: Mesh's YaciProvider throws JSON strings. */
+function errorText(err: unknown): string {
+  if (typeof err === "string") return err;
+  if (err instanceof Error) return err.message;
+  return String(err);
+}
+
+/**
+ * Faucet top-up, retried with a growing pause (2 s, 4 s, 6 s, 8 s): Yaci's
+ * faucet can refuse a request while it is still submitting another one.
+ */
+async function topup(
+  provider: YaciProvider,
+  address: string,
+  ada: string,
+  attempts = 5,
+): Promise<void> {
+  let lastError = "no attempt made";
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      await provider.addressTopup(address, ada);
+      return;
+    } catch (err) {
+      lastError = errorText(err);
+      if (attempt < attempts) await wait(2000 * attempt);
+    }
+  }
+  throw new Error(
+    `faucet top-up of ${ada} ADA failed after ${attempts} attempts: ${lastError}`,
+  );
+}
+
 /**
  * The error and its whole `cause` chain, with any `details`: Mesh's
  * TxPlanError keeps the node's refusal in `cause`.
@@ -229,8 +261,7 @@ const SUPPLY = 1_000_000n;
 
   // Yaci's topup amount is in ADA. A small UTxO doubles as collateral.
   const fund = async (party: Party, ada: string[]) => {
-    for (const amount of ada)
-      await provider.addressTopup(party.address, amount);
+    for (const amount of ada) await topup(provider, party.address, amount);
     await poll(
       () => utxosOf(party.address),
       (utxos) => utxos.length >= ada.length,
