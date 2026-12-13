@@ -485,7 +485,8 @@ Then add each domain as the custom domain of its site in Netlify.
 
 Everything below was not written by us. Our work is the Epoch Drops spec, the
 `campaign` validator, the off-chain core and transaction builders, the golden
-vectors and tests, and the frontend.
+vectors and tests, the frontend, the landing page, and the pitch deck,
+pitch and whitepaper under [`docs/`](docs/).
 
 | Component | What we use it for | Notes |
 |---|---|---|
@@ -495,3 +496,9 @@ vectors and tests, and the frontend.
 | [MeshJS](https://meshjs.dev) | Transaction building, wallet and provider access | `@meshsdk/core` pinned to 2.0.1. |
 | [@noble/hashes](https://github.com/paulmillr/noble-hashes) | `blake2b_256` for Merkle hashes and NFT names off-chain | Pinned to 1.8.2. |
 | [Yaci DevKit](https://devkit.yaci.xyz) | Local devnet for end-to-end tests | |
+| [React](https://react.dev) | UI library of the web app | `react` and `react-dom` pinned to 19.3.1 ([`frontend/package.json`](frontend/package.json)). |
+| [Vite](https://vite.dev) | Dev server and bundler of the web app | `vite` 8.4.2, `@vitejs/plugin-react` 6.3.1, `vite-plugin-node-polyfills` 0.28.0 ([`frontend/package.json`](frontend/package.json)). |
+| [Tailwind CSS](https://tailwindcss.com) | Styling of the web app and the landing page | `tailwindcss` and `@tailwindcss/vite` pinned to 4.3.5 ([`frontend/package.json`](frontend/package.json), [`landing/package.json`](landing/package.json)). |
+| [Astro](https://astro.build) | Static site framework of the landing page | `astro` 7.5.1, `@astrojs/check` 0.9.12 ([`landing/package.json`](landing/package.json)). |
+| [Inter](https://github.com/rsms/inter) and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | Fonts of the pitch deck | Bundled in [`docs/pitch-deck/assets/fonts/`](docs/pitch-deck/assets/fonts/); SIL Open Font License. |
+| Dev tooling | Lint/format, type checking, tests, scripts and PDF export | [Biome](https://biomejs.dev) 2.6.6, TypeScript (5.9.3 in frontend and landing, ^5.0.0 in off-chain), [Vitest](https://vitest.dev) (5.1.2 in frontend and landing, ^2.0.0 in off-chain), `tsx` ^4.0.0 and `dotenv` ^16.4.0 (off-chain CLI), `@types/*`; [Playwright](https://playwright.dev) for [`docs/pitch-deck/export.mjs`](docs/pitch-deck/export.mjs) (not a pinned dependency). |
