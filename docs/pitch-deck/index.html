@@ -1,0 +1,772 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Epoch Drops: pitch deck</title>
+<!--
+  Epoch Drops pitch deck. 15 slides at 1920x1080, one <section> per slide.
+  Screen: arrow keys / space / PageUp / PageDown / Home / End to navigate.
+  Print / PDF: one slide per page (see export.mjs and README.md).
+  Every figure comes from the repository; see notes.md for the talk track.
+-->
+<style>
+@font-face { font-family: "Inter"; src: url("assets/fonts/inter-latin.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: block; }
+@font-face { font-family: "JetBrains Mono"; src: url("assets/fonts/jetbrains-mono-latin.woff2") format("woff2"); font-weight: 400 700; font-style: normal; font-display: block; }
+
+:root {
+  /* frontend/src/styles.css tokens */
+  --bg: #0a0a0a; --well: #121212; --surface: #1c1c1c; --surface-2: #262626; --surface-3: #333333;
+  --line: rgb(255 255 255 / 0.08); --line-strong: rgb(255 255 255 / 0.18);
+  --fg: #f5f5f5; --muted: #a3a3a3; --faint: #8f8f8f;
+  --cyan: #38e8ff; --green: #3dffa0; --violet: #9a6cff; --amber: #ffb84d; --danger: #ff6b86; --magenta: #e0359f;
+  --electric: #1f3dff; --indigo: #2a1a9e; --orchid: #8d5cf6; --ice: #c9e4ff; --haze: #efe6ff;
+  --peach: #f3a98c; --coral: #e0705d; --flare: #ff5f1a; --lavender: #cdb8ee; --blush: #f2bfd2;
+  --sans: "Helvetica Neue", Helvetica, "Inter", "Segoe UI", Roboto, Arial, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --pad: 120px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #050505; }
+body { font-family: var(--sans); color: var(--fg); -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+
+/* ---------- slide frame ---------- */
+.slide { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+.mono { font-family: var(--mono); }
+.dotgrid > svg.grid { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 0; pointer-events: none; }
+
+.hd { position: absolute; top: 60px; left: var(--pad); right: var(--pad); display: flex; justify-content: space-between; align-items: center; z-index: 3; }
+.brand { display: flex; align-items: center; gap: 14px; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; }
+.brand svg { width: 30px; height: 30px; fill: currentColor; }
+.sec { font-family: var(--mono); font-size: 20px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.sec b { color: var(--fg); font-weight: 500; }
+.ft { position: absolute; bottom: 52px; left: var(--pad); right: var(--pad); display: flex; justify-content: space-between; align-items: flex-end; gap: 60px; z-index: 3;
+  font-family: var(--mono); font-size: 17px; letter-spacing: 0.02em; color: var(--faint); line-height: 1.5; }
+.ft .pg { white-space: nowrap; letter-spacing: 0.14em; }
+
+.body { position: absolute; top: 170px; left: var(--pad); right: var(--pad); bottom: 150px; z-index: 2; }
+.kicker { font-family: var(--mono); font-size: 22px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); margin: 0 0 28px; display: flex; align-items: center; gap: 14px; }
+.kicker::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--k, var(--fg)); }
+h1, h2, h3, p { margin: 0; }
+h2 { font-size: 104px; font-weight: 500; letter-spacing: -0.045em; line-height: 0.98; text-wrap: balance; }
+.lead { font-size: 38px; line-height: 1.3; color: var(--muted); letter-spacing: -0.01em; text-wrap: pretty; }
+.lead b { color: var(--fg); font-weight: 500; }
+.grad { color: #cdb8ee; }
+.muted { color: var(--muted); }
+.dm { display: block; }
+.chip { display: inline-flex; align-items: center; gap: 12px; height: 52px; padding: 0 24px; border-radius: 999px; background: rgb(255 255 255 / 0.08); font-family: var(--mono); font-size: 20px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg); white-space: nowrap; }
+.chip .led { width: 14px; height: 14px; border-radius: 50%; background: var(--green); box-shadow: 0 0 18px rgb(61 255 160 / 0.7); }
+
+/* ---------- mesh backgrounds (from video/pitch.html "brand" palette and styles.css mesh-blue) ---------- */
+.mesh-brand { background: #2a1a9e; }
+img.bg { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 0; display: block; }
+.mesh-brand .shade { position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(0deg, rgb(10 6 40 / 0.45) 0%, rgb(10 6 40 / 0) 22%), linear-gradient(90deg, rgb(10 6 40 / 0.55) 0%, rgb(10 6 40 / 0.15) 55%, rgb(10 6 40 / 0) 100%), radial-gradient(120% 90% at 50% 50%, transparent 55%, rgb(0 0 0 / 0.35) 100%); }
+.mesh-brand .hd, .mesh-brand .ft { color: #fff; }
+.mesh-brand .sec, .mesh-brand .ft { color: rgb(255 255 255 / 0.78); }
+
+/* ---------- 01 title ---------- */
+#s-title .meet { font-size: 46px; font-weight: 500; letter-spacing: -0.02em; opacity: 0.9; }
+#s-title .word { display: flex; align-items: center; gap: 44px; margin: 26px 0 40px -6px; }
+#s-title .word svg { width: 170px; height: 170px; fill: #fff; flex: none; }
+#s-title .word span { font-size: 200px; font-weight: 600; letter-spacing: -0.05em; line-height: 0.9; }
+#s-title .tag { font-size: 64px; font-weight: 500; letter-spacing: -0.025em; line-height: 1.08; white-space: nowrap; }
+
+/* ---------- 02 problem ---------- */
+#s-problem .grid { display: grid; grid-template-columns: 1fr 560px; gap: 120px; height: 100%; }
+#s-problem .hero p { font-size: 34px; line-height: 1.3; color: var(--muted); margin-top: 34px; max-width: 800px; }
+#s-problem .hero p b { color: var(--fg); font-weight: 500; }
+#s-problem .side { display: flex; flex-direction: column; justify-content: flex-end; gap: 64px; }
+.stat .n { font-size: 132px; font-weight: 500; letter-spacing: -0.05em; line-height: 0.9; color: var(--fg); }
+.stat .n small { font-size: 0.55em; letter-spacing: -0.02em; }
+.stat p { font-size: 30px; line-height: 1.3; color: var(--muted); margin-top: 16px; }
+.stat p b { color: var(--fg); font-weight: 500; }
+.rule { border-top: 1px solid var(--line-strong); padding-top: 34px; }
+
+/* ---------- 03 solution ---------- */
+#s-solution .today { display: flex; align-items: center; gap: 28px; font-size: 32px; color: var(--muted); }
+#s-solution .opt { position: relative; color: var(--fg); padding: 16px 30px; border-radius: 999px; background: var(--surface); }
+#s-solution .opt::after { content: ""; position: absolute; left: 22px; right: 22px; top: 50%; height: 4px; margin-top: -2px; background: var(--danger); border-radius: 2px; }
+#s-solution .big { font-size: 172px; font-weight: 500; letter-spacing: -0.055em; line-height: 0.92; margin: 120px 0 56px; }
+#s-solution .lead { max-width: 1240px; }
+
+/* ---------- 04 how it works ---------- */
+.flow { position: absolute; left: 0; right: 0; top: 320px; }
+.flow .track { position: absolute; left: 30px; right: 30px; top: 29px; height: 4px; border-radius: 2px;
+  background: linear-gradient(90deg, var(--amber), var(--danger) 33%, var(--violet) 66%, var(--cyan)); opacity: 0.9; }
+.flow .stations { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 40px; }
+.st .node { width: 62px; height: 62px; border-radius: 50%; background: var(--bg); border: 4px solid var(--c); display: grid; place-items: center; }
+.st .node i { width: 22px; height: 22px; border-radius: 50%; background: var(--c); }
+.st .num { font-family: var(--mono); font-size: 20px; letter-spacing: 0.14em; color: var(--muted); margin: 34px 0 10px; }
+.st h3 { font-size: 56px; font-weight: 500; letter-spacing: -0.035em; line-height: 1; }
+.st .who { font-family: var(--mono); font-size: 18px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--c); margin: 16px 0 18px; }
+.st p { font-size: 28px; line-height: 1.3; color: var(--muted); max-width: 290px; }
+.legend { position: absolute; left: 0; bottom: 0; display: flex; gap: 48px; font-family: var(--mono); font-size: 20px; color: var(--muted); letter-spacing: 0.04em; }
+.legend span { display: inline-flex; align-items: center; gap: 14px; }
+.legend i { width: 16px; height: 16px; border-radius: 50%; display: inline-block; }
+
+/* ---------- 05 product ---------- */
+#s-product .copy { position: absolute; left: 0; top: 0; width: 560px; }
+#s-product .copy .lead { margin-top: 40px; font-size: 34px; }
+#s-product .copy .url { margin-top: 48px; font-family: var(--mono); font-size: 24px; color: var(--cyan); }
+.shot { position: absolute; border-radius: 22px; overflow: hidden; background: var(--bg);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12), 0 40px 90px rgb(0 0 0 / 0.65); }
+.shot img { display: block; width: 100%; height: auto; }
+.shot .tag { position: absolute; left: 18px; bottom: 18px; height: 40px; padding: 0 16px; display: inline-flex; align-items: center; border-radius: 999px;
+  background: rgb(10 10 10 / 0.85); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14); font-family: var(--mono); font-size: 17px; letter-spacing: 0.12em; text-transform: uppercase; }
+#s-product .demo { position: absolute; left: 0; bottom: 0; }
+
+/* ---------- 06 novel ---------- */
+#s-novel .grid { display: grid; grid-template-columns: 700px 1fr; gap: 110px; height: 100%; }
+#s-novel .bitmap { align-self: end; }
+#s-novel .bitmap .cap { font-family: var(--mono); font-size: 20px; letter-spacing: 0.08em; color: var(--muted); margin-top: 22px; display: flex; justify-content: space-between; text-transform: uppercase; }
+#s-novel .facts { display: flex; flex-direction: column; justify-content: flex-end; }
+#s-novel h2 { margin-bottom: 52px; }
+.fact { display: grid; grid-template-columns: 70px 1fr; align-items: baseline; padding: 22px 0; border-top: 1px solid var(--line-strong); }
+.fact .k { font-family: var(--mono); font-size: 20px; color: var(--muted); letter-spacing: 0.1em; }
+.fact h3 { font-size: 40px; font-weight: 500; letter-spacing: -0.025em; line-height: 1.1; }
+.fact p { font-size: 28px; color: var(--muted); margin-top: 8px; }
+
+/* ---------- 07 security ---------- */
+#s-security .grid { display: grid; grid-template-columns: 1fr 520px; gap: 100px; height: 100%; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 48px; }
+.tile { position: relative; height: 96px; border-radius: 22px; background: var(--surface); padding: 17px 22px; }
+.tile .t { font-family: var(--mono); font-size: 17px; letter-spacing: 0.08em; color: var(--muted); }
+.tile .d { font-size: 26px; font-weight: 500; letter-spacing: -0.015em; margin-top: 8px; line-height: 1.15; white-space: nowrap; }
+.tile.node { background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg, rgb(61 255 160 / 0.9), rgb(56 232 255 / 0.5)) border-box; border: 2px solid transparent; }
+.tile.node .t { color: var(--green); }
+.tile .x { position: absolute; right: 18px; top: 16px; font-family: var(--mono); font-size: 16px; color: var(--green); }
+#s-security .side { display: flex; flex-direction: column; justify-content: flex-end; gap: 30px; }
+.big3 .n { font-size: 120px; font-weight: 500; letter-spacing: -0.05em; line-height: 0.88; }
+.big3 p { font-size: 28px; color: var(--muted); margin-top: 14px; line-height: 1.3; }
+.big3 p b { color: var(--fg); font-weight: 500; }
+.nodekey { display: inline-flex; align-items: center; gap: 14px; font-family: var(--mono); font-size: 19px; color: var(--muted); margin-top: 26px; letter-spacing: 0.04em; }
+.nodekey i { width: 26px; height: 18px; border-radius: 6px; border: 2px solid var(--green); }
+
+/* ---------- 08 completion ---------- */
+.txs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; margin-top: 60px; position: relative; }
+.tx { background: var(--surface); border-radius: 24px; padding: 26px 24px 24px; height: 230px; display: flex; flex-direction: column; justify-content: space-between; }
+.tx .s { font-family: var(--mono); font-size: 17px; letter-spacing: 0.12em; color: var(--muted); display: flex; justify-content: space-between; }
+.tx .s i { color: var(--green); font-style: normal; }
+.tx h3 { font-size: 32px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.05; }
+.tx .h { font-family: var(--mono); font-size: 18px; color: var(--cyan); }
+.tx.wallet .s em { color: var(--violet); font-style: normal; }
+.counts { position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr) 1.15fr; gap: 0; align-items: end; }
+.count { padding-right: 40px; }
+.count p { font-size: 26px; color: var(--muted); margin-top: 18px; }
+.count p b { color: var(--fg); font-weight: 500; }
+.live { border-left: 1px solid var(--line-strong); padding-left: 44px; }
+.live .u { font-family: var(--mono); font-size: 26px; color: var(--fg); margin-top: 18px; }
+
+/* ---------- 09 tools ---------- */
+.rows { margin-top: 56px; }
+.row { display: grid; grid-template-columns: 560px 240px 1fr; align-items: baseline; padding: 22px 0; border-top: 1px solid var(--line-strong); }
+.row:last-child { border-bottom: 1px solid var(--line-strong); }
+.row h3 { font-size: 50px; font-weight: 500; letter-spacing: -0.035em; }
+.row .v { font-family: var(--mono); font-size: 22px; color: var(--muted); letter-spacing: 0.04em; }
+.row p { font-size: 32px; color: var(--muted); }
+.row p b { color: var(--fg); font-weight: 500; }
+
+/* ---------- 10 business ---------- */
+#s-business .grid { display: grid; grid-template-columns: 760px 1fr; gap: 120px; margin-top: 64px; }
+#s-business .pts { display: flex; gap: 12px; margin-top: 40px; flex-wrap: wrap; }
+#s-business .pts .chip { font-size: 18px; height: 46px; }
+.tbl { width: 100%; border-collapse: collapse; }
+.tbl td { font-size: 32px; padding: 20px 0; border-top: 1px solid var(--line-strong); }
+.tbl td:last-child { text-align: right; font-family: var(--mono); font-size: 30px; }
+.tbl tr.hl td { color: var(--amber); }
+.tbl tr:last-child td { border-bottom: 1px solid var(--line-strong); }
+.cap { font-family: var(--mono); font-size: 19px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 18px; }
+.formula { font-family: var(--mono); font-size: 26px; color: var(--fg); margin-top: 26px; }
+.formula span { color: var(--amber); }
+.scen { position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 16px; }
+.scen > div { background: var(--surface); border-radius: 24px; padding: 24px 28px; }
+.scen .lbl { background: none; padding: 24px 0; display: flex; flex-direction: column; justify-content: center; }
+.scen .lbl b { font-size: 28px; font-weight: 500; }
+.scen .lbl span { font-size: 22px; color: var(--muted); margin-top: 6px; }
+.scen .r { font-size: 46px; font-weight: 500; letter-spacing: -0.03em; }
+.scen .q { font-family: var(--mono); font-size: 18px; color: var(--muted); margin-top: 6px; letter-spacing: 0.04em; }
+
+/* ---------- 11 market ---------- */
+#s-market .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 110px; margin-top: 48px; }
+.prog { display: grid; grid-template-columns: 1fr auto; align-items: baseline; padding: 24px 0; border-top: 1px solid var(--line-strong); gap: 30px; }
+.prog h3 { font-size: 38px; font-weight: 500; letter-spacing: -0.025em; }
+.prog p { font-size: 24px; color: var(--muted); margin-top: 6px; }
+.prog .f { font-family: var(--mono); font-size: 24px; color: var(--amber); text-align: right; white-space: nowrap; }
+.prog .f small { display: block; color: var(--muted); font-size: 16px; letter-spacing: 0.1em; text-transform: uppercase; margin-top: 4px; }
+.cmp { width: 100%; border-collapse: collapse; }
+.cmp td { padding: 19px 0; border-top: 1px solid var(--line-strong); font-size: 27px; vertical-align: baseline; }
+.cmp td:first-child { font-size: 36px; font-weight: 500; letter-spacing: -0.025em; width: 260px; }
+.cmp td:first-child span { display: block; font-family: var(--mono); font-size: 16px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 400; margin-top: 6px; }
+.cmp td:last-child { color: var(--muted); }
+.cmp tr.us td { border-top: 2px solid var(--fg); }
+.cmp tr.us td:last-child { color: var(--fg); }
+.cmp tr:last-child td { border-bottom: 1px solid var(--line-strong); }
+.note { font-size: 24px; color: var(--muted); margin-top: 24px; line-height: 1.35; }
+
+/* ---------- 12 gtm ---------- */
+.segs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-top: 64px; }
+.seg { height: 150px; border-radius: 26px; background: var(--surface); padding: 26px 28px; display: flex; flex-direction: column; justify-content: space-between; }
+.seg .k { font-family: var(--mono); font-size: 18px; color: var(--muted); letter-spacing: 0.1em; }
+.seg h3 { font-size: 40px; font-weight: 500; letter-spacing: -0.03em; }
+.seg.rec { background: linear-gradient(var(--surface), var(--surface)) padding-box, linear-gradient(135deg, var(--violet), var(--cyan)) border-box; border: 2px solid transparent; }
+.steps { position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 70px; }
+.steps .cap { margin-bottom: 0; }
+.step { border-top: 1px solid var(--line-strong); padding-top: 28px; }
+.step .k { font-family: var(--mono); font-size: 20px; color: var(--cyan); letter-spacing: 0.1em; }
+.step h3 { font-size: 42px; font-weight: 500; letter-spacing: -0.03em; margin: 16px 0 12px; line-height: 1.05; }
+.step p { font-size: 28px; color: var(--muted); line-height: 1.3; }
+
+/* ---------- 13 roadmap ---------- */
+.road { position: relative; margin-top: 90px; display: grid; grid-template-columns: 1.2fr repeat(5, 1fr); gap: 24px; }
+.road::before { content: ""; position: absolute; left: 0; right: 0; top: 13px; height: 2px; background: linear-gradient(90deg, var(--green), rgb(255 255 255 / 0.25) 22%, rgb(255 255 255 / 0.12)); }
+.rm .dot { position: relative; width: 28px; height: 28px; border-radius: 50%; background: var(--bg); border: 3px solid rgb(255 255 255 / 0.5); }
+.rm.now .dot { background: var(--green); border-color: var(--green); box-shadow: 0 0 24px rgb(61 255 160 / 0.6); }
+.rm .k { font-family: var(--mono); font-size: 18px; letter-spacing: 0.12em; color: var(--muted); margin: 30px 0 12px; text-transform: uppercase; }
+.rm.now .k { color: var(--green); }
+.rm h3 { font-size: 38px; font-weight: 500; letter-spacing: -0.03em; line-height: 1.05; min-height: 2.1em; }
+.rm p { font-size: 25px; color: var(--muted); margin-top: 12px; line-height: 1.3; }
+.limits { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 14px; flex-wrap: nowrap; }
+.limits .cap { margin: 0 14px 0 0; white-space: nowrap; }
+.limits .chip { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--muted); font-size: 18px; height: 48px; letter-spacing: 0.06em; }
+
+/* ---------- 14 team ---------- */
+.team { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; position: absolute; left: 0; right: 0; bottom: 0; }
+.mem { background: var(--surface); border-radius: 32px; padding: 48px; display: grid; grid-template-columns: 150px 1fr; gap: 44px; align-items: center; }
+.mem .av { width: 150px; height: 150px; border-radius: 34px; background: var(--surface-2); display: grid; place-items: center; }
+.mem h3 { font-size: 80px; font-weight: 500; letter-spacing: -0.045em; line-height: 1; }
+.mem p { font-size: 30px; color: var(--muted); margin-top: 14px; }
+.mem .gh { font-family: var(--mono); font-size: 24px; color: var(--cyan); margin-top: 18px; }
+
+/* ---------- 15 close ---------- */
+#s-close .try { font-size: 46px; font-weight: 500; letter-spacing: -0.02em; opacity: 0.9; }
+#s-close .url { font-size: 120px; font-weight: 600; letter-spacing: -0.05em; line-height: 1; margin: 26px 0 0; }
+#s-close .links { position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 24px; }
+#s-close .lnk { border-radius: 26px; padding: 26px 30px; background: rgb(10 8 40 / 0.42); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18); }
+#s-close .lnk .k { font-family: var(--mono); font-size: 18px; letter-spacing: 0.14em; text-transform: uppercase; color: rgb(255 255 255 / 0.75); }
+#s-close .lnk .v { font-family: var(--mono); font-size: 27px; white-space: nowrap; margin-top: 12px; color: #fff; }
+#s-close .tag { font-size: 44px; font-weight: 500; letter-spacing: -0.02em; margin-top: 40px; color: rgb(255 255 255 / 0.92); }
+
+/* ---------- screen mode: one slide at a time, scaled to fit ---------- */
+@media screen {
+  html, body { height: 100%; overflow: hidden; }
+  .deck { position: fixed; inset: 0; }
+  .slide { position: absolute; left: 50%; top: 50%; transform-origin: 0 0; display: none; }
+  .slide.on { display: block; }
+  .counter { position: fixed; right: 18px; bottom: 14px; font-family: var(--mono); font-size: 13px; color: #777; letter-spacing: 0.1em; z-index: 10; }
+}
+/* ---------- print / PDF: one slide per page ---------- */
+@page { size: 1920px 1080px; margin: 0; }
+@media print {
+  html, body { background: var(--bg); }
+  .slide { display: block !important; position: relative !important; left: auto !important; top: auto !important; transform: none !important; break-after: page; page-break-after: always; break-inside: avoid; }
+  .slide:last-child { break-after: auto; page-break-after: auto; }
+  .counter { display: none; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- The Epoch Drops mark: a staircase of six dots (landing/src/components/Logo.astro, video/pitch.html). -->
+  <symbol id="logo" viewBox="0 0 22 22"><circle cx="3" cy="19" r="2.2"/><circle cx="11" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2"/><circle cx="11" cy="11" r="2.2"/><circle cx="19" cy="11" r="2.2"/><circle cx="19" cy="3" r="2.2"/></symbol>
+</svg>
+
+<main class="deck">
+
+<!-- 01 · TITLE -->
+<section class="slide mesh-brand" id="s-title" data-label="Title">
+  <div class="shade"></div>
+  <header class="hd"><div class="sec">Cardano · Reward campaigns</div><div class="sec">Live on preprod</div></header>
+  <div class="body" style="top: 300px">
+    <div class="meet">Meet</div>
+    <div class="word"><svg><use href="#logo"/></svg><span>Epoch Drops</span></div>
+    <p class="tag">Airdrops that can't be dumped on day one.</p>
+  </div>
+  <footer class="ft"><span>Reward campaigns with built-in vesting on Cardano</span><span class="pg"></span></footer>
+</section>
+
+<!-- 02 · PROBLEM -->
+<section class="slide dotgrid" id="s-problem" data-label="Problem">
+  <header class="hd"><div class="brand"><svg><use href="#logo"/></svg>Epoch Drops</div><div class="sec">The problem</div></header>
+  <div class="body">
+    <div class="grid">
+      <div style="display:flex;flex-direction:column;justify-content:space-between">
+        <div>
+          <p class="kicker" style="--k: var(--danger)">Airdrop and dump</p>
+          <h2>Rewards get sold<br>the day they land.</h2>
+        </div>
+        <div class="hero">
+          <div class="dm" data-dm="88%" data-cell="30" data-color="#ff6b86"></div>
+          <p>of tokens launched with airdrops in 2024 <b>lost value</b>, most within 15 days.</p>
+        </div>
+      </div>
+      <div class="side">
+        <div class="stat rule"><div class="n">41<small>%</small></div><p>of the top 10,000 ZKsync airdrop addresses <b>sold everything within 24 hours</b>.</p></div>
+        <div class="stat rule"><div class="n">75<small>%</small></div><p>of Uniswap airdrop recipients <b>dumped all their tokens within a week</b>.</p></div>
+      </div>
+    </div>
+  </div>
+  <footer class="ft"><span>Sources: Keyrock, “Airdrops in the Barren Desert”, Sep 2024 (62 airdrops, 6 chains) · Nansen via Cryptonews, Jun 2024 · Messias, Yaish, Livshits, arXiv:2312.02752</span><span class="pg"></span></footer>
+</section>
+
+<!-- 03 · SOLUTION -->
+<section class="slide dotgrid" id="s-solution" data-label="Solution">
+  <header class="hd"><div class="brand"><svg><use href="#logo"/></svg>Epoch Drops</div><div class="sec">The solution</div></header>
+  <div class="body">
+    <div class="today">Adding vesting today means <span class="opt">writing and auditing your own contracts</span> or <span class="opt">trusting an operator</span></div>
+    <h1 class="big">Every claim lands<br><span class="grad">in vesting.</span></h1>
+    <p class="lead">Reward campaigns on Cardano. Tokens unlock over time, <b>enforced by a validator</b>. No operator to trust, not even us.</p>
+  </div>
+  <footer class="ft"><span>Linear vesting from IOG’s open-source contracts-library</span><span class="pg"></span></footer>
+</section>
+
+<!-- 04 · HOW IT WORKS -->
+<section class="slide dotgrid" id="s-how" data-label="How it works">
+  <header class="hd"><div class="brand"><svg><use href="#logo"/></svg>Epoch Drops</div><div class="sec">How it works</div></header>
+  <div class="body">
+    <p class="kicker" style="--k: var(--amber)">Campaign lifecycle</p>
+    <h2>One CSV in. Vesting out.</h2>
+    <div class="flow">
+      <div class="track"></div>
+      <div class="stations">
+        <div class="st" style="--c: var(--amber)"><div class="node"><i></i></div><div class="num">01</div><h3>Create</h3><div class="who">Creator</div><p>Merkle root, deposit and 0.5% fee</p></div>
+        <div class="st" style="--c: var(--danger)"><div class="node"><i></i></div><div class="num">02</div><h3>Claim</h3><div class="who">Anyone, with a proof</div><p>Merkle proof checked, one bit set</p></div>
+        <div class="st" style="--c: var(--violet)"><div class="node"><i></i></div><div class="num">03</div><h3>Vest</h3><div class="who">contracts-library</div><p>Exact amount, linear, in their name</p></div>
+        <div class="st" style="--c: #6fa6ff"><div class="node"><i></i></div><div class="num">04</div><h3>Withdraw</h3><div class="who">Beneficiary</div><p>Whatever has been released</p></div>
+        <div class="st" style="--c: var(--cyan)"><div class="node"><i></i></div><div class="num">05</div><h3>Close</h3><div class="who">Creator, after deadline</div><p>NFT burned, unclaimed tokens back</p></div>
+      </div>
+    </div>
+    <div class="legend"><span><i style="background:var(--fg)"></i>Up to 4,096 beneficiaries per campaign</span><span><i style="background:var(--fg)"></i>One CSV, one transaction to launch</span></div>
+  </div>
+  <footer class="ft"><span>spec/epoch-drop.md · README “How it works”</span><span class="pg"></span></footer>
+</section>
+
+<!-- 05 · PRODUCT -->
+<section class="slide glow-bg" id="s-product" data-label="Product">
+  <header class="hd"><div class="brand"><svg><use href="#logo"/></svg>Epoch Drops</div><div class="sec">Product</div></header>
+  <div class="body">
+    <div class="copy">
+      <p class="kicker" style="--k: var(--green)">Web app</p>
+      <h2>Built,<br>shipped,<br>live.</h2>
+      <p class="lead">Create, Claim, Vesting and Close in the browser, <b>signed with Lace</b> on Cardano preprod.</p>
+      <div class="url">app.epochdrop.arzium.com.ar</div>
+    </div>
+    <div class="shot" style="left:640px;top:-20px;width:1040px"><img src="assets/03-create-preview.jpg" alt="Create campaign screen"><span class="tag">01 Create</span></div>
+    <div class="shot" style="left:560px;top:380px;width:560px"><img src="assets/06-claim.jpg" alt="Claim screen"><span class="tag">02 Claim</span></div>
+    <div class="shot" style="left:1120px;top:420px;width:560px"><img src="assets/08-vesting.jpg" alt="Vesting screen"><span class="tag">03 Vesting</span></div>
+  </div>
+  <footer class="ft"><span>Screens: the web app in demo mode (?demo)</span><span class="pg"></span></footer>
+</section>
+
+<!-- 06 · NOVEL -->
+<section class="slide dotgrid" id="s-novel" data-label="Why it is new">
+  <header class="hd"><div class="brand"><svg><use href="#logo"/></svg>Epoch Drops</div><div class="sec">Why it is new</div></header>
+  <div class="body">
+    <div class="grid">
+      <div class="bitmap">
+        <div id="bitmap"></div>
+        <div class="cap"><span>Claim bitmap · 64 × 64</span><span>512 bytes</span></div>
+      </div>
+      <div class="facts">
+        <h2>4,096 people.<br>One UTxO.</h2>
+        <div class="fact"><span class="k">01</span><div><h3>A 512-byte claim bitmap</h3><p>Fixed size: the state never grows.</p></div></div>
+        <div class="fact"><span class="k">02</span><div><h3>One validator, mint + spend</h3><p>NFT policy and campaign address share one hash.</p></div></div>
+        <div class="fact"><span class="k">03</span><div><h3>Vesting enforced on-chain</h3><p>No exact vesting output, no claim.</p></div></div>
+        <div class="fact"><span class="k">04</span><div><h3>Fee enforced on-chain</h3><p>No 0.5% fee, no campaign.</p></div></div>
+      </div>
+    </div>
+  </div>
+  <footer class="ft"><span>A Claim at the cap (4,096 leaves, 12-sibling proof) fits the execution budget · claim_budget.test.ak</span><span class="pg"></span></footer>
+</section>
+
+<!-- 07 · SECURITY -->
+<section class="slide dotgrid" id="s-security" data-label="Security">
+  <header class="hd"><div class="brand"><svg><use href="#logo"/></svg>Epoch Drops</div><div class="sec">Security</div></header>
+  <div class="body">
+    <div class="grid">
+      <div>
+        <p class="kicker" style="--k: var(--green)">Threat model</p>
+        <h2>16 threats.<br>Each tested to fail.</h2>
+        <div class="tiles" id="tiles"></div>
+        <div class="nodekey"><i></i>Also submitted as a real transaction on a devnet and rejected by the node</div>
+      </div>
+      <div class="side">
+        <div class="big3 rule"><div class="n">116</div><p><b>Aiken checks</b>, 58 of them named after a threat.</p></div>
+        <div class="big3 rule"><div class="n">6</div><p><b>attacks rejected by the node</b> on a Yaci devnet.</p></div>
+        <div class="big3 rule"><p style="margin-top:0"><b>Golden vectors</b> checked byte for byte by Aiken and TypeScript.</p></div>
+      </div>
+    </div>
+  </div>
+  <footer class="ft"><span>IOG contracts-library v0.2.0 is pre-release and not audited; its versions are pinned.</span><span class="pg"></span></footer>
+</section>
+
+<!-- 08 · COMPLETION -->
+<section class="slide dotgrid" id="s-completion" data-label="Completion">
+  <header class="hd"><div class="brand"><svg><use href="#logo"/></svg>Epoch Drops</div><div class="sec">Completion</div></header>
+  <div class="body">
+    <p class="kicker" style="--k: var(--green)">Evidence on Cardano preprod</p>
+    <h2>The full lifecycle, on-chain.</h2>
+    <div class="txs">
+      <div class="tx"><div class="s"><span>TX 1</span><i>✓</i></div><h3>Mint test token</h3><div class="h">9d08affe…</div></div>
+      <div class="tx wallet"><div class="s"><span>TX 2 · <em>LACE</em></span><i>✓</i></div><h3>Create<br>+ 0.5% fee</h3><div class="h">7055a67e…</div></div>
+      <div class="tx wallet"><div class="s"><span>TX 3 · <em>LACE</em></span><i>✓</i></div><h3>Claim into vesting</h3><div class="h">19357679…</div></div>
+      <div class="tx wallet"><div class="s"><span>TX 4 · <em>LACE</em></span><i>✓</i></div><h3>Withdraw<br>56 of 100</h3><div class="h">ed69dddd…</div></div>
+      <div class="tx wallet"><div class="s"><span>TX 5 · <em>LACE</em></span><i>✓</i></div><h3>Final withdraw</h3><div class="h">b65786ac…</div></div>
+      <div class="tx wallet"><div class="s"><span>TX 6 · <em>LACE</em></span><i>✓</i></div><h3>Close,<br>NFT burned</h3><div class="h">9173c82a…</div></div>
+    </div>
+    <div class="counts">
+      <div class="count"><div class="dm" data-dm="116" data-cell="13"></div><p><b>Aiken</b> checks</p></div>
+      <div class="count"><div class="dm" data-dm="292" data-cell="13"></div><p><b>Off-chain</b> tests</p></div>
+      <div class="count"><div class="dm" data-dm="245" data-cell="13"></div><p><b>Frontend</b> tests</p></div>
+      <div class="count"><div class="dm" data-dm="66" data-cell="13"></div><p><b>Landing</b> tests</p></div>
+      <div class="live"><span class="chip"><span class="led"></span>Live web app</span><div class="u">app.epochdrop.arzium.com.ar</div></div>
+    </div>
+  </div>
+  <footer class="ft"><span>Transactions on preprod.cardanoscan.io · counts from just test (README “Evidence”)</span><span class="pg"></span></footer>
+</section>
+
+<!-- 09 · TOOLS -->
+<section class="slide dotgrid" id="s-tools" data-label="Tools">
+  <header class="hd"><div class="brand"><svg><use href="#logo"/></svg>Epoch Drops</div><div class="sec">Built with</div></header>
+  <div class="body">
+    <p class="kicker" style="--k: var(--cyan)">The stack</p>
+    <h2>The required tools, used for real.</h2>
+    <div class="rows">
+      <div class="row"><h3>cardano-init</h3><span class="v">scaffold</span><p>Justfiles, layout, <b>devnet and off-chain wiring</b></p></div>
+      <div class="row"><h3>IOG contracts-library</h3><span class="v">v0.2.0</span><p><b>Linear vesting validator</b> and its claimParts builder</p></div>
+      <div class="row"><h3>Aiken</h3><span class="v">v1.1.24</span><p>The <b>campaign validator</b>, mint + spend</p></div>
+      <div class="row"><h3>MeshJS</h3><span class="v">2.0.1</span><p><b>Transaction builders</b>, wallet and provider access</p></div>
+      <div class="row"><h3>Yaci DevKit</h3><span class="v">devnet</span><p><b>End-to-end and attack tests</b> as real transactions</p></div>
+    </div>
+  </div>
+  <footer class="ft"><span>README “Third-party components” · the campaign validator takes the vesting script hash as a parameter</span><span class="pg"></span></footer>
+</section>
+
+<!-- 10 · BUSINESS MODEL -->
+<section class="slide dotgrid" id="s-business" data-label="Business model">
+  <header class="hd"><div class="brand"><svg><use href="#logo"/></svg>Epoch Drops</div><div class="sec">Business model</div></header>
+  <div class="body">
+    <p class="kicker" style="--k: var(--amber)">How we make money</p>
+    <h2>A fee no one can skip.</h2>
+    <div class="grid">
+      <div>
+        <div class="dm" data-dm="0.5%" data-cell="26" data-color="#ffb84d"></div>
+        <div class="pts"><span class="chip">of every campaign</span><span class="chip">in the reward token</span><span class="chip">checked by the validator</span></div>
+      </div>
+      <div>
+        <div class="cap">Example · hypothetical campaign</div>
+        <table class="tbl">
+          <tr><td>Campaign total</td><td>10,000,000</td></tr>
+          <tr class="hl"><td>Platform fee (0.5%)</td><td>50,000</td></tr>
+          <tr><td>Creator deposits</td><td>10,050,000</td></tr>
+        </table>
+        <div class="formula">fee ≥ ceil(total × <span>50</span> / 10000)</div>
+      </div>
+    </div>
+    <div class="scen">
+      <div class="lbl"><b>Annual revenue = 0.5% × volume</b><span>Volumes are assumptions</span></div>
+      <div><div class="r">$1,250</div><div class="q">10 × $25k campaigns</div></div>
+      <div><div class="r">$25,000</div><div class="q">50 × $100k campaigns</div></div>
+      <div><div class="r">$250,000</div><div class="q">200 × $250k campaigns</div></div>
+    </div>
+  </div>
+  <footer class="ft"><span>Fee paid on top of the deposit at Create · claimers pay only network fees and min ADA · whitepaper §10</span><span class="pg"></span></footer>
+</section>
+
+<!-- 11 · MARKET -->
+<section class="slide dotgrid" id="s-market" data-label="Market">
+  <header class="hd"><div class="brand"><svg><use href="#logo"/></svg>Epoch Drops</div><div class="sec">Market</div></header>
+  <div class="body">
+    <p class="kicker" style="--k: var(--amber)">Demand and pricing</p>
+    <h2>Big distributions already happen.</h2>
+    <div class="grid">
+      <div>
+        <div class="cap">Cardano programmes · fee at 0.5%, hypothetical</div>
+        <div class="prog"><div><h3>Orcfax ISPO</h3><p>100M FACT, 6-month vesting</p></div><div class="f">500,000 FACT</div></div>
+        <div class="prog"><div><h3>Minswap FISO</h3><p>125M tokens</p></div><div class="f">625,000</div></div>
+        <div class="prog" style="border-bottom:1px solid var(--line-strong)"><div><h3>Liqwid</h3><p>60% of LQ supply, linear over 3 years</p></div><div class="f"></div></div>
+      </div>
+      <div>
+        <div class="cap">Vesting tools · none runs on Cardano</div>
+        <table class="cmp">
+          <tr><td>Streamflow<span>Solana</span></td><td>0.19% + 0.16–0.21 SOL</td></tr>
+          <tr><td>Sablier<span>EVM</span></td><td>~$0.99 per withdrawal,<br>up to $1.99 per claim</td></tr>
+          <tr><td>Hedgey<span>EVM</span></td><td>Free</td></tr>
+          <tr class="us"><td>Epoch Drops<span>Cardano</span></td><td>0.5%, enforced on-chain</td></tr>
+        </table>
+        <p class="note">We cost more. The bet: native, operator-free vesting by default.</p>
+      </div>
+    </div>
+  </div>
+  <footer class="ft"><span>Sources: Orcfax ISPO prospectus · Minswap fair-launch tokenomics · Liqwid LQ tokenomics · Streamflow docs · sablier.com/pricing · hedgey.finance/vesting</span><span class="pg"></span></footer>
+</section>
+
+<!-- 12 · WHO / GO-TO-MARKET -->
+<section class="slide dotgrid" id="s-gtm" data-label="Go-to-market">
+  <header class="hd"><div class="brand"><svg><use href="#logo"/></svg>Epoch Drops</div><div class="sec">Who it is for</div></header>
+  <div class="body">
+    <p class="kicker" style="--k: var(--violet)">Customers</p>
+    <h2>Anyone who distributes a native token.</h2>
+    <div class="segs">
+      <div class="seg rec"><span class="k">RECURRING</span><h3>DReps</h3></div>
+      <div class="seg rec"><span class="k">RECURRING</span><h3>Stake pools</h3></div>
+      <div class="seg"><span class="k">PERIODIC</span><h3>DEXs</h3></div>
+      <div class="seg"><span class="k">PERIODIC</span><h3>Lending</h3></div>
+      <div class="seg"><span class="k">DROPS</span><h3>NFT projects</h3></div>
+    </div>
+    <div class="steps">
+      <div class="step"><div class="k">GO-TO-MARKET · 01</div><h3>Recurring payers first</h3><p>DReps and stake pools reward delegators again and again.</p></div>
+      <div class="step"><div class="k">02</div><h3>One CSV, one transaction</h3><p>No extra asset. No accounts for beneficiaries.</p></div>
+      <div class="step"><div class="k">03</div><h3>Lead with the data</h3><p>The dump figures, shown to teams about to launch.</p></div>
+    </div>
+  </div>
+  <footer class="ft"><span>Plan, not completed activities · whitepaper §10 “Go-to-market”</span><span class="pg"></span></footer>
+</section>
+
+<!-- 13 · ROADMAP -->
+<section class="slide dotgrid" id="s-roadmap" data-label="Roadmap">
+  <header class="hd"><div class="brand"><svg><use href="#logo"/></svg>Epoch Drops</div><div class="sec">Roadmap</div></header>
+  <div class="body">
+    <p class="kicker" style="--k: var(--cyan)">What comes next</p>
+    <h2>From preprod to scale.</h2>
+    <div class="road">
+      <div class="rm now"><div class="dot"></div><div class="k">Now</div><h3>Live on preprod</h3><p>Full lifecycle, web app, 16 threats tested</p></div>
+      <div class="rm"><div class="dot"></div><div class="k">01</div><h3>Batch claim</h3><p>Many claims, one transaction</p></div>
+      <div class="rm"><div class="dot"></div><div class="k">02</div><h3>Sharding</h3><p>Concurrent claims, beyond 4,096</p></div>
+      <div class="rm"><div class="dot"></div><div class="k">03</div><h3>Per-epoch steps</h3><p>Release epoch by epoch</p></div>
+      <div class="rm"><div class="dot"></div><div class="k">04</div><h3>Pause</h3><p>Via contracts-library Settings</p></div>
+      <div class="rm"><div class="dot"></div><div class="k">05</div><h3>Configurable fee</h3><p>Tiers, per campaign, or in ADA</p></div>
+    </div>
+    <div class="limits"><span class="cap">Known limits today</span><span class="chip">One claim per block</span><span class="chip">4,096 per campaign</span><span class="chip">Preprod only</span><span class="chip">Vesting library not audited</span></div>
+  </div>
+  <footer class="ft"><span>Roadmap items have no dates yet · README “Limitations and roadmap”</span><span class="pg"></span></footer>
+</section>
+
+<!-- 14 · TEAM -->
+<section class="slide dotgrid" id="s-team" data-label="Team">
+  <header class="hd"><div class="brand"><svg><use href="#logo"/></svg>Epoch Drops</div><div class="sec">Team</div></header>
+  <div class="body">
+    <p class="kicker" style="--k: var(--violet)">Team</p>
+    <h2>Built by two.</h2>
+    <p class="lead" style="margin-top:40px;max-width:1150px">Ours: the spec, the campaign validator, the off-chain core, the golden vectors and tests, and the web app.</p>
+    <div class="team">
+      <div class="mem"><div class="av" data-id="imleticio"></div><div><h3>Leonel</h3><p>On-chain validators<br>Aiken</p><div class="gh">@imleticio</div></div></div>
+      <div class="mem"><div class="av" data-id="senkuch4n"></div><div><h3>Joel</h3><p>Off-chain and frontend<br>TypeScript, MeshJS</p><div class="gh">@senkuch4n</div></div></div>
+    </div>
+  </div>
+  <footer class="ft"><span>github.com/imleticio · github.com/senkuch4n</span><span class="pg"></span></footer>
+</section>
+
+<!-- 15 · CLOSE -->
+<section class="slide mesh-brand" id="s-close" data-label="Try it">
+  <div class="shade"></div>
+  <header class="hd"><div class="brand"><svg><use href="#logo"/></svg>Epoch Drops</div><div class="sec">Try it now</div></header>
+  <div class="body" style="top: 230px">
+    <div class="try">See it working, live on Cardano preprod.</div>
+    <div class="url">app.epochdrop.arzium.com.ar</div>
+    <p class="tag">Airdrops that can't be dumped on day one.</p>
+    <div class="links">
+      <div class="lnk"><div class="k">Code</div><div class="v">github.com/imleticio/epoch-drops</div></div>
+      <div class="lnk"><div class="k">Video · 90 s</div><div class="v">youtu.be/l7ZB5BK_0kk</div></div>
+      <div class="lnk"><div class="k">Landing</div><div class="v">epochdrop.arzium.com.ar</div></div>
+    </div>
+  </div>
+  <footer class="ft"><span>Live on Cardano preprod · Aiken · IOG contracts-library</span><span class="pg"></span></footer>
+</section>
+
+</main>
+<div class="counter" id="counter"></div>
+
+<script>
+(() => {
+  // ---- dot-matrix numerals: glyphs copied from landing/src/lib/dotmatrix.ts ----
+  const G = {
+    "0": [".###.", "#...#", "#..##", "#.#.#", "##..#", "#...#", ".###."],
+    "1": ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."],
+    "2": [".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####"],
+    "3": ["#####", "...#.", "..#..", "...#.", "....#", "#...#", ".###."],
+    "4": ["...#.", "..##.", ".#.#.", "#..#.", "#####", "...#.", "...#."],
+    "5": ["#####", "#....", "####.", "....#", "....#", "#...#", ".###."],
+    "6": ["..##.", ".#...", "#....", "####.", "#...#", "#...#", ".###."],
+    "7": ["#####", "....#", "...#.", "..#..", ".#...", ".#...", ".#..."],
+    "8": [".###.", "#...#", "#...#", ".###.", "#...#", "#...#", ".###."],
+    "9": [".###.", "#...#", "#...#", ".####", "....#", "...#.", ".##.."],
+    ".": [".", ".", ".", ".", ".", ".", "#"],
+    ",": ["..", "..", "..", "..", "##", ".#", "#."],
+    "%": ["##..#", "##..#", "...#.", "..#..", ".#...", "#..##", "#..##"],
+  };
+  const NS = "http://www.w3.org/2000/svg";
+  document.querySelectorAll("[data-dm]").forEach((el) => {
+    const text = el.dataset.dm, cell = +el.dataset.cell || 20, color = el.dataset.color || "#f5f5f5";
+    const dots = []; let w = 0;
+    for (const ch of text) {
+      if (w > 0) w += 1;
+      const rows = G[ch];
+      rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === "#") dots.push([w + x, y]); });
+      w += rows[0].length;
+    }
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${w} 7`); svg.setAttribute("width", w * cell); svg.setAttribute("height", 7 * cell);
+    svg.setAttribute("role", "img"); svg.setAttribute("aria-label", text);
+    for (const [x, y] of dots) { const c = document.createElementNS(NS, "circle"); c.setAttribute("cx", x + 0.5); c.setAttribute("cy", y + 0.5); c.setAttribute("r", 0.4); c.setAttribute("fill", color); svg.appendChild(c); }
+    el.appendChild(svg);
+  });
+
+  // ---- claim bitmap: 64 x 64 = 4096 bits = 512 bytes (illustrative fill) ----
+  const bm = document.getElementById("bitmap");
+  if (bm) {
+    const N = 64, P = 11, R = 3.6, size = N * P;
+    const pal = ["#ffb84d", "#ff6b86", "#9a6cff", "#38e8ff"]; // dot palette: amber -> pink -> violet -> cyan
+    let s = 0x2545f491; const rnd = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 10000) / 10000; };
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${size} ${size}`); svg.setAttribute("width", 700); svg.setAttribute("height", 700);
+    svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "A 64 by 64 grid of bits, one per beneficiary");
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const i = y * N + x, t = i / (N * N);
+      const lit = rnd() < 0.62 - 0.5 * t;
+      const c = document.createElementNS(NS, "circle");
+      c.setAttribute("cx", x * P + P / 2); c.setAttribute("cy", y * P + P / 2);
+      c.setAttribute("r", lit ? R : 1.6);
+      c.setAttribute("fill", lit ? pal[Math.min(3, Math.floor(t * 4))] : "rgba(255,255,255,0.16)");
+      svg.appendChild(c);
+    }
+    bm.appendChild(svg);
+  }
+
+  // ---- dark-slide dot grid: vector dots (crisp in the PDF at any zoom), after frontend DotGrid.tsx ----
+  // 24px pitch, 2.2px round dots, white at low opacity, strongest top right and fading toward the bottom left.
+  // Each dot is a round-capped stroke of near-zero length, grouped into a few opacity steps: one path per step
+  // keeps the PDF small.
+  {
+    const GAP = 24, D = 2.2, PEAK = 0.11, FLOOR = 0.035, STEPS = 8;
+    const bands = Array.from({ length: STEPS }, () => []);
+    for (let y = GAP / 2; y < 1080; y += GAP) for (let x = GAP / 2; x < 1920; x += GAP) {
+      const dx = (1920 - x) / 1920, dy = y / 1080, d = Math.sqrt(dx * dx * 0.8 + dy * dy * 1.2);
+      const k = Math.max(0, 1 - d / 0.95);
+      bands[Math.min(STEPS - 1, Math.floor(k * k * STEPS))].push(`M${x} ${y}h.01`);
+    }
+    const paths = bands.map((b, i) => b.length ? `<path stroke-opacity="${(FLOOR + (PEAK - FLOOR) * (i + 0.5) / STEPS).toFixed(3)}" d="${b.join("")}"/>` : "").join("");
+    const svg = `<svg class="grid" viewBox="0 0 1920 1080" aria-hidden="true"><g fill="none" stroke="#ffffff" stroke-width="${D}" stroke-linecap="round">${paths}</g></svg>`;
+    document.querySelectorAll(".dotgrid").forEach((slide) => slide.insertAdjacentHTML("afterbegin", svg));
+  }
+
+  // ---- backgrounds painted at native 2x resolution (3840x2160), with fine grain against banding ----
+  // Brand silk mesh: the "brand" palette of video/pitch.html, drawn as soft diagonal light bands.
+  const BW = 3840, BH = 2160;
+  const paint = (draw, seed) => {
+    const c = document.createElement("canvas"); c.width = BW; c.height = BH; const g = c.getContext("2d");
+    draw(g);
+    // grain: +/-3 levels of per-pixel noise (deterministic), so 8-bit gradients never band
+    const img = g.getImageData(0, 0, BW, BH), d = img.data; let s = seed >>> 0 || 1;
+    for (let i = 0; i < d.length; i += 4) {
+      s ^= s << 13; s ^= s >>> 17; s ^= s << 5; const n = ((s >>> 0) % 7) - 3;
+      d[i] += n; d[i + 1] += n; d[i + 2] += n;
+    }
+    g.putImageData(img, 0, 0);
+    const el = document.createElement("img"); el.className = "bg"; el.alt = ""; el.src = c.toDataURL("image/jpeg", 0.9);
+    return el;
+  };
+  const band = (g, col, x, y, rx, ry, rot, a = 1) => {
+    g.save(); g.translate(x * BW, y * BH); g.rotate(rot); g.scale(1, ry / rx);
+    const R = rx * BW, gr = g.createRadialGradient(0, 0, 0, 0, 0, R);
+    const hex = (v) => Math.round(v * 255).toString(16).padStart(2, "0");
+    gr.addColorStop(0, col + hex(a)); gr.addColorStop(0.45, col + hex(a * 0.55)); gr.addColorStop(0.75, col + hex(a * 0.18)); gr.addColorStop(1, col + "00");
+    g.fillStyle = gr; g.fillRect(-R, -R, 2 * R, 2 * R); g.restore();
+  };
+  const MESH = [
+    // [colour, x, y, rx (fraction of width), ry, rotation, alpha]
+    [["#1f3dff", .20, .28, .42, .20, -.50, .95], ["#8d5cf6", .70, .18, .36, .15, -.52, .85], ["#cdb8ee", .86, .70, .30, .12, -.55, .75],
+     ["#f2bfd2", .52, .88, .30, .10, -.55, .55], ["#f3a98c", .66, .50, .22, .07, -.56, .65], ["#1f3dff", .08, .85, .30, .16, -.45, .6]],
+    [["#1f3dff", .18, .20, .42, .20, -.50, .95], ["#8d5cf6", .76, .26, .34, .14, -.52, .85], ["#f3a98c", .58, .66, .26, .08, -.56, .7],
+     ["#cdb8ee", .90, .82, .30, .12, -.55, .7], ["#f2bfd2", .40, .95, .30, .10, -.55, .5], ["#1f3dff", .05, .75, .30, .16, -.45, .6]],
+  ];
+  document.querySelectorAll(".mesh-brand").forEach((slide, i) => {
+    slide.prepend(paint((g) => {
+      g.fillStyle = "#2a1a9e"; g.fillRect(0, 0, BW, BH);
+      for (const [col, x, y, rx, ry, rot, a] of MESH[i % MESH.length]) band(g, col, x, y, rx, ry, rot, a);
+      // thin silk highlights along the same diagonal
+      g.globalCompositeOperation = "soft-light";
+      for (const [x, y, w] of [[.62, .42, .010], [.70, .58, .006], [.48, .70, .008]]) band(g, "#ffffff", x, y, .45, w, -.55, .55);
+      g.globalCompositeOperation = "source-over";
+    }, 0x9e3779b9 + i));
+  });
+  // Product slide glow (was a CSS radial gradient): same blue/violet light, painted with grain.
+  document.querySelectorAll(".glow-bg").forEach((slide) => {
+    slide.prepend(paint((g) => {
+      g.fillStyle = "#0a0a0a"; g.fillRect(0, 0, BW, BH);
+      band(g, "#1f3dff", .80, .22, .36, .30, -.35, .45); band(g, "#8d5cf6", .92, .08, .26, .18, -.35, .30);
+    }, 0x51f15e));
+  });
+
+  // ---- gradient words: one solid colour per letter (prints cleanly, no text clipping) ----
+  const STOPS = [[0x9e, 0xaa, 0xf7], [0xcd, 0xb8, 0xee], [0xf2, 0xbf, 0xd2], [0xf3, 0xa9, 0x8c]];
+  const mix = (t) => { const f = t * (STOPS.length - 1), i = Math.min(STOPS.length - 2, Math.floor(f)), k = f - i;
+    return `rgb(${STOPS[i].map((v, j) => Math.round(v + (STOPS[i + 1][j] - v) * k)).join(",")})`; };
+  document.querySelectorAll(".grad").forEach((el) => {
+    const chars = [...el.textContent]; el.textContent = "";
+    chars.forEach((ch, i) => { const s = document.createElement("span"); s.textContent = ch; s.style.color = mix(chars.length > 1 ? i / (chars.length - 1) : 0); el.appendChild(s); });
+  });
+
+  // ---- threat tiles (spec/epoch-drop.md "Threats and tests") ----
+  const T = ["Fee skipped", "Fee reused", "Bad datum", "Forged proof", "Double claim", "Over-claim", "Vesting skipped",
+    "Shared output", "Late claim", "Early close", "Terms changed", "Datum growth", "Foreign tokens",
+    "Infinite bounds", "Stake capture", "Bad schedule"];
+  const NODE = { 6: "", 7: "", 10: "×2", 13: "", 15: "" };
+  const tiles = document.getElementById("tiles");
+  if (tiles) T.forEach((d, i) => {
+    const n = i + 1, node = n in NODE;
+    const el = document.createElement("div"); el.className = "tile" + (node ? " node" : "");
+    el.innerHTML = `<div class="t">T${n}</div><div class="d">${d}</div>` + (node && NODE[n] ? `<span class="x">${NODE[n]}</span>` : "");
+    tiles.appendChild(el);
+  });
+
+  // ---- team identicons: copied from landing/src/lib/identicon.ts ----
+  const fnv = (t) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return h >>> 0; };
+  const identicon = (seed) => {
+    let h = fnv(seed); const main = h % 4; const accent = (h >>> 3) % 4 === main ? (main + 2) % 4 : (h >>> 3) % 4; const rows = [];
+    for (let y = 0; y < 5; y++) { const row = Array(5).fill("."); for (let x = 0; x < 3; x++) { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; h >>>= 0;
+      const cell = h % 3 === 0 ? "." : String((h >>> 8) % 5 === 0 ? accent : main); row[x] = cell; row[4 - x] = cell; } rows.push(row); }
+    return rows;
+  };
+  const TONE = ["#ffb84d", "#ff6b86", "#9a6cff", "#38e8ff"];
+  document.querySelectorAll("[data-id]").forEach((el) => {
+    const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 5 5"); svg.setAttribute("width", 104); svg.setAttribute("height", 104);
+    identicon(el.dataset.id).forEach((row, y) => row.forEach((cell, x) => { const c = document.createElementNS(NS, "circle");
+      c.setAttribute("cx", x + 0.5); c.setAttribute("cy", y + 0.5); c.setAttribute("r", cell === "." ? 0.14 : 0.4); c.setAttribute("fill", cell === "." ? "#333333" : TONE[+cell]); svg.appendChild(c); }));
+    el.appendChild(svg);
+  });
+
+  // ---- page numbers ----
+  const slides = [...document.querySelectorAll(".slide")];
+  const pad = (n) => String(n).padStart(2, "0");
+  slides.forEach((s, i) => { const pg = s.querySelector(".pg"); if (pg) pg.textContent = `${pad(i + 1)} / ${pad(slides.length)}`; });
+
+  // ---- screen navigation (ignored in print) ----
+  const KEY = "epoch-drops-deck-slide";
+  let cur = Math.min(slides.length - 1, Math.max(0, +(localStorage.getItem(KEY) || 0)));
+  const fit = () => {
+    const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+    slides.forEach((s) => { s.style.transform = `scale(${k}) translate(-50%, -50%)`; });
+  };
+  const show = (i) => {
+    cur = Math.min(slides.length - 1, Math.max(0, i));
+    slides.forEach((s, j) => s.classList.toggle("on", j === cur));
+    localStorage.setItem(KEY, cur);
+    document.getElementById("counter").textContent = `${pad(cur + 1)} / ${pad(slides.length)} · ${slides[cur].dataset.label}`;
+  };
+  addEventListener("keydown", (e) => {
+    if (["ArrowRight", "ArrowDown", "PageDown", " "].includes(e.key)) { e.preventDefault(); show(cur + 1); }
+    else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(e.key)) { e.preventDefault(); show(cur - 1); }
+    else if (e.key === "Home") show(0); else if (e.key === "End") show(slides.length - 1);
+  });
+  addEventListener("click", (e) => show(cur + (e.clientX > innerWidth / 3 ? 1 : -1)));
+  addEventListener("resize", fit);
+  addEventListener("beforeprint", () => slides.forEach((s) => (s.style.transform = "")));
+  addEventListener("afterprint", fit);
+  fit(); show(cur);
+  Promise.all([...document.querySelectorAll("img.bg")].map((im) => im.decode())).then(() => { document.documentElement.dataset.ready = "1"; });
+})();
+</script>
+</body>
+</html>
